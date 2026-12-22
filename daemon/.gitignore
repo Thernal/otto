@@ -1,0 +1,8 @@
+/target
+# Firebase CLI
+firebase-debug.log
+.firebase/
+# Whose Firebase project this is
+.firebaserc
+# The rules and sign-in of its setup, with the owner's address (SETUP.md)
+firebase.local.json

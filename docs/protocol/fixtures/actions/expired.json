@@ -1,0 +1,55 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "MacBook Pro",
+  "taskId": "-OfT1a2b3c4d5e6f7g8h",
+  "title": "Tag the Shopfront release",
+  "purpose": "The release branch is tested. This tags its head with the version you give — **the tag CI builds the release from**.",
+  "kind": "command",
+  "run": {
+    "program": "/opt/homebrew/bin/git",
+    "args": [
+      {
+        "value": "tag"
+      },
+      {
+        "value": "-a"
+      },
+      {
+        "input": "version"
+      },
+      {
+        "value": "-m"
+      },
+      {
+        "input": "notes"
+      }
+    ],
+    "cwd": "~/Desktop/Projects/Shopfront"
+  },
+  "inputs": [
+    {
+      "id": "version",
+      "label": "Version",
+      "kind": "text",
+      "placeholder": "2.4.0"
+    },
+    {
+      "id": "notes",
+      "label": "Release notes",
+      "kind": "choice",
+      "options": [
+        "Fixes",
+        "New features"
+      ]
+    }
+  ],
+  "digest": "acd77a0636ca34058a4c2a1dfd147ee2f089fa37e01085c0c2f765f1f7e3f9c7",
+  "state": "expired",
+  "result": {
+    "error": "not run within its 30 minutes",
+    "at": 1793103200000
+  },
+  "createdAt": 1793101400000,
+  "expiresAt": 1793103200000,
+  "updatedAt": 1793103200000
+}

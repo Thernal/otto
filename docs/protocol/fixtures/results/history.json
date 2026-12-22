@@ -1,0 +1,5 @@
+{
+  "state": "done",
+  "output": "{\"messages\":[{\"id\":\"8b1f\",\"role\":\"user\",\"text\":\"Run the tests.\",\"at\":1793000100000},{\"id\":\"8b20\",\"role\":\"tool\",\"text\":\"Bash ./gradlew :core:protocol:allTests\",\"at\":1793000101000},{\"id\":\"8b21\",\"role\":\"assistant\",\"text\":\"All 18 passed.\",\"at\":1793000140000}],\"before\":\"8b1f\"}",
+  "updatedAt": 1793000405000
+}

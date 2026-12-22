@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/arch-kit.git
+kind=kit-skill
+kit=arch-kit
+skill=arch-kit
+path=skills/arch-kit
+ref=default
+commit=580abe99535fa69349748c46c1a79e425322ec94
+upstream=920d69bdf2ff3a8700a2a38ebf9a2818641ff89c
+tree=11705005aae6ad6ba9bd6a5d196dd476d3579fc2
+installed_at=2026-12-19T12:24:07Z

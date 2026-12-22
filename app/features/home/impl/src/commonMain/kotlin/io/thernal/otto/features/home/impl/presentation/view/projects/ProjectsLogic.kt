@@ -1,0 +1,35 @@
+package io.thernal.otto.features.home.impl.presentation.view.projects
+
+import io.thernal.otto.core.presentation.api.logic.Logic
+import io.thernal.otto.core.presentation.api.store.scope.StoreScope
+import io.thernal.otto.core.presentation.api.store.scope.launch
+import io.thernal.otto.core.presentation.api.store.scope.observe
+import io.thernal.otto.core.presentation.api.store.scope.setState
+import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
+import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsIntent
+import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
+import io.thernal.otto.features.home.impl.presentation.view.projects.mapper.projectKey
+import io.thernal.otto.features.home.impl.presentation.view.projects.mapper.toProjectsState
+import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import kotlinx.coroutines.flow.combine
+
+/** Every computer's agents as projects and groups, with what the owner opened and folded on this phone. */
+internal class ProjectsLogic(
+    private val sessionSharedRepository: SessionSharedRepository,
+    private val homeRepository: HomeRepository,
+) : Logic<ProjectsState, ProjectsIntent, Nothing> {
+    private typealias Scope = StoreScope<ProjectsState, Nothing>
+
+    override fun Scope.onStart() {
+        val projects = combine(sessionSharedRepository.sessions(), homeRepository.folded()) { sessions, flipped ->
+            sessions.toProjectsState(flipped = flipped)
+        }
+        observe(projects) { next -> setState { next } }
+    }
+
+    override fun Scope.onIntent(intent: ProjectsIntent) {
+        when (intent) {
+            is ProjectsIntent.Toggle -> launch { homeRepository.toggleFold(projectKey(intent.name)) }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/conventions-kit.git
+kind=kit-skill
+kit=conventions-kit
+skill=screen-build
+path=skills/screen-build
+ref=default
+commit=455f0a84c115aac35b7a80a1ec520d213df9305a
+upstream=de89c8aae13c1332be136e2cad72b3381f10754d
+tree=de89c8aae13c1332be136e2cad72b3381f10754d
+installed_at=2026-12-19T10:36:35Z

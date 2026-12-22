@@ -1,0 +1,58 @@
+package io.thernal.otto.features.commands.api.domain.model
+
+enum class CommandName {
+    Continue,
+    Retry,
+    Interrupt,
+    Send,
+    SwitchAlias,
+    NewSession,
+    ListSessions,
+    Peek,
+    History,
+    GitStatus,
+    RunTests,
+    NetbirdLogin,
+    MacStatus,
+    AddTodo,
+    Transcribe,
+    Tts,
+    Tell,
+    OttoHistory,
+    OttoInterrupt,
+    OttoRenew,
+    OttoStatus,
+    RunAction,
+    DeclineAction,
+    DeviceRename,
+    DeviceAdd,
+    DeviceUnpair,
+    DeviceForget,
+    AgentAnswer,
+
+    /** Answers an open ask: `askId` and one of `optionId`, `text`, `answers` (a list, one per question). */
+    AskAnswer,
+    AgentClear,
+    AgentClose,
+    AgentKeys,
+
+    /** Types at an agent's terminal, submitting nothing: `sessionId`, `text`, its control characters the keys. */
+    AgentInput,
+
+    /** Turns the wheel over an agent's terminal: `sessionId`, `steps`, negative toward older lines. */
+    AgentScroll,
+    AgentType,
+    ScreenWatch,
+    AgentStart,
+    HubsList,
+
+    /** Searches a computer's closed chats: `q`; its output is the results. */
+    ArchiveSearch,
+
+    /** A page of a closed chat: `sessionId`, `before?`; its output is shaped as `History`'s. */
+    ArchiveOpen,
+    AgreementSet,
+
+    /** What may follow `/` in a session's chat: `sessionId`; its output is the menu. */
+    SlashCommands,
+}

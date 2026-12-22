@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asks_channel">What needs you: permissions, questions, replies and stuck or failed agents</string>
+    <string name="asks_otto_channel">Otto's messages</string>
+    <string name="asks_allow">Yes</string>
+    <string name="asks_deny">No</string>
+    <string name="asks_reply">Reply</string>
+    <string name="asks_reply_label">Reply to the session</string>
+    <string name="asks_own_answer">Other</string>
+    <string name="asks_own_answer_label">Your own answer</string>
+    <string name="asks_closed">Already answered at the computer, or expired.</string>
+    <string name="asks_agents_channel">Agents\' notes</string>
+    <string name="asks_quiet_channel">Done and ready</string>
+    <string name="asks_open">Open</string>
+    <string name="asks_start_again">Start again</string>
+    <string name="asks_starting_again">Starting again…</string>
+    <string name="asks_not_started">Not started: %1$s</string>
+</resources>

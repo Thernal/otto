@@ -1,0 +1,136 @@
+# kits.lock — kits this project took code from, the kit commit its copy matches,
+# and how the copy was renamed. Written by skillctl.sh (the skill-manager skill,
+# github.com/Thernal/knowledge); commit it with the code it describes.
+# `map` lines may be edited by hand, but only between updates: the next update
+# replays them over the kit, and a map that no longer matches the copy turns
+# every file into a conflict.
+
+[build-kit]
+repo = git@github.com:Thernal/build-kit.git
+commit = 9cd2ca78563d155b475f47bcdc351e57a136bec2
+skill = build-kit project
+updated_at = 2026-12-19T08:02:22Z
+map package io.thernal.buildkit io.thernal.otto
+map alias buildkit otto
+part build-logic
+part config/detekt
+part config/signing/keystore.properties.example
+part gradle/app-settings.gradle.kts
+part .githooks
+part scripts
+part Makefile
+part fastlane
+part Gemfile
+part Gemfile.lock
+part .ruby-version
+
+[conventions-kit]
+repo = git@github.com:Thernal/conventions-kit.git
+commit = 455f0a84c115aac35b7a80a1ec520d213df9305a
+skill = conventions code-review screen-build design-system project
+updated_at = 2026-12-19T10:36:35Z
+map text io.thernal.archkit io.thernal.otto
+map text io.thernal.buildkit io.thernal.otto
+
+[arch-kit]
+repo = git@github.com:Thernal/arch-kit.git
+commit = 580abe99535fa69349748c46c1a79e425322ec94
+skill = arch-kit project
+updated_at = 2026-12-19T12:24:07Z
+map package io.thernal.archkit io.thernal.otto
+map module :core :core
+map alias archkit otto
+part core/domain
+part core/event/api
+part core/event/impl
+part core/event/wiring
+part core/presentation/api
+part core/presentation/impl
+part core/presentation/wiring
+part core/testing
+
+[nav-kit]
+repo = git@github.com:Thernal/nav-kit.git
+commit = 77ca40225d10359617c8630b54635f0c8ed739c0
+skill = nav-kit project
+updated_at = 2026-12-19T12:24:32Z
+map package io.thernal.navkit io.thernal.otto.core
+map module :navigation :core:navigation
+map alias navkit otto
+part core/navigation/api
+part core/navigation/impl
+part core/navigation/wiring
+part core/navigation/testing
+
+[storage-kit]
+repo = git@github.com:Thernal/storage-kit.git
+commit = 3756286f686b8f653f5e90fd7cf358a2c253be05
+skill = storage-kit project
+updated_at = 2026-12-19T12:24:53Z
+map package io.thernal.storagekit io.thernal.otto.core
+map module :storage :core:storage
+map alias storagekit otto
+part core/storage/api
+part core/storage/impl
+part core/storage/wiring
+part core/storage/testing
+
+[firebase-kit]
+repo = git@github.com:Thernal/firebase-kit.git
+commit = 9319e0c66b30f9b2d0a6e3b36c9ed421c069549a
+skill = firebase-kit project
+updated_at = 2026-12-19T13:05:32Z
+map package io.thernal.firebasekit io.thernal.otto.core
+map module :firebase :core:firebase
+map alias firebasekit otto
+map framework SampleShared ComposeApp
+map place ios/Firebase apps/otto/ios/App/Firebase
+map place ios/FirebaseDatabase apps/otto/ios/App/FirebaseDatabase
+map place scripts/distribute-firebase.sh scripts/distribute-firebase.sh
+map place fastlane/FirebaseFastfile fastlane/FirebaseFastfile
+map place fastlane/.env.firebase.example fastlane/.env.firebase.example
+map place config/firebase config/firebase
+part core/firebase/bridge
+part core/firebase/crash/api
+part core/firebase/crash/impl
+part core/firebase/crash/wiring
+part core/firebase/config/api
+part core/firebase/config/impl
+part core/firebase/config/wiring
+part core/firebase/messaging/api
+part core/firebase/messaging/impl
+part core/firebase/messaging/wiring
+part core/firebase/auth/api
+part core/firebase/auth/impl
+part core/firebase/auth/wiring
+part core/firebase/database/api
+part core/firebase/database/impl
+part core/firebase/database/wiring
+part core/firebase/database/testing
+part core/firebase/testing
+
+[permissions-kit]
+repo = git@github.com:Thernal/permissions-kit.git
+commit = 528b28ca81cdc222897561be92f4bf407a6bce75
+skill = permissions-kit project
+updated_at = 2026-12-19T13:06:22Z
+map package io.thernal.permissionskit io.thernal.otto.core
+map module :permissions :core:permissions
+map alias permissionskit otto
+part core/permissions/api
+part core/permissions/impl
+part core/permissions/wiring
+part core/permissions/testing
+
+[overlay-kit]
+repo = git@github.com:Thernal/overlay-kit.git
+commit = c32e45a393370c3495dd5d1f6d63706a179dfce2
+skill = overlay-kit project
+updated_at = 2026-12-19T19:55:43Z
+map package io.thernal.overlaykit io.thernal.otto.core.designsystem
+map module :overlay :core:designsystem:overlay
+map alias overlaykit otto
+part core/designsystem/overlay/api
+part core/designsystem/overlay/impl
+part core/designsystem/overlay/wiring
+part core/designsystem/overlay/testing

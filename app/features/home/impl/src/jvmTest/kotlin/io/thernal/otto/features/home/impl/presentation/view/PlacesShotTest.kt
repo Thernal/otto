@@ -1,0 +1,204 @@
+package io.thernal.otto.features.home.impl.presentation.view
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import io.thernal.otto.core.designsystem.components.ot.OtEmphasis
+import io.thernal.otto.core.designsystem.components.ot.OtStateKind
+import io.thernal.otto.core.designsystem.testing.PhoneShots
+import io.thernal.otto.features.home.impl.presentation.model.Ago
+import io.thernal.otto.features.home.impl.presentation.model.AgoUnit
+import io.thernal.otto.features.home.impl.presentation.view.home.components.HomeFrame
+import io.thernal.otto.features.home.impl.presentation.view.home.components.HomeTabBar
+import io.thernal.otto.features.home.impl.presentation.view.home.model.HomeTab
+import io.thernal.otto.features.home.impl.presentation.view.numbers.NumbersContent
+import io.thernal.otto.features.home.impl.presentation.view.numbers.contract.NumbersState
+import io.thernal.otto.features.home.impl.presentation.view.numbers.model.NumbersGroup
+import io.thernal.otto.features.home.impl.presentation.view.numbers.model.NumbersMeter
+import io.thernal.otto.features.home.impl.presentation.view.numbers.model.NumbersMeterName
+import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsContent
+import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsCallbacks
+import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
+import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectGroup
+import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectItem
+import io.thernal.otto.features.home.impl.presentation.view.waiting.WaitingContent
+import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingCallbacks
+import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAnswer
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAsk
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingLook
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
+import kotlin.test.Test
+import kotlinx.collections.immutable.persistentListOf
+
+/** The home's places as a phone draws them, for a look beside the design; see [PhoneShots]. */
+class PlacesShotTest {
+    private val shots = PhoneShots()
+
+    @Test
+    fun waiting() {
+        shots.shoot("waiting") { Place(HomeTab.Waiting) { Waiting(WaitingSample) } }
+        shots.shoot("waiting-empty") { Place(HomeTab.Waiting) { Waiting(WaitingState(isLoaded = true)) } }
+    }
+
+    @Test
+    fun projects() {
+        shots.shoot("projects") { Place(HomeTab.Projects) { Projects(ProjectsSample) } }
+        shots.shoot("projects-empty") { Place(HomeTab.Projects) { Projects(ProjectsState(isLoaded = true)) } }
+    }
+
+    @Test
+    fun numbers() {
+        shots.shoot("numbers") {
+            Place(HomeTab.Numbers) { NumbersContent(state = rememberUpdatedState(NumbersSample), onSettings = {}) }
+        }
+    }
+}
+
+@Composable
+private fun Place(
+    tab: HomeTab,
+    content: @Composable () -> Unit,
+) {
+    HomeFrame(
+        bar = { modifier -> HomeTabBar(tab = tab, waiting = 3, asks = 1, onSelect = {}, modifier = modifier) },
+        place = content,
+    )
+}
+
+@Composable
+private fun Waiting(state: WaitingState) {
+    WaitingContent(
+        state = rememberUpdatedState(state),
+        onIntent = {},
+        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onLook = { _, _, _, _ -> }),
+    )
+}
+
+@Composable
+private fun Projects(state: ProjectsState) {
+    ProjectsContent(
+        state = rememberUpdatedState(state),
+        onIntent = {},
+        callbacks = ProjectsCallbacks(onGroup = {}, onArchive = {}, onOpen = {}),
+    )
+}
+
+private val WaitingSample = WaitingState(
+    isLoaded = true,
+    asks = persistentListOf(
+        WaitingAsk(
+            id = "1",
+            macId = "m",
+            sessionId = "s1",
+            kind = OtStateKind.Perm,
+            title = "Arxivdə axtarış",
+            where = "Otto mac",
+            ask = "Run the archive tests?",
+            code = "cargo test archive",
+            answers = persistentListOf(
+                WaitingAnswer(OtEmphasis.Secondary, WaitingReply.Permit(isAllowed = false)),
+                WaitingAnswer(OtEmphasis.Primary, WaitingReply.Permit(isAllowed = true)),
+            ),
+        ),
+        WaitingAsk(
+            id = "2",
+            macId = "m",
+            sessionId = "s2",
+            kind = OtStateKind.Ask,
+            title = "Şərh siyahısı",
+            where = "Artoo Desktop",
+            ask = "Keep resolved threads folded?",
+            code = null,
+            answers = persistentListOf(
+                WaitingAnswer(OtEmphasis.Secondary, WaitingReply.Choose("no", "No")),
+                WaitingAnswer(OtEmphasis.Primary, WaitingReply.Choose("yes", "Yes")),
+            ),
+        ),
+    ),
+    looks = persistentListOf(
+        look("3", "Diff rəngləri", "GitLab, 2 comments", 3),
+        look("4", "Sinxronizasiya təklifi", "sync-proposal.md", 5),
+        look("5", "Bildirişlər", "Replies open their thread", 6),
+        look("6", "Sinxronizasiya", "The sync now retries twice", 9),
+        look("7", "Otto 0.9.5", "Sent to the testers", 12),
+    ),
+)
+
+private fun look(
+    key: String,
+    title: String,
+    line: String,
+    hours: Long,
+): WaitingLook {
+    return WaitingLook(
+        key = key,
+        macId = "m",
+        sessionId = key,
+        path = "~/p",
+        title = title,
+        line = line,
+        ago = Ago(count = hours, unit = AgoUnit.Hours),
+        finishedAt = 0,
+    )
+}
+
+private val ProjectsSample = ProjectsState(
+    isLoaded = true,
+    projects = persistentListOf(
+        ProjectItem(
+            name = "Otto",
+            isOpen = true,
+            top = OtStateKind.Perm,
+            groups = persistentListOf(
+                ProjectGroup("m", "a", "mac", OtStateKind.Perm, "Run cargo test archive?", "1"),
+                ProjectGroup("m", "b", "app", OtStateKind.Done, "Replies open their thread", "2"),
+                ProjectGroup("m", "c", "design", OtStateKind.Work, "Drawing the home", "3"),
+            ),
+        ),
+        ProjectItem(name = "Artoo", isOpen = false, top = OtStateKind.Ask, groups = persistentListOf()),
+        ProjectItem(name = "Kestrel", isOpen = false, top = OtStateKind.Fail, groups = persistentListOf()),
+        ProjectItem(name = "Lantern", isOpen = false, top = OtStateKind.Done, groups = persistentListOf()),
+    ),
+)
+
+private val NumbersSample = NumbersState(
+    computers = persistentListOf(
+        NumbersGroup(
+            key = "home",
+            name = "Home",
+            meters = persistentListOf(
+                NumbersMeter(NumbersMeterName.Memory, 61, "9.8", "16 GB"),
+                NumbersMeter(NumbersMeterName.Agents, 50, "4", "8"),
+            ),
+            building = "Artoo Design",
+        ),
+        NumbersGroup(
+            key = "work",
+            name = "Work",
+            meters = persistentListOf(NumbersMeter(NumbersMeterName.Memory, 66, "11.9", "18 GB")),
+            offlineSince = Ago(3, AgoUnit.Hours),
+        ),
+    ),
+    accounts = persistentListOf(
+        account("personal", 33, 18, 83),
+        account("work", 8, 14, 2),
+        account("studio", 91, 62, 40),
+    ),
+)
+
+private fun account(
+    name: String,
+    hours: Int,
+    week: Int,
+    today: Int,
+): NumbersGroup {
+    return NumbersGroup(
+        key = name,
+        name = name,
+        meters = persistentListOf(
+            NumbersMeter(NumbersMeterName.FiveHours, hours, "$hours%", end = "19:00"),
+            NumbersMeter(NumbersMeterName.Week, week, "$week%", end = "Thu"),
+            NumbersMeter(NumbersMeterName.Today, today, "$today%"),
+        ),
+    )
+}

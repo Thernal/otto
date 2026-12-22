@@ -1,0 +1,12 @@
+{
+  "budget": 8,
+  "used": 0,
+  "memory": {
+    "usedGb": 9.1,
+    "totalGb": 32,
+    "freePct": 71,
+    "pressure": "normal",
+    "swapGb": 0
+  },
+  "updatedAt": 1793000160000
+}

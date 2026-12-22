@@ -1,0 +1,12 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
+  "name": "agentAnswer",
+  "args": {
+    "sessionId": "0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70",
+    "choice": "Use this server"
+  },
+  "issuedAt": 1793000400000,
+  "expiresAt": 1793000700000,
+  "signature": "MEUCIQDexample-signature"
+}

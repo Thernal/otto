@@ -1,0 +1,18 @@
+{
+  "android": {
+    "holder": {
+      "taskId": "-OfT1a2b3c4d5e6f7g8h",
+      "label": "Shopfront"
+    },
+    "since": 1793000000000,
+    "waiting": 1
+  },
+  "build": {
+    "holder": {
+      "label": "terminal"
+    },
+    "since": 1793000120000,
+    "waiting": 2
+  },
+  "updatedAt": 1793000300000
+}

@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/build-kit.git
+kind=kit-skill
+kit=build-kit
+skill=build-kit
+path=skills/build-kit
+ref=default
+commit=9cd2ca78563d155b475f47bcdc351e57a136bec2
+upstream=18cb6c47302d88c68cf39c1b831696d477126f2b
+tree=71f2bdc1588fa117bbcf34d7d6f38f2ce37f7ec8
+installed_at=2026-12-19T08:02:22Z

@@ -1,0 +1,43 @@
+{
+  "kind": "otto",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "Quiet Heron",
+  "sessionId": "0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70",
+  "accountId": "",
+  "alias": "personal",
+  "project": "Otto",
+  "title": "Otto",
+  "role": "assistant",
+  "text": "**Which Atlas agent should take it?** — Figma fidelity is idle on develop, where the test lives.",
+  "messageId": "1793101000000-0002",
+  "say": {
+    "title": "Which Atlas agent should take it?",
+    "body": "Figma fidelity is idle on develop, where the test lives — my pick.",
+    "glyph": "asks",
+    "open": true,
+    "keys": [
+      {
+        "label": "Figma fidelity",
+        "command": {
+          "name": "tell",
+          "macId": "q7ZpX2mN4vB8kT1w",
+          "args": {
+            "text": "Figma fidelity"
+          }
+        },
+        "pick": true
+      },
+      {
+        "label": "A new one",
+        "command": {
+          "name": "agentStart",
+          "macId": "q7ZpX2mN4vB8kT1w",
+          "args": {
+            "repo": "Atlas"
+          }
+        }
+      }
+    ]
+  },
+  "createdAt": 1793000160000
+}

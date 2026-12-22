@@ -1,0 +1,312 @@
+package io.thernal.otto.features.sessions.impl.presentation.view.group
+
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode
+import dev.mokkery.verifySuspend
+import io.thernal.otto.core.designsystem.components.ot.OtStateKind
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.testing.storeTest
+import io.thernal.otto.features.asks.api.domain.model.Ask
+import io.thernal.otto.features.asks.api.domain.model.AskDecision
+import io.thernal.otto.features.asks.api.domain.model.AskKind
+import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
+import io.thernal.otto.features.commands.api.domain.model.CommandName
+import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
+import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
+import io.thernal.otto.features.sessions.api.domain.model.AgentScreenCursor
+import io.thernal.otto.features.sessions.api.domain.model.LiveSession
+import io.thernal.otto.features.sessions.api.domain.model.SessionState
+import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
+import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+
+class GroupLogicTest {
+    private val asks = MutableStateFlow<List<Ask>>(emptyList())
+    private val sessionRepository = mock<SessionRepository> {
+        every { sessions() } returns flowOf(
+            listOf(
+                agent(id = "idle", state = SessionState.Idle),
+                agent(id = "perm", state = SessionState.Permission),
+                agent(id = "elsewhere", state = SessionState.Working, cwd = "~/Projects/web"),
+            ),
+        )
+        every { screen(any(), any()) } returns flowOf(
+            AgentScreen(
+                macId = MAC_ID,
+                sessionId = "perm",
+                text = "Do you want to run this?",
+                cols = 57,
+                rows = 43,
+                at = 0,
+                cursor = AgentScreenCursor(x = 2, y = 0),
+            ),
+        )
+    }
+    private val askSharedRepository = mock<AskSharedRepository> {
+        every { asks() } returns asks
+        everySuspend { answer(any(), any()) } returns true
+    }
+    private val commandSharedRepository = mock<CommandSharedRepository> {
+        everySuspend { run(any(), any(), any()) } returns CommandOutcome.Done(output = null)
+    }
+
+    private val terminalTextRepository = mock<TerminalTextRepository> {
+        every { size() } returns flowOf(9f)
+        everySuspend { setSize(any()) } returns Unit
+    }
+
+    private val lastScreenRepository = LastScreenRepositoryImpl()
+
+    private fun logic(first: String? = null): GroupLogic {
+        return GroupLogic(
+            macId = MAC_ID,
+            path = PATH,
+            first = first,
+            sessionRepository = sessionRepository,
+            askSharedRepository = askSharedRepository,
+            commandSharedRepository = commandSharedRepository,
+            terminalTextRepository = terminalTextRepository,
+            lastScreenRepository = lastScreenRepository,
+        )
+    }
+
+    @Test
+    fun `the group's agents are its tabs, the one that most needs the owner shown`() = runTest {
+        storeTest(GroupState(), logic()) {
+            val shown = subscribe()
+            send(GroupIntent.Resize(cols = 57, rows = 43))
+            skipAll()
+
+            assertEquals(listOf("perm", "idle"), state.tabs.map { tab -> tab.sessionId })
+            assertEquals(OtStateKind.Perm, state.tabs.first().state)
+            assertEquals("perm", state.selected)
+            assertEquals("Do you want to run this?" to false, state.frame?.text to state.isStale)
+            assertEquals(OtTerminalFrame.Cursor(x = 2, y = 0), state.frame?.cursor)
+            assertEquals(9f, state.textSize)
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.ScreenWatch,
+                    args = mapOf("sessionId" to "perm", "cols" to "57", "rows" to "43", "via" to "phone"),
+                )
+            }
+            shown.cancel()
+        }
+    }
+
+    @Test
+    fun `a key goes to the shown agent by its name`() = runTest {
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(GroupIntent.Press(key = GroupKey.Interrupt))
+            skipAll()
+
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.AgentInput,
+                    args = mapOf("sessionId" to "idle", "text" to "\u0003"),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `what is typed while a send is on its way goes in the next, in order, an Enter by itself`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val texts = mutableListOf<String?>()
+        everySuspend { commandSharedRepository.run(any(), any(), any()) } calls { call ->
+            texts += call.arg<Map<String, String>>(2)["text"]
+            gate.await()
+            CommandOutcome.Done(output = null)
+        }
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            listOf("l", "s", " -la", "\n", "x").forEach { text -> send(GroupIntent.Type(text = text)) }
+            assertEquals("x", state.typed)
+            gate.complete(Unit)
+            testScheduler.advanceTimeBy(3.seconds)
+            skipAll()
+
+            assertEquals(listOf<String?>("l", "s -la", "\r", "x"), texts)
+            assertEquals("", state.typed)
+        }
+    }
+
+    @Test
+    fun `a letter stays on the screen until the frame that holds it`() = runTest {
+        fun screen(
+            at: Long,
+            x: Int,
+        ) = AgentScreen(
+            macId = MAC_ID,
+            sessionId = "idle",
+            text = "❯",
+            cols = 57,
+            rows = 43,
+            at = at,
+            cursor = AgentScreenCursor(x = x, y = 0),
+        )
+        val screens = MutableStateFlow(screen(at = 10, x = 2))
+        every { sessionRepository.screen(any(), any()) } returns screens
+        everySuspend { commandSharedRepository.run(any(), any(), any()) } returns
+            CommandOutcome.Done(output = null, at = 100)
+        storeTest(GroupState(), logic(first = "idle")) {
+            val shown = subscribe()
+            skipAll()
+            send(GroupIntent.Type(text = "a"))
+            testScheduler.advanceTimeBy(1.seconds)
+            skipAll()
+            assertEquals("a", state.typed)
+
+            screens.value = screen(at = 140, x = 3)
+            testScheduler.runCurrent()
+            skipAll()
+            assertEquals("", state.typed)
+            assertEquals(3, state.frame?.cursor?.x)
+            shown.cancel()
+        }
+    }
+
+    @Test
+    fun `a terminal seen before shows at once, as an earlier look, and is asked for in the size it had`() = runTest {
+        lastScreenRepository.keep(
+            AgentScreen(macId = MAC_ID, sessionId = "idle", text = "before", cols = 57, rows = 43, at = 1),
+        )
+        lastScreenRepository.keepSize(cols = 57, rows = 43)
+        every { sessionRepository.screen(any(), any()) } returns flowOf(null)
+        storeTest(GroupState(), logic(first = "idle")) {
+            val shown = subscribe()
+            skipAll()
+            assertEquals("before" to true, state.frame?.text to state.isStale)
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.ScreenWatch,
+                    args = mapOf("sessionId" to "idle", "cols" to "57", "rows" to "43", "via" to "phone"),
+                )
+            }
+            shown.cancel()
+        }
+    }
+
+    @Test
+    fun `Ctrl is held for one character`() = runTest {
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(GroupIntent.HoldCtrl)
+            assertEquals(true, state.isCtrl)
+            send(GroupIntent.Type(text = "r"))
+            skipAll()
+
+            assertEquals(false, state.isCtrl)
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.AgentInput,
+                    args = mapOf("sessionId" to "idle", "text" to "\u0012"),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `swipes join into one turn of the wheel`() = runTest {
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(GroupIntent.Scroll(steps = -2))
+            skipAll()
+
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.AgentScroll,
+                    args = mapOf("sessionId" to "idle", "steps" to "-2"),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `a permission the shown agent asks is answered from the bar`() = runTest {
+        asks.value = listOf(permission(sessionId = "perm"))
+
+        storeTest(GroupState(), logic()) {
+            skipAll()
+            assertEquals<List<GroupReply>>(
+                listOf(GroupReply.Permit(isAllowed = false), GroupReply.Permit(isAllowed = true)),
+                state.answers,
+            )
+
+            send(GroupIntent.Answer(reply = GroupReply.Permit(isAllowed = true)))
+            skipAll()
+
+            verifySuspend(
+                VerifyMode.exactly(1),
+            ) { askSharedRepository.answer(askId = "q", decision = AskDecision.Allow) }
+        }
+    }
+}
+
+private const val MAC_ID = "mac"
+private const val PATH = "~/Projects/otto"
+
+private fun agent(
+    id: String,
+    state: SessionState,
+    cwd: String = PATH,
+): LiveSession {
+    return LiveSession(
+        macId = MAC_ID,
+        id = id,
+        accountId = "a1",
+        alias = "personal",
+        project = "otto",
+        cwd = cwd,
+        state = state,
+        title = null,
+        lastLine = null,
+        model = null,
+        context = null,
+        isInTmux = true,
+        updatedAt = 0,
+        name = id,
+    )
+}
+
+private fun permission(sessionId: String): Ask {
+    return Ask(
+        id = "q",
+        kind = AskKind.Permission,
+        macId = MAC_ID,
+        mac = "Quiet Heron",
+        sessionId = sessionId,
+        accountId = "a1",
+        alias = "personal",
+        project = "otto",
+        taskId = null,
+        title = "Run cargo test?",
+        text = "Bash: cargo test",
+        options = emptyList(),
+        questions = emptyList(),
+        createdAt = 0,
+        expiresAt = Long.MAX_VALUE,
+    )
+}

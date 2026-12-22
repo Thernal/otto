@@ -1,0 +1,15 @@
+{
+  "fiveHour": {
+    "usedPercentage": 72,
+    "resetsAt": 1793018400000
+  },
+  "sevenDay": {
+    "usedPercentage": 41,
+    "resetsAt": 1793430000000
+  },
+  "day": {
+    "startedAt": 1792958400000,
+    "weekUsed": 35
+  },
+  "updatedAt": 1793000300000
+}

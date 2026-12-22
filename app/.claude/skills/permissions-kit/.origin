@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/permissions-kit.git
+kind=kit-skill
+kit=permissions-kit
+skill=permissions-kit
+path=skills/permissions-kit
+ref=default
+commit=528b28ca81cdc222897561be92f4bf407a6bce75
+upstream=60d927c52da35a09e8c9823b910d74952e11b760
+tree=e90df37f68afe99fa2773753cdc8ac3ae54eed23
+installed_at=2026-12-19T13:06:22Z

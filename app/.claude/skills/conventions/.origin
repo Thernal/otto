@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/conventions-kit.git
+kind=kit-skill
+kit=conventions-kit
+skill=conventions
+path=skills/conventions
+ref=default
+commit=455f0a84c115aac35b7a80a1ec520d213df9305a
+upstream=615c50723361af8a347f9a130d68f8d9aa3f3a06
+tree=72be5163de6152fcdb0e5c3f3767e7a0bb2f333a
+installed_at=2026-12-19T10:36:34Z

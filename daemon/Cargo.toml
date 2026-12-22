@@ -1,0 +1,43 @@
+[package]
+name = "otto-daemon"
+version = "0.1.0"
+edition = "2024"
+description = "The Mac side of Otto: a daemon, Claude Code hooks and an MCP server bridged to the phone over Firebase"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "otto"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.104"
+base64 = "0.23.1"
+chrono = "0.4.45"
+clap = { version = "4.6.7", features = ["derive"] }
+futures-util = "0.3.34"
+hmac = "0.12.1"
+jsonwebtoken = { version = "11.1.0", features = ["rust_crypto"] }
+pulldown-cmark = { version = "0.13.5", default-features = false }
+p256 = { version = "0.13.2", features = ["ecdsa", "pkcs8"] }
+qrcode = "0.14.1"
+rand = "0.10.3"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "rustls", "form", "query"] }
+rmcp = { version = "3.8.0", features = ["server", "macros", "transport-io"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sha2 = "0.10.9"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "signal", "process"] }
+crossterm = { version = "0.29.0", features = ["event-stream"] }
+unicode-width = "0.2.3"
+zeroize = "1.9.1"
+
+# This Mac's keys live in the login Keychain (src/daemon/seal.rs); elsewhere — CI's Linux — the daemon has none.
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
+security-framework = "3.7.0"
+security-framework-sys = "2.17.0"
+
+[dev-dependencies]
+# A paused clock, for the supervisor's backoff.
+tokio = { version = "1.54.1", features = ["test-util"] }

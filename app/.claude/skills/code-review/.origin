@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/conventions-kit.git
+kind=kit-skill
+kit=conventions-kit
+skill=code-review
+path=skills/code-review
+ref=default
+commit=455f0a84c115aac35b7a80a1ec520d213df9305a
+upstream=bb97b39f880fd9c49079f0657958f411775ed247
+tree=283ecacf1748964bcc92f9e42c84a7ab12c8004c
+installed_at=2026-12-19T10:36:34Z

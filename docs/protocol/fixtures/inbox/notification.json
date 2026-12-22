@@ -1,0 +1,13 @@
+{
+  "kind": "notification",
+  "macId": "Lh3sD9fK0aR5yU6e",
+  "mac": "Mac mini",
+  "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+  "accountId": "3f2a9c41-7b6e-4d1a-9e8f-2c5b7a0d4e61",
+  "alias": "me",
+  "project": "console",
+  "title": "console",
+  "text": "Claude is waiting for your input",
+  "status": "waiting for input",
+  "createdAt": 1793000200000
+}

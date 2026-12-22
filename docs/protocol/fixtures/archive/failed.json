@@ -1,0 +1,15 @@
+{
+  "name": "Notification spike",
+  "repo": {
+    "hub": "Otto",
+    "name": "Otto · app",
+    "path": "~/Desktop/Projects/Otto/app/ComposeMultiplatform"
+  },
+  "branch": "spike/notify",
+  "model": "Haiku 5.5",
+  "opened": 1792999080000,
+  "closed": 1793000160000,
+  "took": 1080000,
+  "state": "failed",
+  "result": "The deep link needed a daemon change first."
+}

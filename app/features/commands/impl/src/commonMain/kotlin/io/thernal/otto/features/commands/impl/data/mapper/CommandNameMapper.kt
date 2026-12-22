@@ -1,0 +1,51 @@
+package io.thernal.otto.features.commands.impl.data.mapper
+
+import io.thernal.otto.features.commands.api.domain.model.CommandName
+
+/** The registry's names (`docs/protocol` → `/commands`). */
+internal fun CommandName.toWireName(): String {
+    return when (this) {
+        CommandName.Continue -> "continue"
+        CommandName.Retry -> "retry"
+        CommandName.Interrupt -> "interrupt"
+        CommandName.Send -> "send"
+        CommandName.SwitchAlias -> "switchAlias"
+        CommandName.NewSession -> "newSession"
+        CommandName.ListSessions -> "listSessions"
+        CommandName.Peek -> "peek"
+        CommandName.History -> "history"
+        CommandName.GitStatus -> "gitStatus"
+        CommandName.RunTests -> "runTests"
+        CommandName.NetbirdLogin -> "netbirdLogin"
+        CommandName.MacStatus -> "macStatus"
+        CommandName.AddTodo -> "addTodo"
+        CommandName.Transcribe -> "transcribe"
+        CommandName.Tts -> "tts"
+        CommandName.Tell -> "tell"
+        CommandName.OttoHistory -> "ottoHistory"
+        CommandName.OttoInterrupt -> "ottoInterrupt"
+        CommandName.OttoRenew -> "ottoRenew"
+        CommandName.OttoStatus -> "ottoStatus"
+        CommandName.RunAction -> "runAction"
+        CommandName.DeclineAction -> "declineAction"
+        CommandName.DeviceRename -> "deviceRename"
+        CommandName.DeviceAdd -> "deviceAdd"
+        CommandName.DeviceUnpair -> "deviceUnpair"
+        CommandName.DeviceForget -> "deviceForget"
+        CommandName.AgentAnswer -> "agentAnswer"
+        CommandName.AskAnswer -> "askAnswer"
+        CommandName.AgentClear -> "agentClear"
+        CommandName.AgentClose -> "agentClose"
+        CommandName.AgentKeys -> "agentKeys"
+        CommandName.AgentInput -> "agentInput"
+        CommandName.AgentScroll -> "agentScroll"
+        CommandName.AgentType -> "agentType"
+        CommandName.ScreenWatch -> "screenWatch"
+        CommandName.AgentStart -> "agentStart"
+        CommandName.HubsList -> "hubsList"
+        CommandName.ArchiveSearch -> "archiveSearch"
+        CommandName.ArchiveOpen -> "archiveOpen"
+        CommandName.AgreementSet -> "agreementSet"
+        CommandName.SlashCommands -> "slashCommands"
+    }
+}

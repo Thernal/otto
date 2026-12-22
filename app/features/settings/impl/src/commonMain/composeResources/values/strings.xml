@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_colour">Colour</string>
+    <string name="settings_colour_custom">Custom</string>
+    <string name="settings_colour_hue">Hue</string>
+    <string name="settings_colour_yellow">Yellow</string>
+    <string name="settings_colour_orange">Orange</string>
+    <string name="settings_colour_red">Red</string>
+    <string name="settings_colour_pink">Pink</string>
+    <string name="settings_colour_violet">Violet</string>
+    <string name="settings_colour_blue">Blue</string>
+    <string name="settings_colour_teal">Teal</string>
+    <string name="settings_colour_green">Green</string>
+
+    <string name="settings_sound">Sound</string>
+    <string name="settings_sound_input">Input</string>
+    <string name="settings_sound_input_dictation">Dictate here</string>
+    <string name="settings_sound_input_recording">Record and write down on a computer</string>
+    <string name="settings_sound_language">Language</string>
+    <string name="settings_sound_voice">Reading aloud: voice</string>
+    <string name="settings_voice_default">The computer’s own</string>
+    <string name="settings_voice_babek">Babək</string>
+    <string name="settings_voice_banu">Banu</string>
+    <string name="settings_language_az">Azərbaycan</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_tr">Türkçe</string>
+    <string name="settings_language_ru">Русский</string>
+
+    <string name="settings_devices">Devices</string>
+    <string name="settings_devices_empty">No computer or phone is paired yet.</string>
+    <string name="settings_device_this_phone">This phone</string>
+    <string name="settings_device_otto_here">Otto runs here</string>
+    <string name="settings_device_local_otto">Local Otto: %1$s</string>
+    <string name="settings_local_otto_starting">starting</string>
+    <string name="settings_local_otto_idle">idle</string>
+    <string name="settings_local_otto_working">working</string>
+    <string name="settings_local_otto_waiting">waiting at its terminal</string>
+    <string name="settings_local_otto_stopped">stopped</string>
+    <string name="settings_device_test_phone">Test phone: %1$s</string>
+    <string name="settings_device_no_test_phone">No test phone connected</string>
+    <string name="settings_device_online">Online</string>
+    <string name="settings_device_minutes">%1$d min ago</string>
+    <string name="settings_device_hours">%1$d h ago</string>
+    <string name="settings_device_days">%1$d d ago</string>
+    <string name="settings_platform_macos">macOS</string>
+    <string name="settings_platform_linux">Linux</string>
+    <string name="settings_platform_windows">Windows</string>
+    <string name="settings_platform_android">Android</string>
+    <string name="settings_platform_ios">iOS</string>
+    <string name="settings_platform_desktop">Desktop</string>
+    <string name="settings_detail">%1$s · %2$s</string>
+    <string name="settings_add_device">Add a device</string>
+
+    <string name="settings_rename_title">Rename</string>
+    <string name="settings_rename_label">Name</string>
+    <string name="settings_rename_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_name_invalid">A name is 1 to 40 characters, on one line.</string>
+    <string name="settings_rename_failed">The name was not changed.</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_remove_title">Remove %1$s?</string>
+    <string name="settings_remove_text">It stops being paired with you. Pair it again to bring it back.</string>
+    <string name="settings_remove_failed">It was not removed.</string>
+
+    <string name="settings_add_desktop_title">Add %1$s?</string>
+    <string name="settings_add_desktop_subtitle">A desktop asks to join your devices.</string>
+    <string name="settings_add_desktop_invalid">That QR is not a desktop to add.</string>
+    <string name="settings_add_desktop_stale">That QR is out of date. Open it again on the desktop.</string>
+    <string name="settings_add_desktop_done">%1$s was added.</string>
+    <string name="settings_add_desktop_failed">The desktop was not added.</string>
+
+    <string name="settings_sign_out">Sign out</string>
+</resources>

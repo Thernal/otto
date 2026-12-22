@@ -1,0 +1,11 @@
+.DS_Store
+.idea/
+.misc
+*.local.md
+.claude/settings.local.json
+# Never in a repository: each owner's own
+service-account*.json
+google-services.json
+GoogleService-Info*.plist
+!app/config/firebase/GoogleService-Info.example.plist
+.firebaserc

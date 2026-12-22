@@ -1,0 +1,17 @@
+{
+  "name": "Push routes",
+  "repo": {
+    "hub": "Otto",
+    "name": "Otto · mac",
+    "path": "~/Desktop/Projects/Otto/mac"
+  },
+  "branch": "feat/push-route",
+  "model": "Sonnet 5.5",
+  "permissionMode": "plan",
+  "opened": 1792997040000,
+  "closed": 1793000160000,
+  "took": 3120000,
+  "state": "done",
+  "result": "Every push carries a route to the agent's chat; the old deep link keeps working.",
+  "checked": "cargo test — 22 pass"
+}

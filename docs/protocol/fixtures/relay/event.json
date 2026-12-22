@@ -1,0 +1,16 @@
+{
+  "kind": "event",
+  "fromMacId": "w3RkT9pLm2Qx5Yz8",
+  "fromMac": "Work-Mac",
+  "text": "Fixed: the upload used the old endpoint. Tests pass.",
+  "sessionId": "1d2c3b4a-5f6e-4d7c-8b9a-0f1e2d3c4b5a",
+  "taskId": "-OBx1Tq2Rk3Lm4Np5Qr6",
+  "alias": "work",
+  "event": "Stop",
+  "state": "idle",
+  "project": "Shopfront CMP",
+  "id": "-OfR1c2D3e4F5g6H7i03",
+  "toMacId": "t4HcR9nW2yLk6PzE",
+  "createdAt": 1793103600000,
+  "signature": "MEYCIQCm9aJkwYC8KrW9aygStgb+Vjeqk94gY7Ta9fX68BWPLwIhAJWh6h3Njrt0KMOjOkyLAi0VQ1eEMY5E6tI/3ziNlUb9"
+}

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_steps_description">Getting started</string>
+    <string name="auth_step_sign_in">Sign in</string>
+    <string name="auth_step_pair">Pair</string>
+    <string name="auth_step_notify">Notify</string>
+
+    <string name="auth_sign_in_name">Otto</string>
+    <string name="auth_sign_in_lede">Your assistant on your computer: ask anything, hand it work, and it runs Claude in your projects — one chat, nothing exposed on the computer.</string>
+    <string name="auth_sign_in_google">Continue with Google</string>
+    <string name="auth_sign_in_fine">Use the Google account the computer’s daemon is set up for.</string>
+    <string name="auth_sign_in_failed">Google sign-in didn’t work. Try again.</string>
+    <string name="auth_sign_in_picture">What a request looks like on the phone</string>
+    <string name="auth_picture_tag">Approval</string>
+    <string name="auth_picture_who">personal · now</string>
+    <string name="auth_picture_title">Otto / app</string>
+    <string name="auth_picture_tool">Bash</string>
+    <string name="auth_picture_command">./gradlew :core:protocol:allTests</string>
+    <string name="auth_picture_count">1 of 1</string>
+    <string name="auth_picture_deny">Deny</string>
+    <string name="auth_picture_allow">Allow</string>
+
+    <string name="auth_pair_back">Back to sign in</string>
+    <string name="auth_pair_title">Pair with your computer</string>
+    <string name="auth_pair_lede">On the computer, run %1$s. It prints a QR code — point the camera at it.</string>
+    <string name="auth_pair_command">otto pair</string>
+    <string name="auth_pair_scanner">Camera, looking for the QR code</string>
+    <string name="auth_pair_scanner_hint">Looking for the code on the computer’s screen…</string>
+    <string name="auth_pair_camera_off_title">Camera is off</string>
+    <string name="auth_pair_camera_off_text">Otto can’t use the camera. Turn it on in Android’s settings, or type the code instead.</string>
+    <string name="auth_pair_camera_open_settings">Open settings</string>
+    <string name="auth_pair_camera_ask_title">Camera needed</string>
+    <string name="auth_pair_camera_ask_text">Otto reads the QR code on the computer’s screen with the camera. Allow it, or type the code instead.</string>
+    <string name="auth_pair_camera_allow">Allow the camera</string>
+    <string name="auth_pair_divider">or type the code</string>
+    <string name="auth_pair_code_label">Pairing code</string>
+    <string name="auth_pair_code_hint">Printed under the QR. It works for 5 minutes.</string>
+    <string name="auth_pair_code_invalid">That isn’t a pairing code. Copy the whole code printed under the QR.</string>
+    <string name="auth_pair_name_label">This phone’s name</string>
+    <string name="auth_pair_name_hint">Any name; you can change it later in Settings.</string>
+    <string name="auth_pair_name_invalid">A name is 1 to 40 characters, on one line.</string>
+    <string name="auth_pair_submit">Pair</string>
+    <string name="auth_pair_waiting">Waiting for the computer…</string>
+    <string name="auth_pair_rejected">The computer turned this phone down: %1$s</string>
+    <string name="auth_pair_rejected_plain">The computer turned this phone down.</string>
+    <string name="auth_pair_expired">This code has expired or was already used. Run otto pair again.</string>
+    <string name="auth_pair_unanswered">The computer didn’t answer. Is the daemon running? Run otto pair again.</string>
+    <string name="auth_pair_failed">Couldn’t pair. Check the connection and try again.</string>
+    <string name="auth_pair_again_title">Pair again with a computer</string>
+    <string name="auth_pair_again_back">Back</string>
+    <string name="auth_pair_key_pinned">Paired. This computer’s key is pinned: its cards can be trusted.</string>
+    <string name="auth_pair_key_unchecked">Paired, but this computer’s key wasn’t checked, so its cards stay unverified. Scan the QR, or paste the whole link under it.</string>
+
+    <string name="auth_notify_title">Let requests reach you</string>
+    <string name="auth_notify_lede">Paired with your computer. A request arrives as a notification with Allow and Deny on it — you can answer without opening the app.</string>
+    <string name="auth_notify_picture">A request as it arrives</string>
+    <string name="auth_notify_allow">Allow notifications</string>
+    <string name="auth_notify_open_settings">Allow in settings</string>
+    <string name="auth_notify_not_now">Not now</string>
+</resources>

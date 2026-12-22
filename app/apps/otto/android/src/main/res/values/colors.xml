@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch screen is the splash's ground alone: the accent by day, the darkest ground by night. -->
+    <color name="otto_ground_light">#FF5E6AD2</color>
+    <color name="otto_ground_dark">#FF0C0D0F</color>
+    <color name="otto_ground">@color/otto_ground_light</color>
+</resources>

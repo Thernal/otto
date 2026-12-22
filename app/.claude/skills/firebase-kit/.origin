@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/firebase-kit.git
+kind=kit-skill
+kit=firebase-kit
+skill=firebase-kit
+path=skills/firebase-kit
+ref=default
+commit=9319e0c66b30f9b2d0a6e3b36c9ed421c069549a
+upstream=59443e3bf71b6da63bc8fa10dde61bae6de0f5f4
+tree=5e6759d143e2193cf0334133fe54d696bd4c2358
+installed_at=2026-12-19T13:05:32Z

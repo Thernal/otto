@@ -1,0 +1,23 @@
+{
+  "kind": "permission",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "MacBook Pro",
+  "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+  "accountId": "3f2a9c41-7b6e-4d1a-9e8f-2c5b7a0d4e61",
+  "alias": "personal",
+  "project": "otto",
+  "title": "Bash",
+  "text": "firebase deploy --only database",
+  "options": [
+    {
+      "id": "allow",
+      "label": "Allow"
+    },
+    {
+      "id": "deny",
+      "label": "Deny"
+    }
+  ],
+  "createdAt": 1793000160000,
+  "expiresAt": 1793000760000
+}

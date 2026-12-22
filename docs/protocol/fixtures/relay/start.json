@@ -1,0 +1,15 @@
+{
+  "kind": "start",
+  "fromMacId": "q7ZpX2mN4vB8kT1w",
+  "fromMac": "MacBook Pro",
+  "text": "Fix the profile photo upload; the report is in `otto inbox`.",
+  "taskId": "-OBx1Tq2Rk3Lm4Np5Qr6",
+  "cwd": "~/Desktop/Work/Shopfront/mobiles/ComposeMultiplatform",
+  "alias": "work",
+  "worktree": "fix/profile-photo",
+  "project": "Shopfront",
+  "id": "-OfR1c2D3e4F5g6H7i08",
+  "toMacId": "t4HcR9nW2yLk6PzE",
+  "createdAt": 1793101900000,
+  "signature": "MEUCIQDom+Sy8SU498YWOeGQdKbfkF6AJj0eldvRmedXPbwnfAIgJ117lB5pJ8mwz7D2vGwmOcf5k9pKf44N4C/4cYFZYUs="
+}

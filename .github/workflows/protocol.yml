@@ -1,0 +1,42 @@
+# The app's protocol types against docs/protocol/fixtures; the daemon's are in daemon.yml.
+name: Protocol
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - app/core/protocol/**
+      - docs/protocol/**
+      - .github/workflows/protocol.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # A smaller heap than gradle.properties asks for: the runner has less memory than a developer's Mac.
+      - name: Test the protocol types
+        run: >
+          ./gradlew :core:protocol:testAndroidHostTest
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+          -Pkotlin.compiler.execution.strategy=in-process

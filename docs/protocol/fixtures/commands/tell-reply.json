@@ -1,0 +1,16 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "d-7Hk2Pq9Xw4",
+  "name": "tell",
+  "args": {
+    "text": "Bunu da yoxla",
+    "taskId": "-OBx1Tq2Rk3Lm4Np5Qr6",
+    "replyToId": "1793100900000-0000",
+    "replyToText": "The sign-out button does nothing on the profile screen",
+    "replyToAuthor": "otto",
+    "replyToTaskId": "-OBx1Tq2Rk3Lm4Np5Qr6"
+  },
+  "issuedAt": 1793100000000,
+  "expiresAt": 1793100300000,
+  "signature": "MEUCIQDexampleexampleexampleexampleexampleexampleexampleAiEAexampleexampleexampleexampleexampleexample="
+}

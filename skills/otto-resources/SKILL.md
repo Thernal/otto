@@ -1,0 +1,74 @@
+---
+name: otto-resources
+description: With the Otto daemon (`otto` on PATH) — say your session's status (`otto status`) when work starts, waits on a CI run or build, needs the owner or is done; lease a device, port or secret; run full builds and test suites through `otto queue`.
+---
+
+# Otto's shared resources
+
+The home Mac has 16 GB of memory. Two emulators, or an emulator beside two full Gradle builds, put it into swap and
+every build slows to a crawl. The Otto daemon keeps one Android emulator and one iOS simulator at a time and lends
+them out; every Claude session on this Mac uses its lease instead of starting its own.
+
+Check first: `command -v otto`. Without it, this skill does not apply.
+
+## Devices
+
+```sh
+serial=$(otto lease android --wait)   # a running emulator nobody holds, else one booted (up to 4 min)
+adb -s "$serial" install -r app.apk
+…
+otto release "$serial"                # when done — the daemon shuts it down after 15 idle minutes
+```
+
+- `otto lease ios --wait` gives a simulator's udid: `xcrun simctl install "$udid" App.app`.
+- Always pass the serial or udid explicitly (`adb -s`, `simctl … "$udid"`): another session may use the other device.
+- Never run `emulator -avd …` or `xcrun simctl boot` yourself.
+- A lease is freed when the shell that took it ends; release it as soon as you are done anyway.
+
+## Your session's status
+
+The owner reads how each session stands in Otto's apps. Say it yourself, unasked, at each change:
+
+```sh
+otto status in-progress                                   # working
+otto status pending --about "the CI run of main"          # waiting on something long that is not the owner
+otto status waiting --about "which branch to release"     # it needs the owner: a question, an approval, a choice
+otto status done                                          # the work is finished
+```
+
+- **Before a turn ends while something still runs** — a CI run, a release's assets, a build or test run in the
+  background, a Monitor, a device — say `pending`. Without it the session shows as done.
+- **Before a turn ends with a question to the owner**, say `waiting`.
+- The hooks fill in the rest: a turn that begins is in progress, one that ends with nothing said is done, a permission
+  prompt is waiting. So `in-progress` is needed only after a `pending` of the same turn, once the wait is over.
+- `--about`: a few words on what it waits on, shown beside the status. Nothing private: it reaches the phone.
+- Only the session itself says it, never a subagent.
+
+## The build slot
+
+```sh
+otto queue -- ./gradlew build
+otto queue -- cargo test --workspace
+```
+
+`otto queue -- <command>` runs a heavy command once no other session's build runs: full Gradle, Cargo and Xcode builds,
+whole test suites, device tests, screenshot renders. Each step is its own call, never a whole chain in one. It sets no
+status, and it is for heavy work alone: a wait (a loop on a CI run, a `sleep`) would hold the slot for nothing — that is
+`otto status pending`. A quick one-module check, a formatter or a single unit test go without it.
+
+## Ports
+
+`port=$(otto lease port)` → a free port in 8100–8999 for a dev server; `otto release "$port"` after.
+
+## Secrets
+
+```sh
+otto secret run gitlab-token -- sh -c 'curl -H "PRIVATE-TOKEN: $GITLAB_TOKEN" …'
+```
+
+- The name's value lands in the command's environment as the name in upper case (`gitlab-token` → `GITLAB_TOKEN`).
+- The owner allows each use on the phone; wait for it. A refusal is final — do not look for the secret elsewhere.
+- Never echo, log or write a secret's value; never ask the owner to paste one.
+- `otto secret list` names what exists. "Bitwarden is locked" → tell the owner to run `otto secret unlock`.
+
+`otto leases` shows what is held, by whom.

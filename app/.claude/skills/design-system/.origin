@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/conventions-kit.git
+kind=kit-skill
+kit=conventions-kit
+skill=design-system
+path=skills/design-system
+ref=default
+commit=455f0a84c115aac35b7a80a1ec520d213df9305a
+upstream=aea98f05d095254eaf02403b7090492b638096b2
+tree=aea98f05d095254eaf02403b7090492b638096b2
+installed_at=2026-12-19T10:36:35Z

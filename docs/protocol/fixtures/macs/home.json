@@ -1,0 +1,15 @@
+{
+  "name": "MacBook Pro",
+  "aliases": {
+    "personal": "3f2a9c41-7b6e-4d1a-9e8f-2c5b7a0d4e61",
+    "client": "a81d5e02-6c3f-4b97-8d21-5e0f9a4c7b38",
+    "work": "c4e7b913-2d8a-4f05-b6c1-7a3e9d2f0b54"
+  },
+  "startedAt": 1793000000000,
+  "lastSeenAt": 1793000300000,
+  "keys": {
+    "kid": "UHT9krFuwzMbIf4SSs3gnQ",
+    "seal": "BOhJEnzxqgnhuGkwzJhLue_fh_7cHvgRT3L0lKqh7Ftaqvtr2IdfY1LzTwtpm2J5uH-bPKHOOmejjHFbZZp8gHY",
+    "sign": "BF-BupuaxqVEM6KCH-c9o1ifhEafc8Aajzt6yfeWlqwKrgdoJp26RJIAUCcTaDRDN_B38woGsB-J6eXfxelxF_8"
+  }
+}

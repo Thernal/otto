@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window before the app's first frame. -->
+    <style name="Theme.Otto" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/otto_ground</item>
+    </style>
+
+    <!-- For an owner who chose a theme apart from the phone's. -->
+    <style name="Theme.Otto.Light" parent="Theme.Otto">
+        <item name="android:windowBackground">@color/otto_ground_light</item>
+    </style>
+    <style name="Theme.Otto.Dark" parent="Theme.Otto">
+        <item name="android:windowBackground">@color/otto_ground_dark</item>
+    </style>
+</resources>

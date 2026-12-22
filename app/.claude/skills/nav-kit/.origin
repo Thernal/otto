@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/nav-kit.git
+kind=kit-skill
+kit=nav-kit
+skill=nav-kit
+path=skills/nav-kit
+ref=default
+commit=77ca40225d10359617c8630b54635f0c8ed739c0
+upstream=bf1f8851437c198eb9be251455888abbd3c9d9a4
+tree=3b53e6ee9cf8db9c17724e297cc3e58f99054115
+installed_at=2026-12-19T12:24:32Z

@@ -1,0 +1,39 @@
+{
+  "budget": 8,
+  "used": 6,
+  "holders": [
+    {
+      "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+      "points": 3
+    },
+    {
+      "sessionId": "0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70",
+      "points": 3
+    }
+  ],
+  "queue": [
+    {
+      "name": "Desktop routes",
+      "model": "sonnet",
+      "repo": "Otto · app",
+      "for": "Notification taps",
+      "wait": "budget",
+      "at": 5
+    }
+  ],
+  "memory": {
+    "usedGb": 21.4,
+    "totalGb": 32,
+    "freePct": 33,
+    "pressure": "normal",
+    "swapGb": 0
+  },
+  "slot": {
+    "holder": {
+      "label": "Otto CMP"
+    },
+    "since": 1793000100000,
+    "waiting": 1
+  },
+  "updatedAt": 1793000160000
+}

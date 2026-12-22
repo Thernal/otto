@@ -1,0 +1,42 @@
+{
+  "accountId": "3f2a9c41-7b6e-4d1a-9e8f-2c5b7a0d4e61",
+  "alias": "personal",
+  "project": "Otto CMP",
+  "cwd": "~/Desktop/Projects/Otto/app/ComposeMultiplatform.worktrees/feat-notify-landing",
+  "state": "failed",
+  "status": "waiting",
+  "lastLine": "Ended: API Error 529",
+  "model": "Opus 5.5",
+  "context": 34,
+  "tmux": true,
+  "name": "Release notes",
+  "repo": {
+    "hub": "Otto",
+    "name": "Otto · app",
+    "path": "~/Desktop/Projects/Otto/app/ComposeMultiplatform"
+  },
+  "branch": "feat/notify-landing",
+  "worktree": "~/Desktop/Projects/Otto/app/ComposeMultiplatform.worktrees/feat-notify-landing",
+  "origin": "terminal",
+  "since": 1792999800000,
+  "load": {
+    "points": 0,
+    "word": "ended",
+    "src": "estimated",
+    "at": 1792999800000
+  },
+  "updatedAt": 1793000160000,
+  "point": {
+    "kind": "failure",
+    "excerpt": "API Error: 529 overloaded_error",
+    "choices": [
+      {
+        "label": "Start again",
+        "pick": true
+      },
+      {
+        "label": "Close"
+      }
+    ]
+  }
+}

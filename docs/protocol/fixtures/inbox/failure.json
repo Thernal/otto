@@ -1,0 +1,16 @@
+{
+  "kind": "failure",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "MacBook Pro",
+  "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+  "accountId": "a81d5e02-6c3f-4b97-8d21-5e0f9a4c7b38",
+  "alias": "client",
+  "project": "matchday",
+  "title": "Matchday: rate limited",
+  "text": "The session stopped: the usage limit was reached.",
+  "failure": {
+    "error": "rate_limit",
+    "detail": "resets at 18:00"
+  },
+  "createdAt": 1793000300000
+}

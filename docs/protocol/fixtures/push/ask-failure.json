@@ -1,0 +1,12 @@
+{
+  "kind": "ask",
+  "id": "-OfR0f6g7h8i9j0k1l2m",
+  "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+  "askKind": "choice",
+  "options": "[{\"id\":\"retry\",\"label\":\"Retry\"}]",
+  "title": "otto: rate limit",
+  "body": "API Error: Rate limit reached",
+  "expiresAt": "1793004000000",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "route": "otto://agent/q7ZpX2mN4vB8kT1w/5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d?at=failure"
+}

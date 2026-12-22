@@ -1,0 +1,10 @@
+{
+  "kind": "inbox",
+  "id": "-OfR0a1b2c3d4e5f6g7k",
+  "title": "Otto",
+  "body": "Opened an agent in Recipes",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "inboxKind": "otto",
+  "route": "otto://agent/q7ZpX2mN4vB8kT1w/0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70",
+  "quiet": "true"
+}

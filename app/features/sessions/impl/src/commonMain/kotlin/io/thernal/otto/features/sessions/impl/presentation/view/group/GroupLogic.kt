@@ -1,0 +1,326 @@
+package io.thernal.otto.features.sessions.impl.presentation.view.group
+
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.sessions_not_sent
+import io.thernal.otto.core.designsystem.components.ot.terminal.OT_TERMINAL_TEXT
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.domain.safecall.safeCall
+import io.thernal.otto.core.presentation.api.logic.Logic
+import io.thernal.otto.core.presentation.api.store.scope.StoreScope
+import io.thernal.otto.core.presentation.api.store.scope.launch
+import io.thernal.otto.core.presentation.api.store.scope.observe
+import io.thernal.otto.core.presentation.api.store.scope.observeWhileSubscribed
+import io.thernal.otto.core.presentation.api.store.scope.setState
+import io.thernal.otto.core.presentation.api.string.ui
+import io.thernal.otto.features.asks.api.domain.model.AskDecision
+import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
+import io.thernal.otto.features.commands.api.domain.model.CommandName
+import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
+import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
+import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupEffect
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.asksSecret
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.inGroup
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toGroupAnswers
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toGroupTab
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toTerminalFrame
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.withHeld
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupOutbox
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.SCROLL_MOST
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
+
+/**
+ * A group's agents, each its terminal: the shown one's screen, which its computer draws at the phone's size for as long
+ * as the page is shown and asked again every 10 seconds; what is typed and scrolled there, one send after another, and
+ * the answers to its asks.
+ */
+internal class GroupLogic(
+    private val macId: String,
+    private val path: String,
+    private val first: String?,
+    private val sessionRepository: SessionRepository,
+    private val askSharedRepository: AskSharedRepository,
+    private val commandSharedRepository: CommandSharedRepository,
+    private val terminalTextRepository: TerminalTextRepository,
+    private val lastScreenRepository: LastScreenRepository,
+) : Logic<GroupState, GroupIntent, GroupEffect> {
+    private typealias Scope = StoreScope<GroupState, GroupEffect>
+
+    /** The tab the owner chose; `null` until then. */
+    private val chosen = MutableStateFlow(first)
+
+    /** The cells the phone has: before it is laid out those of the last terminal, so that the first frame is asked now. */
+    private val size = MutableStateFlow(
+        lastScreenRepository.size()?.let { (cols, rows) -> GroupIntent.Resize(cols = cols, rows = rows) },
+    )
+
+    /** The agent whose terminal was seen since it was opened. */
+    private var seen: String? = null
+    private val outbox = GroupOutbox()
+    private var isSendingOut = false
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun Scope.onStart() {
+        val group = combine(sessionRepository.sessions(), askSharedRepository.asks(), chosen) { sessions, asks, pick ->
+            val agents = sessions.inGroup(macId = macId, path = path)
+            val shown = agents.firstOrNull { agent -> agent.id == pick } ?: agents.firstOrNull()
+            val ask = asks.firstOrNull { open -> open.macId == macId && open.sessionId == shown?.id }
+            GroupState(
+                tabs = agents.map { agent -> agent.toGroupTab() }.toImmutableList(),
+                selected = shown?.id,
+                askId = ask?.id,
+                answers = ask.toGroupAnswers(),
+            )
+        }
+        observe(group) { next ->
+            setState {
+                copy(
+                    tabs = next.tabs,
+                    selected = next.selected,
+                    frame = frameOf(next.selected),
+                    isStale = seen != next.selected,
+                    isUnreached = isUnreached && selected == next.selected,
+                    askId = next.askId,
+                    answers = next.answers,
+                )
+            }
+        }
+        observe(terminalTextRepository.size()) { kept -> setState { copy(textSize = kept ?: OT_TERMINAL_TEXT) } }
+        val shown = group.map { next -> next.selected }.distinctUntilChanged().filterNotNull()
+        val screens = shown.flatMapLatest { id -> sessionRepository.screen(macId = macId, sessionId = id) }
+        observeWhileSubscribed(screens.filterNotNull()) { screen -> show(screen) }
+        val watches = combine(shown, size.filterNotNull(), ::Pair).transformLatest { watched ->
+            while (true) {
+                emit(watched)
+                delay(WatchEvery)
+            }
+        }
+        observeWhileSubscribed(watches) { (id, size) -> watch(sessionId = id, size = size) }
+    }
+
+    override fun Scope.onIntent(intent: GroupIntent) {
+        when (intent) {
+            is GroupIntent.Select -> {
+                chosen.value = intent.sessionId
+                setState {
+                    copy(
+                        selected = intent.sessionId,
+                        frame = frameOf(intent.sessionId),
+                        isStale = seen != intent.sessionId,
+                        isUnreached = false,
+                        typed = outbox.typed(intent.sessionId),
+                    )
+                }
+            }
+
+            is GroupIntent.Press -> type(text = intent.key.sent)
+
+            is GroupIntent.Type -> type(text = intent.text)
+
+            is GroupIntent.Paste -> input(text = intent.text)
+
+            GroupIntent.HoldCtrl -> setState { copy(isCtrl = !isCtrl) }
+
+            GroupIntent.HoldAlt -> setState { copy(isAlt = !isAlt) }
+
+            is GroupIntent.Scroll -> scroll(steps = intent.steps)
+
+            GroupIntent.ScrollToEnd -> scroll(steps = SCROLL_MOST)
+
+            is GroupIntent.Resize -> {
+                size.value = intent
+                lastScreenRepository.keepSize(cols = intent.cols, rows = intent.rows)
+            }
+
+            is GroupIntent.ResizeText -> {
+                setState { copy(textSize = intent.size) }
+                launch { terminalTextRepository.setSize(intent.size) }
+            }
+
+            is GroupIntent.Answer -> answer(reply = intent.reply)
+        }
+    }
+
+    private fun Scope.show(screen: AgentScreen) {
+        val before = lastScreenRepository.screen(screen.sessionId)
+        lastScreenRepository.keep(screen)
+        outbox.shown(sessionId = screen.sessionId, at = screen.at, hasMoved = before?.cursor != screen.cursor)
+        if (screen.sessionId == state.selected) {
+            seen = screen.sessionId
+            val frame = screen.toTerminalFrame()
+            // Together: what was typed leaves as the frame that holds it comes.
+            setState { copy(frame = frame, isStale = false, isUnreached = false, typed = typedOver(frame)) }
+        }
+    }
+
+    private fun frameOf(sessionId: String?): OtTerminalFrame? {
+        return sessionId?.let(lastScreenRepository::screen)?.toTerminalFrame()
+    }
+
+    /** What the keyboard wrote: its line feeds are Enters, each by itself; a held Ctrl or Alt goes with its first. */
+    private fun Scope.type(text: String) {
+        val held = text.withHeld(isCtrl = state.isCtrl, isAlt = state.isAlt)
+        setState { copy(isCtrl = false, isAlt = false) }
+        val lines = held.split('\n')
+        lines.forEachIndexed { index, line ->
+            input(text = line)
+            if (index < lines.lastIndex) {
+                input(text = GroupKey.Enter.sent)
+            }
+        }
+    }
+
+    private fun Scope.input(text: String) {
+        val sessionId = state.selected
+        if (sessionId == null || text.isEmpty()) {
+            return
+        }
+        outbox.add(GroupOutbox.Item.Input(sessionId = sessionId, text = text))
+        showTyped()
+        sendOut()
+    }
+
+    private fun Scope.scroll(steps: Int) {
+        val sessionId = state.selected ?: return
+        outbox.add(GroupOutbox.Item.Scroll(sessionId = sessionId, steps = steps))
+        sendOut()
+    }
+
+    private fun Scope.showTyped() {
+        setState { copy(typed = typedOver(frame)) }
+    }
+
+    private fun GroupState.typedOver(frame: OtTerminalFrame?): String {
+        return if (frame?.asksSecret() == true) {
+            ""
+        } else {
+            outbox.typed(selected)
+        }
+    }
+
+    private fun Scope.sendOut() {
+        if (isSendingOut) {
+            return
+        }
+        isSendingOut = true
+        launch {
+            while (true) {
+                val item = outbox.next() ?: break
+                val done = send(item)
+                if (done != null) {
+                    outbox.taken(item = item, at = done.at)
+                    showTyped()
+                    // What draws nothing anew, a key its program does not write, has no frame to leave with.
+                    launch {
+                        delay(ShowsWithin)
+                        outbox.forget(item)
+                        showTyped()
+                    }
+                } else {
+                    outbox.clear()
+                    showTyped()
+                    emit(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
+                }
+            }
+            isSendingOut = false
+        }
+    }
+
+    /** `null`: it did not get there. */
+    private suspend fun send(item: GroupOutbox.Item): CommandOutcome.Done? {
+        val (name, value) = when (item) {
+            is GroupOutbox.Item.Input -> CommandName.AgentInput to (TEXT to item.text)
+            is GroupOutbox.Item.Scroll -> CommandName.AgentScroll to (STEPS to item.steps.toString())
+        }
+        val outcome = safeCall {
+            commandSharedRepository.run(
+                macId = macId,
+                name = name,
+                args = mapOf(SESSION_ID to item.sessionId, value),
+            )
+        }
+            .getOrNull()
+        return outcome as? CommandOutcome.Done
+    }
+
+    private fun Scope.answer(reply: GroupReply) {
+        val askId = state.askId ?: return
+        if (state.isSending) {
+            return
+        }
+        setState { copy(isSending = true) }
+        launch {
+            val result = safeCall {
+                when (reply) {
+                    is GroupReply.Permit -> askSharedRepository.answer(
+                        askId = askId,
+                        decision = if (reply.isAllowed) {
+                            AskDecision.Allow
+                        } else {
+                            AskDecision.Deny
+                        },
+                    )
+
+                    is GroupReply.Choose -> askSharedRepository.choose(askId = askId, optionId = reply.optionId)
+                }
+            }
+            setState { copy(isSending = false) }
+            if (result.isFailure) {
+                emit(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
+            }
+        }
+    }
+
+    /** A watch that did not get through is told only while there is nothing to show: the next one follows. */
+    private suspend fun Scope.watch(
+        sessionId: String,
+        size: GroupIntent.Resize,
+    ) {
+        val outcome = safeCall {
+            commandSharedRepository.run(
+                macId = macId,
+                name = CommandName.ScreenWatch,
+                args = mapOf(
+                    SESSION_ID to sessionId,
+                    COLS to size.cols.toString(),
+                    ROWS to size.rows.toString(),
+                    VIA to VIA_PHONE,
+                ),
+            )
+        }
+            .getOrNull()
+        if (outcome !is CommandOutcome.Done && state.selected == sessionId && state.frame == null) {
+            setState { copy(isUnreached = true) }
+        }
+    }
+}
+
+/** A watch is repeated this often; the computer stops writing 20 seconds after the last. */
+private val WatchEvery = 10.seconds
+
+/** A frame with what was typed is here within this after its computer took it, or none will be. */
+private val ShowsWithin = 2.seconds
+private const val SESSION_ID = "sessionId"
+private const val TEXT = "text"
+private const val STEPS = "steps"
+private const val COLS = "cols"
+private const val ROWS = "rows"
+private const val VIA = "via"
+private const val VIA_PHONE = "phone"

@@ -1,0 +1,11 @@
+{
+  "name": "Quiet Heron",
+  "named": "chosen",
+  "platform": "linux",
+  "host": "build-box-01",
+  "aliases": {
+    "ci": "alias:ci"
+  },
+  "startedAt": 1792995000000,
+  "lastSeenAt": 1793000280000
+}

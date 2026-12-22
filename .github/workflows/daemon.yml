@@ -1,0 +1,117 @@
+# The daemon: `cargo test` on Linux and macOS, `cargo clippy` with warnings as errors on both, and the database rules in the
+# emulator. The tests read docs/protocol/fixtures, so the protocol's changes run them too.
+name: Daemon
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - daemon/**
+      - docs/protocol/**
+      - skills/**
+      - .github/workflows/daemon.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: daemon
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: daemon
+
+      - name: Test
+        run: cargo test --locked
+
+      # As the daemon runs under launchd or systemd: nothing names a UTF-8 locale.
+      - name: Test with no locale
+        run: env -u LANG -u LC_ALL -u LC_CTYPE cargo test --locked
+
+      # The platform seams by name, so a Linux-only break shows apart from the rest.
+      - name: Test the daemon beyond macOS
+        run: |
+          cargo test --locked -- secret_service link:: install::tests system::tests mac::tests paths::tests
+
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: daemon
+
+      - name: Test
+        run: cargo test --locked
+
+  # On both systems: code behind `cfg` is linted only where it is compiled.
+  clippy:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      # Pinned, so that a new release's lints arrive with a commit that fixes them.
+      RUST_VERSION: "1.99.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy && rustup default "$RUST_VERSION"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: daemon
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+  # firebase/database.rules.json in the Realtime Database emulator: no live project, no sign-in, no secrets.
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Firebase CLI
+        run: npm install --global firebase-tools@15.32.1
+
+      - name: Rules cases
+        run: bash firebase/test/test-rules.sh

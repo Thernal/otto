@@ -1,0 +1,10 @@
+{
+  "kind": "ask",
+  "id": "-OfR0d4e5f6g7h8i9j0k",
+  "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+  "askKind": "question",
+  "options": "[{\"id\":\"Tag v0.1.1 and push it\",\"label\":\"Tag v0.1.1 and push it\"},{\"id\":\"Only the branch\",\"label\":\"Only the branch\"}]",
+  "title": "otto: Release",
+  "body": "Tag the release?",
+  "expiresAt": "1793002000000"
+}

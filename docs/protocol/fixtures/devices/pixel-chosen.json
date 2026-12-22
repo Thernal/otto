@@ -1,0 +1,10 @@
+{
+  "name": "Kitchen phone",
+  "named": "chosen",
+  "model": "Pixel 9",
+  "platform": "android",
+  "fcmToken": "dQw4w9WgXcQ:APA91bH-example",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE-example",
+  "pairedAt": 1793000043000,
+  "lastSeenAt": 1793003600000
+}

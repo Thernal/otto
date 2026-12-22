@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/overlay-kit.git
+kind=kit-skill
+kit=overlay-kit
+skill=overlay-kit
+path=skills/overlay-kit
+ref=default
+commit=c32e45a393370c3495dd5d1f6d63706a179dfce2
+upstream=ee1346237ded76d06893a5c101ba2e37768e2f8d
+tree=0e8a66eaec2a7c57f489c50b8e866661da9ee7ab
+installed_at=2026-12-19T19:55:43Z

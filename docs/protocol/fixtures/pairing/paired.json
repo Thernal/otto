@@ -1,0 +1,20 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "createdAt": 1793000000000,
+  "expiresAt": 1793000300000,
+  "keys": {
+    "kid": "UHT9krFuwzMbIf4SSs3gnQ",
+    "seal": "BOhJEnzxqgnhuGkwzJhLue_fh_7cHvgRT3L0lKqh7Ftaqvtr2IdfY1LzTwtpm2J5uH-bPKHOOmejjHFbZZp8gHY",
+    "sign": "BF-BupuaxqVEM6KCH-c9o1ifhEafc8Aajzt6yfeWlqwKrgdoJp26RJIAUCcTaDRDN_B38woGsB-J6eXfxelxF_8"
+  },
+  "claim": {
+    "uid": "Xk2bP9qLwRhT4mZ8sV1yN6cD3fJ0",
+    "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
+    "name": "Pixel 9",
+    "platform": "android",
+    "fcmToken": "dQw4w9WgXcQ:APA91bH-example",
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE-example",
+    "claimedAt": 1793000042000
+  },
+  "state": "paired"
+}

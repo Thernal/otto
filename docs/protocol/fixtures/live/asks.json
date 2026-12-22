@@ -1,0 +1,43 @@
+{
+  "accountId": "3f2a9c41-7b6e-4d1a-9e8f-2c5b7a0d4e61",
+  "alias": "personal",
+  "project": "Otto CMP",
+  "cwd": "~/Desktop/Projects/Otto/app/ComposeMultiplatform.worktrees/feat-notify-landing",
+  "state": "asks",
+  "status": "waiting",
+  "lastLine": "Where should a question tap land?",
+  "model": "Opus 5.5",
+  "context": 34,
+  "tmux": true,
+  "name": "Notification taps",
+  "repo": {
+    "hub": "Otto",
+    "name": "Otto · app",
+    "path": "~/Desktop/Projects/Otto/app/ComposeMultiplatform"
+  },
+  "branch": "feat/notify-landing",
+  "worktree": "~/Desktop/Projects/Otto/app/ComposeMultiplatform.worktrees/feat-notify-landing",
+  "origin": "otto",
+  "since": 1792999800000,
+  "load": {
+    "points": 0,
+    "word": "waits for you",
+    "src": "reported",
+    "at": 1792999800000
+  },
+  "updatedAt": 1793000160000,
+  "point": {
+    "kind": "ask",
+    "askId": "-OfQz3Ld9rT2kWm8bX1a",
+    "choices": [
+      {
+        "label": "At the question card",
+        "sub": "Scrolled to it, marked",
+        "pick": true
+      },
+      {
+        "label": "At the end of the chat"
+      }
+    ]
+  }
+}

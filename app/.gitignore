@@ -1,0 +1,22 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+xcuserdata/
+*.xcodeproj/
+.misc
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Whose Firebase project this is (config/firebase/README.md)
+google-services.json
+GoogleService-Info*.plist
+!config/firebase/GoogleService-Info.example.plist
+
+# Production signing key and its password (scripts/create-release-keystore.sh)
+config/signing/release/
+*.keystore
+*.jks

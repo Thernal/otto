@@ -1,0 +1,13 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
+  "name": "history",
+  "args": {
+    "sessionId": "5f1c2e9a-3b7d-4a10-9c2e-8d4f6a1b2c3d",
+    "before": "8b21",
+    "limit": "20"
+  },
+  "issuedAt": 1793000400000,
+  "expiresAt": 1793000700000,
+  "signature": "MEUCIQDexample-signature"
+}

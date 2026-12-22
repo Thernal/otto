@@ -1,0 +1,10 @@
+{
+  "kind": "agent",
+  "fromMacId": "q7ZpX2mN4vB8kT1w",
+  "fromMac": "Quiet Heron",
+  "text": "{\"repo\":\"Recipes\",\"model\":\"opus\",\"permissionMode\":\"plan\",\"message\":\"Fix the sign-in screen.\"}",
+  "id": "-OfR1c2D3e4F5g6H7i01",
+  "toMacId": "t4HcR9nW2yLk6PzE",
+  "createdAt": 1793101900000,
+  "signature": "MEYCIQDdKBLiSurMvopVICtcqMHmd7Q/Ggo8k90haYwZ72BxHgIhAMOCcrujmeREPTqjgh5h+IUdzReUKfNVwbBwbiO/1N/4"
+}

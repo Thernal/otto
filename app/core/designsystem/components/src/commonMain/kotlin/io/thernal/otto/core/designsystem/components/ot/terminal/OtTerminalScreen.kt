@@ -1,0 +1,167 @@
+package io.thernal.otto.core.designsystem.components.ot.terminal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
+import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
+import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
+import kotlin.math.ceil
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * A terminal that runs elsewhere, drawn cell by cell as its program drew it. The room it has is told in cells
+ * ([onSize]), the keyboard's height left out, so that its program is not drawn anew each time the keyboard comes; while
+ * it is up, the part around the cursor shows. A swipe turns the wheel ([onScroll]), two fingers change the text's size
+ * ([onTextSize]), a tap is [onTap], a long press selects. [typed]: what was typed and is not in the frame yet.
+ */
+@Composable
+fun OtTerminalScreen(
+    frame: OtTerminalFrame,
+    textSize: Float,
+    isFocused: Boolean,
+    onSize: (cols: Int, rows: Int) -> Unit,
+    onScroll: (steps: Int) -> Unit,
+    onTap: () -> Unit,
+    onTextSize: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    typed: String = "",
+) {
+    val colors = OtTheme.colors
+    val own = OtTerminalColors(ground = colors.background01, cursor = colors.content01, typed = colors.content03)
+    val drawing = rememberTerminalDrawing(frame = frame, typed = typed, colors = colors)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnTextSize by rememberUpdatedState(onTextSize)
+    // The size under the fingers, the kept one after they leave.
+    var size by remember(textSize) { mutableFloatStateOf(textSize) }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .background(own.ground)
+            .padding(horizontal = OtSpace.s8, vertical = OtSpace.s4)
+            .clipToBounds()
+            .terminalPinch(
+                onZoom = { by -> size = (size * by).coerceIn(TEXT_SMALLEST, TEXT_LARGEST) },
+                onEnd = { currentOnTextSize(size) },
+            ),
+    ) {
+        val asked = rememberTerminalCell(terminalStyle(code = OtTheme.type.code, size = size.sp))
+        val cols = (constraints.maxWidth / asked.width).toInt().coerceIn(COLS_LEAST, COLS_MOST)
+        // The most it had at this width: the keyboard takes room and gives it back.
+        var tallest by remember(constraints.maxWidth) { mutableIntStateOf(constraints.maxHeight) }
+        if (constraints.maxHeight > tallest) {
+            tallest = constraints.maxHeight
+        }
+        val fit = (tallest / asked.height).toInt().coerceIn(ROWS_LEAST, ROWS_MOST)
+        val currentOnSize by rememberUpdatedState(onSize)
+        LaunchedEffect(cols, fit, textSize == size) {
+            if (textSize == size) {
+                currentOnSize(cols, fit)
+            }
+        }
+
+        val shown = drawing.frame
+        // A frame wider than asked (its computer did not make it narrower yet) is drawn smaller, never broken.
+        val drawnSize = if (shown.cols > cols) {
+            (size * cols / shown.cols).coerceAtLeast(TEXT_SMALLEST)
+        } else {
+            size
+        }
+        val style = terminalStyle(code = OtTheme.type.code, size = drawnSize.sp)
+        val cell = rememberTerminalCell(style)
+        val wheel = rememberTerminalWheel(rowHeight = cell.height, onScroll = onScroll)
+        val height = shown.rows * cell.height
+        val hidden = (height - constraints.maxHeight).coerceAtLeast(0f)
+        // The end shows, unless the cursor is above it; whole lines, so none is cut at the top.
+        val above = min(ceil(hidden / cell.height), ((shown.cursor?.y ?: shown.rows) - 1f).coerceAtLeast(0f))
+        val top = above * cell.height
+
+        SelectionContainer(
+            modifier = Modifier
+                .fillMaxSize()
+                .scrollable(state = wheel, orientation = Orientation.Vertical)
+                .pointerInput(Unit) { detectTapGestures(onTap = { currentOnTap() }) },
+        ) {
+            Column(
+                modifier = Modifier
+                    .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                    .offset { IntOffset(x = 0, y = -top.roundToInt()) },
+            ) {
+                repeat(shown.rows) { index ->
+                    key(index) {
+                        OtTerminalLine(
+                            row = drawing.rows.getOrNull(index) ?: BLANK,
+                            columns = maxOf(shown.cols, cols),
+                            cell = cell,
+                            style = style,
+                            cursor = shown.cursor?.takeIf { cursor -> cursor.y == index }?.let { cursor ->
+                                OtTerminalCursorState(
+                                    column = cursor.x,
+                                    typed = drawing.typed.take((shown.cols - cursor.x - 1).coerceAtLeast(0)),
+                                    isFocused = isFocused,
+                                )
+                            },
+                            colors = own,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The terminal's text size to begin with, in `sp`: about 57 characters across a phone. */
+const val OT_TERMINAL_TEXT = 11.5f
+
+private val BLANK = terminalRows(AnnotatedString("")).first()
+private const val TEXT_SMALLEST = 6f
+private const val TEXT_LARGEST = 20f
+private const val COLS_LEAST = 20
+private const val COLS_MOST = 300
+private const val ROWS_LEAST = 5
+private const val ROWS_MOST = 200
+
+@DsPreview
+@Composable
+private fun Preview() {
+    OtTerminalScreen(
+        frame = OtTerminalFrame(
+            text = "\u001b[38;5;114m⏺\u001b[39m Read 7 files\n" +
+                "  ⎿  Added \u001b[1m142\u001b[22m lines\n\n❯ run the tests",
+            cols = 48,
+            rows = 8,
+            cursor = OtTerminalFrame.Cursor(x = 15, y = 3),
+        ),
+        textSize = OT_TERMINAL_TEXT,
+        isFocused = true,
+        onSize = { _, _ -> },
+        onScroll = {},
+        onTap = {},
+        onTextSize = {},
+    )
+}

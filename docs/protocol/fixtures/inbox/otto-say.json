@@ -1,0 +1,23 @@
+{
+  "kind": "otto",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "Quiet Heron",
+  "sessionId": "0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70",
+  "accountId": "",
+  "alias": "personal",
+  "project": "Otto",
+  "title": "Otto",
+  "role": "assistant",
+  "text": "**Sent to Notification taps** — It was idle on feat/notify-landing.",
+  "messageId": "1793101000000-0001",
+  "say": {
+    "title": "Sent to Notification taps",
+    "body": "It was idle on feat/notify-landing.",
+    "icon": "arrow-right",
+    "link": {
+      "label": "Open",
+      "route": "otto://agent/q7ZpX2mN4vB8kT1w/0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70"
+    }
+  },
+  "createdAt": 1793000160000
+}

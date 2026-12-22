@@ -1,0 +1,16 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "createdAt": 1793000000000,
+  "expiresAt": 1793000300000,
+  "claim": {
+    "uid": "Qa7uE1oIwPzR5tY2xC8vB4nM9kL3",
+    "deviceId": "-OfQz9Kp2sU7nVc4hY6e",
+    "name": "iPhone 17",
+    "platform": "ios",
+    "fcmToken": "fGh7:APA91bF-example",
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE-other",
+    "claimedAt": 1793000050000
+  },
+  "state": "rejected",
+  "reason": "another owner is paired; run `otto pair --new-owner` to replace them"
+}

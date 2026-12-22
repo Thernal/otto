@@ -1,0 +1,12 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "d-7Hk2Pq9Xw4",
+  "name": "tell",
+  "args": {
+    "text": "Bu gün nə var?",
+    "taskId": "-OBx1Tq2Rk3Lm4Np5Qr6"
+  },
+  "issuedAt": 1793100000000,
+  "expiresAt": 1793100300000,
+  "signature": "MEUCIQDexampleexampleexampleexampleexampleexampleexampleAiEAexampleexampleexampleexampleexampleexample="
+}

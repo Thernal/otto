@@ -1,0 +1,93 @@
+# Otto's iOS side (build-kit: apps/<name>/{android,ios,shared}); the version comes from
+# ../version.properties in ${APP_VERSION_NAME} and ${APP_VERSION_CODE_<FLAVOR>}. Source of the Xcode project; the
+# .xcodeproj is generated and git-ignored: `make xcode-project`, or cd apps/otto/ios && xcodegen generate.
+# Android comes first; this target builds the shared UI but has no Firebase yet (App/Firebase and
+# App/FirebaseDatabase are firebase-kit's Swift bridges, left out of the sources until the Firebase SDK is added).
+name: otto
+options:
+  bundleIdPrefix: io.thernal.otto
+  deploymentTarget:
+    iOS: "26.0"
+# Named after the flavor, as build-kit reads it back ("Prod Debug" → prod).
+configs:
+  Dev Debug: debug
+  Dev Release: release
+  Prod Debug: debug
+  Prod Release: release
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: ""
+targets:
+  otto:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Firebase
+          - FirebaseDatabase
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Otto
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        # permissions-kit: iOS ends the app on a camera request without it.
+        NSCameraUsageDescription: Otto reads the pairing QR code on your Mac's screen with the camera.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # Compose Multiplatform checks this on the first frame; the app closes at launch without it.
+        CADisableMinimumFrameDurationOnPhone: true
+    settings:
+      # Kotlin cannot tell the build type from a flavored configuration ("Prod Debug"): say it per type.
+      configs:
+        debug:
+          KOTLIN_FRAMEWORK_BUILD_TYPE: debug
+        release:
+          KOTLIN_FRAMEWORK_BUILD_TYPE: release
+        # Version from ../version.properties, exported by `make xcode-project` (build-kit).
+        Dev Debug: &dev
+          BUNDLE_ID_SUFFIX: .dev
+          CURRENT_PROJECT_VERSION: ${APP_VERSION_CODE_DEV}
+        Dev Release: *dev
+        Prod Debug: &prod
+          CURRENT_PROJECT_VERSION: ${APP_VERSION_CODE_PROD}
+        Prod Release: *prod
+      base:
+        MARKETING_VERSION: ${APP_VERSION_NAME}
+        PRODUCT_BUNDLE_IDENTIFIER: io.thernal.otto$(BUNDLE_ID_SUFFIX)
+        PRODUCT_NAME: Otto
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # Kotlin builds iosSimulatorArm64 only.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: ["-framework", "ComposeApp"]
+    preBuildScripts:
+      - name: Compile Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$SKIP_GRADLE_BUILD" = "YES" ]; then
+            echo "SKIP_GRADLE_BUILD=YES, using the prebuilt framework."
+            exit 0
+          fi
+          cd "$SRCROOT/../../.."
+          ./gradlew :apps:otto:shared:embedAndSignAppleFrameworkForXcode
+schemes:
+  otto-Dev-Debug:
+    build:
+      targets:
+        otto: all
+    run:
+      config: Dev Debug
+    archive:
+      config: Dev Release
+  otto-Prod-Debug:
+    build:
+      targets:
+        otto: all
+    run:
+      config: Prod Debug
+    archive:
+      config: Prod Release

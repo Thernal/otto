@@ -1,0 +1,11 @@
+{
+  "macId": "w4RtY6uI8oP0aS2d",
+  "mac": "Work Mac",
+  "alias": "work",
+  "state": "working",
+  "model": "claude-sonnet-5-5",
+  "context": 31,
+  "effort": "medium",
+  "local": true,
+  "updatedAt": 1793100060000
+}

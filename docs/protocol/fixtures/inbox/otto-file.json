@@ -1,0 +1,24 @@
+{
+  "kind": "otto",
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "MacBook Pro",
+  "sessionId": "0b8e7f52-4c1d-4e2a-8f3b-6a9d1c2e4f70",
+  "accountId": "",
+  "alias": "personal",
+  "project": "Otto",
+  "title": "Otto · Outgoing attachments",
+  "text": "📎 outgoing-attachments-proposal.md (18 KB) — The proposal for files Otto hands the owner",
+  "messageId": "1793120000000-0000",
+  "role": "assistant",
+  "taskId": "-OfT4b5c6d7e8f9g0h1i",
+  "aboutTaskId": "-OfT4b5c6d7e8f9g0h1i",
+  "file": {
+    "fileId": "-OfT5c6d7e8f9g0h1i2j",
+    "name": "outgoing-attachments-proposal.md",
+    "mime": "text/markdown",
+    "size": 18342,
+    "title": "The proposal for files Otto hands the owner",
+    "path": "~/.cache/otto-work/outgoing/2026-11-21/outgoing-attachments-proposal.md"
+  },
+  "createdAt": 1793120000000
+}

@@ -1,0 +1,50 @@
+package io.thernal.otto.features.sessions.impl.presentation.view.group.contract
+
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
+
+sealed interface GroupIntent {
+    data class Select(
+        val sessionId: String,
+    ) : GroupIntent
+
+    data class Press(
+        val key: GroupKey,
+    ) : GroupIntent
+
+    /** What the keyboard wrote, a line feed for its Enter. */
+    data class Type(
+        val text: String,
+    ) : GroupIntent
+
+    data class Paste(
+        val text: String,
+    ) : GroupIntent
+
+    /** Ctrl is held for the next character, or let go. */
+    data object HoldCtrl : GroupIntent
+
+    data object HoldAlt : GroupIntent
+
+    /** The wheel over the terminal; negative toward older lines. */
+    data class Scroll(
+        val steps: Int,
+    ) : GroupIntent
+
+    /** Back to the end, after looking further up. */
+    data object ScrollToEnd : GroupIntent
+
+    /** The cells the phone has for the terminal. */
+    data class Resize(
+        val cols: Int,
+        val rows: Int,
+    ) : GroupIntent
+
+    data class ResizeText(
+        val size: Float,
+    ) : GroupIntent
+
+    data class Answer(
+        val reply: GroupReply,
+    ) : GroupIntent
+}

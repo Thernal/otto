@@ -1,0 +1,180 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "owner": {
+      ".read": "auth != null && data.val() === auth.uid"
+    },
+    "macs": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "pairing": {
+      "$code": {
+        ".read": "auth != null && data.child('claim/uid').val() === auth.uid",
+        "claim": {
+          ".write": "auth != null && data.parent().exists() && !data.exists() && newData.exists() && data.parent().child('expiresAt').val() > now",
+          ".validate": "newData.hasChildren(['uid', 'deviceId', 'name', 'platform', 'fcmToken', 'publicKey', 'claimedAt', 'proof']) && newData.child('uid').val() === auth.uid && (newData.child('platform').val() === 'android' || newData.child('platform').val() === 'ios')",
+          "uid": { ".validate": "newData.isString()" },
+          "deviceId": { ".validate": "newData.isString() && newData.val().length <= 4096" },
+          "name": { ".validate": "newData.isString() && newData.val().length <= 4096" },
+          "named": { ".validate": "newData.isString() && newData.val().length <= 64" },
+          "model": { ".validate": "newData.isString() && newData.val().length <= 4096" },
+          "platform": { ".validate": "newData.isString()" },
+          "fcmToken": { ".validate": "newData.isString() && newData.val().length <= 4096" },
+          "publicKey": { ".validate": "newData.isString() && newData.val().length <= 4096" },
+          "claimedAt": { ".validate": "newData.isNumber()" },
+          "proof": { ".validate": "newData.isString() && newData.val().length <= 64" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "devices": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      "$deviceId": {
+        ".validate": "newData.hasChildren(['name', 'platform', 'publicKey', 'pairedAt', 'lastSeenAt']) && (newData.child('platform').val() === 'android' || newData.child('platform').val() === 'ios' || newData.child('platform').val() === 'desktop') && (newData.child('platform').val() === 'desktop' || newData.hasChild('fcmToken'))",
+        "fcmToken": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && data.exists() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length <= 4096"
+        },
+        "lastSeenAt": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && data.exists() && newData.exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "name": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && data.exists() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && newData.val().matches(/^[^\u0001-\u0020]([^\u0001-\u001f\u007f]*[^\u0001-\u0020])?$/)"
+        },
+        "named": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && newData.exists() && root.child('devices').child($deviceId).exists()",
+          ".validate": "newData.val() === 'default' || newData.val() === 'chosen'"
+        }
+      }
+    },
+    "inbox": {
+      "$deviceId": {
+        ".read": "auth != null && root.child('owner').val() === auth.uid",
+        "$messageId": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && !newData.exists()"
+        }
+      }
+    },
+    "live": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "events": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "load": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "screens": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "archive": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "limits": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "resources": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "agreements": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "assistant": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "tasks": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "actions": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "files": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      "$fileId": {
+        ".write": "auth != null && root.child('owner').val() === auth.uid && !newData.exists()"
+      }
+    },
+    "fileData": {
+      "$fileId": {
+        ".read": "auth != null && root.child('owner').val() === auth.uid",
+        ".write": "auth != null && root.child('owner').val() === auth.uid && !newData.exists()"
+      }
+    },
+    "asks": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "commands": {
+      "$macId": {
+        "$commandId": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['macId', 'deviceId', 'name', 'issuedAt', 'expiresAt', 'signature']) && newData.child('macId').val() === $macId && root.child('macs').child($macId).exists() && newData.child('expiresAt').val() <= newData.child('issuedAt').val() + 300000 && newData.child('issuedAt').val() >= now - 60000 && newData.child('issuedAt').val() <= now + 60000 && root.child('devices').child(newData.child('deviceId').val()).exists() && newData.child('name').isString() && newData.child('name').val().length <= 64",
+          "macId": { ".validate": "newData.isString()" },
+          "deviceId": { ".validate": "newData.isString()" },
+          "name": { ".validate": "newData.isString()" },
+          "args": {
+            ".validate": "newData.hasChildren()",
+            "$k": {
+              ".validate": "$k.matches(/^[A-Za-z]{1,32}$/) && ((newData.isString() && newData.val().length <= 65536) || newData.isNumber() || newData.isBoolean() || (($k === 'inputs' || $k === 'answers') && newData.hasChildren()))",
+              "$j": { ".validate": "(newData.isString() && newData.val().length <= 65536) || newData.isNumber() || newData.isBoolean()" }
+            }
+          },
+          "issuedAt": { ".validate": "newData.isNumber()" },
+          "expiresAt": { ".validate": "newData.isNumber()" },
+          "signature": { ".validate": "newData.isString() && newData.val().length <= 512" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "audio": {
+      "$macId": {
+        "$audioId": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['deviceId', 'mime', 'data', 'durationMs', 'createdAt']) && root.child('macs').child($macId).exists() && root.child('devices').child(newData.child('deviceId').val()).exists() && (newData.child('mime').val() === 'audio/mp4' || newData.child('mime').val() === 'audio/ogg') && newData.child('data').isString() && newData.child('data').val().length <= 4000000 && newData.child('durationMs').isNumber() && newData.child('durationMs').val() <= 600000 && newData.child('createdAt').val() >= now - 60000 && newData.child('createdAt').val() <= now + 60000",
+          "deviceId": { ".validate": "newData.isString()" },
+          "mime": { ".validate": "newData.isString()" },
+          "data": { ".validate": "newData.isString()" },
+          "durationMs": { ".validate": "newData.isNumber()" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "uploads": {
+      "$macId": {
+        "$uploadId": {
+          ".write": "auth != null && root.child('owner').val() === auth.uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['deviceId', 'name', 'mime', 'createdAt']) && root.child('macs').child($macId).exists() && root.child('devices').child(newData.child('deviceId').val()).exists() && newData.child('name').isString() && newData.child('name').val().length <= 200 && newData.child('mime').isString() && newData.child('mime').val().length <= 100 && (data.exists() || (newData.child('createdAt').val() >= now - 60000 && newData.child('createdAt').val() <= now + 60000)) && ((newData.hasChild('data') && !newData.hasChild('size') && !newData.hasChild('chunkCount') && (newData.child('mime').val() === 'image/jpeg' || newData.child('mime').val() === 'image/png' || newData.child('mime').val() === 'image/webp' || newData.child('mime').val() === 'image/heic') && newData.child('data').isString() && newData.child('data').val().length <= 4000000) || (!newData.hasChild('data') && newData.hasChildren(['size', 'chunkCount', 'sha256']) && newData.child('size').isNumber() && newData.child('size').val() > 0 && newData.child('size').val() <= 20971520 && newData.child('chunkCount').isNumber() && newData.child('chunkCount').val() * 262144 >= newData.child('size').val() && (newData.child('chunkCount').val() - 1) * 262144 < newData.child('size').val() && newData.child('sha256').isString() && newData.child('sha256').val().matches(/^[0-9a-f]{64}$/)))",
+          "lastChunkAt": {
+            ".write": "auth != null && root.child('owner').val() === auth.uid && newData.exists() && root.child('uploads').child($macId).child($uploadId).child('chunkCount').exists()",
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 60000"
+          },
+          "deviceId": { ".validate": "newData.isString()" },
+          "name": { ".validate": "newData.isString()" },
+          "mime": { ".validate": "newData.isString()" },
+          "data": { ".validate": "newData.isString()" },
+          "size": { ".validate": "newData.isNumber()" },
+          "chunkCount": { ".validate": "newData.isNumber()" },
+          "sha256": { ".validate": "newData.isString()" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false },
+          "chunks": {
+            ".validate": "newData.hasChildren()",
+            "$n": {
+              ".write": "auth != null && root.child('owner').val() === auth.uid && newData.exists() && root.child('uploads').child($macId).child($uploadId).child('chunkCount').exists()",
+              ".validate": "$n.matches(/^0[0-7][0-9]$/) && newData.isString() && newData.val().length <= 350000"
+            }
+          }
+        }
+      }
+    },
+    "results": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      "$commandId": {
+        ".write": "auth != null && root.child('owner').val() === auth.uid && data.exists() && !newData.exists()"
+      }
+    }
+  }
+}

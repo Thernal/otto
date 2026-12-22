@@ -1,0 +1,39 @@
+package io.thernal.otto.features.sessions.api.domain.model
+
+/** An agent: a session a computer's hooks see; [context] is the share of its context window used, 0–100. The fields from
+ * [name] on are `null` from a daemon older than the manager; [worktree] is `null` in the repo's checkout. */
+data class LiveSession(
+    val macId: String,
+    val id: String,
+    val accountId: String,
+    val alias: String,
+    val project: String,
+    val cwd: String,
+    val state: SessionState,
+    val title: String?,
+    val lastLine: String?,
+    val model: String?,
+    val context: Int?,
+    val isInTmux: Boolean,
+    val updatedAt: Long,
+    val name: String? = null,
+    val repo: AgentRepo? = null,
+    val branch: String? = null,
+    val worktree: String? = null,
+    val parentId: String? = null,
+    val origin: AgentOrigin? = null,
+    val since: Long? = null,
+    val point: AgentPoint? = null,
+    val load: AgentLoad? = null,
+    /** What it waits on while it is [SessionState.Pending] or asks, in its own words. */
+    val about: String? = null,
+    /** It is [SessionState.Pending] and its turn is over. */
+    val isInBackground: Boolean = false,
+    /** When its last turn ended by itself, while it rests since: finished until the owner has looked. */
+    val finishedAt: Long? = null,
+    /** The group its tab was put in, when it is not the one it works in. */
+    val placedIn: AgentRepo? = null,
+) {
+    /** The group it is shown in; [repo] says where it works. */
+    val shownRepo: AgentRepo? get() = placedIn ?: repo
+}

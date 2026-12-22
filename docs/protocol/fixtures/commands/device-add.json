@@ -1,0 +1,14 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
+  "name": "deviceAdd",
+  "args": {
+    "deviceId": "dev1234567890abc",
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE-example",
+    "name": "Studio",
+    "platform": "desktop"
+  },
+  "issuedAt": 1793000400000,
+  "expiresAt": 1793000700000,
+  "signature": "MEUCIQDexample-signature"
+}

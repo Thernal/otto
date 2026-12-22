@@ -1,0 +1,10 @@
+repo=git@github.com:Thernal/storage-kit.git
+kind=kit-skill
+kit=storage-kit
+skill=storage-kit
+path=skills/storage-kit
+ref=default
+commit=3756286f686b8f653f5e90fd7cf358a2c253be05
+upstream=57ddaf0ac8b348a9cd6fa97b4537057e224f6b16
+tree=00bffc1d2b1053f9c28dc453b8f3a3e7514ee478
+installed_at=2026-12-19T12:24:53Z

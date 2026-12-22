@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Git looks for hooks at the repository's root alone: nothing private is committed, then the app's own checks.
+set -e
+root="$(git rev-parse --show-toplevel)"
+"$root/scripts/leak-check.sh"
+exec "$root/app/.githooks/pre-commit" "$@"

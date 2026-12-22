@@ -1,0 +1,10 @@
+{
+  "kind": "result",
+  "fromMacId": "q7ZpX2mN4vB8kT1w",
+  "fromMac": "Quiet Heron",
+  "text": "{\"id\":\"-OfQz3Ld9rT2kWm8bX1a\",\"state\":\"failed\",\"error\":\"the daemon does not know this session\"}",
+  "id": "-OfR1c2D3e4F5g6H7i07",
+  "toMacId": "t4HcR9nW2yLk6PzE",
+  "createdAt": 1793101901000,
+  "signature": "MEUCICOYRrOZHrKg4+Vs/oE/9cMH4N95JhFn2ApKqgB9EZSyAiEA5yrGaofTeyOB0joR0Ez6I8tUbZ87S7rrHXzpcFp0q5Y="
+}

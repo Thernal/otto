@@ -1,0 +1,5 @@
+# A published skill's version is the git tree hash of its directory, and an installed copy is re-hashed on the machine
+# that has it (skill-manager). LF everywhere under skills/ and evals/, so a checkout with core.autocrlf (Git for
+# Windows) neither breaks a shell script nor makes every install of a skill read `modified`.
+skills/** text eol=lf
+evals/** text eol=lf

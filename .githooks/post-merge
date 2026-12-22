@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The app's checks (app/.githooks/post-merge): git looks for hooks at the repository's root alone.
+exec "$(git rev-parse --show-toplevel)/app/.githooks/post-merge" "$@"
