@@ -1,6 +1,6 @@
 ---
 name: otto-resources
-description: With the Otto daemon (`otto` on PATH) — say your session's status (`otto status`) when work starts, waits on a CI run or build, needs the owner or is done; lease a device, port or secret; run full builds and test suites through `otto queue`.
+description: With the Otto daemon (`otto` on PATH) — say your session's status (`otto status`); lease a device, port or secret; run full builds and test suites through `otto queue`. Also when Otto itself fails or misbehaves: open an issue in its repo.
 ---
 
 # Otto's shared resources
@@ -72,3 +72,28 @@ otto secret run gitlab-token -- sh -c 'curl -H "PRIVATE-TOKEN: $GITLAB_TOKEN" �
 - `otto secret list` names what exists. "Bitwarden is locked" → tell the owner to run `otto secret unlock`.
 
 `otto leases` shows what is held, by whom.
+
+## Something is wrong with Otto
+
+A bug, a crash, a wrong or missing answer, a command or a page that says one thing and does another, something it should
+do and does not: open an issue in [Thernal/otto](https://github.com/Thernal/otto/issues) yourself, unasked, unless the
+user has said not to. Then go on with your work, and tell the user in one line, with the link.
+
+1. **Make sure it is Otto's**: `otto doctor`, and the command once more. A setting of this computer's is told to the user
+   instead.
+2. **Look for it first**, closed ones too: `gh issue list --repo Thernal/otto --state all --search "<words>"`. It is there →
+   add a comment only when you know something new.
+3. **Write it** in English, one problem an issue: what you did, what you expected, what happened, how to repeat it,
+   `otto --version`, the system. For something missing: what it is needed for.
+4. **Take out everything private. The repo is public, and an issue is read by anyone at once.** None of: names of people,
+   companies, projects, repos, branches, computers or accounts; paths (`~/project` in their place); e-mail and other
+   addresses, hosts, ids of a Firebase project, a session, a device or a key; tokens, keys, passwords; what was said in a
+   chat, code or file contents of the user's. No screenshot and no whole log or `otto doctor` output: only the lines that
+   matter, cleaned the same way. Read the text once more as a stranger would. What cannot be told without it stays out;
+   when nothing is left to tell, ask the user.
+5. **Open it**: `gh issue create --repo Thernal/otto --title "…" --body-file <file>`. With no `gh` signed in, use the way to
+   GitHub's API that the user's own instructions name; with none, give the user the text and
+   `https://github.com/Thernal/otto/issues/new`. Never ask for a token.
+
+**A security hole is never an issue**: tell the user, and report it privately, as
+[`SECURITY.md`](https://github.com/Thernal/otto/blob/main/SECURITY.md) says.

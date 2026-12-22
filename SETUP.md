@@ -12,6 +12,9 @@ For an agent to follow with its user, or for a person alone. Tell your Claude Co
 - **Only the user can**: sign in to Google and to Claude, type a password into a dialog, scan the QR, unlock a phone, make a
   certificate in Xcode. Say exactly what to press, and wait.
 - Never ask for a key, a token or a password in the chat, and never print one: the user puts it into its file.
+- **Otto itself fails you** — a step here is wrong or unclear, a command misbehaves, something is missing: open an issue in
+  [Thernal/otto](https://github.com/Thernal/otto/issues), with nothing private in it, and go on. How: `skills/otto-resources/SKILL.md`
+  → Something is wrong with Otto.
 - Something of theirs is already there (a `daemon.json`, a Firebase project, a hook): show it, change only what was agreed.
 
 ## 0. The questions
@@ -69,6 +72,7 @@ For an agent to follow with its user, or for a person alone. Tell your Claude Co
 |---|---|---|
 | Voice: messages you speak, and answers read aloud? About 1.6 GB is downloaded | no | the tools of step 1 |
 | An Android phone by cable, for testing apps? Restart adb when it loses the phone? | yes | `adbHeal`; `phones` for one adb does not see |
+| May the agents open an issue in Otto's public repo, from your GitHub account, when Otto misbehaves? Nothing private goes in | yes | no: a line that says so in each account's `CLAUDE.md` |
 | Say when there is a newer Otto? It looks at the repo once a day, and installs nothing by itself | yes | `updates` |
 
 ## 1. The tools
@@ -292,7 +296,8 @@ In the end tell the user what was set up, where each setting is, and what was le
 - **Updates**: Otto says when the repo has something newer. `otto update` lists what, asks, then builds and installs it. The
   apps are built again by step 8, and it says so when they changed.
 - **Something is wrong**: `otto doctor`, then the log: `~/Library/Logs/otto/daemon.log`, on Linux
-  `~/.local/state/otto/daemon.log`.
+  `~/.local/state/otto/daemon.log`. When it is Otto's fault, the agent opens an issue in the repo, cleaned of everything
+  private (the skill `otto-resources` says how); a security hole goes the private way of `SECURITY.md`.
 - **What it may do, and who can see what**: [`SECURITY.md`](SECURITY.md).
 - **Taking it out**: `otto uninstall`, `cargo uninstall otto-daemon`, then `~/.config/otto` and the computer's key in the
   Google Cloud console.
