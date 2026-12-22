@@ -1,6 +1,6 @@
 ---
 name: otto-resources
-description: With the Otto daemon (`otto` on PATH) — say your session's status (`otto status`); lease a device, port or secret; run full builds and test suites through `otto queue`. Also when Otto itself fails or misbehaves: open an issue in its repo.
+description: With the Otto daemon (`otto` on PATH) — say your session's status (`otto status`); lease a device, port or secret; run full builds and test suites through `otto queue`. Also when Otto itself fails or misbehaves — open an issue in its repo.
 ---
 
 # Otto's shared resources
