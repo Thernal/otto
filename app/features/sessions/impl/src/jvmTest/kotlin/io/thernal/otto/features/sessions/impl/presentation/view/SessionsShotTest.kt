@@ -3,6 +3,8 @@ package io.thernal.otto.features.sessions.impl.presentation.view
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import io.thernal.otto.core.designsystem.components.ot.OtAppBar
@@ -11,6 +13,10 @@ import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.testing.PhoneShots
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedPhoto
+import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
+import io.thernal.otto.features.otto.api.presentation.picker.OttoPickers
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.ArchiveContent
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.contract.ArchiveCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.preview.ArchiveStatePreviewProvider
@@ -18,6 +24,8 @@ import io.thernal.otto.features.sessions.impl.presentation.view.chat.ChatContent
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.contract.ChatCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.preview.ChatStatePreviewProvider
 import io.thernal.otto.features.sessions.impl.presentation.view.group.GroupContent
+import io.thernal.otto.features.sessions.impl.presentation.view.group.attach.contract.GroupAttachState
+import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupAttachRow
 import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupTerminal
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
@@ -80,6 +88,25 @@ class SessionsShotTest {
                 onIntent = {},
                 callbacks = callbacks,
             )
+        }
+    }
+
+    @Test
+    fun `a file on its way into a terminal`() {
+        shots.shoot("group-attach") {
+            CompositionLocalProvider(LocalOttoPickers provides SamplePickers) {
+                Column(modifier = Modifier.fillMaxSize().background(OtTheme.colors.background01)) {
+                    GroupTerminal(
+                        group = GroupSample.copy(
+                            answers = persistentListOf(),
+                            attach = GroupAttachState(name = "build.log", percent = 40),
+                        ),
+                        onIntent = {},
+                        modifier = Modifier.weight(1f),
+                    )
+                    GroupAttachRow(onPhoto = {}, onFile = {})
+                }
+            }
         }
     }
 
@@ -156,3 +183,11 @@ private val GroupSample = GroupState(
     askId = "1",
     answers = persistentListOf(GroupReply.Permit(isAllowed = false), GroupReply.Permit(isAllowed = true)),
 )
+
+private object SamplePickers : OttoPickers {
+    @Composable
+    override fun rememberPhotoPicker(onPicked: (OttoSharedPhoto) -> Unit): () -> Unit = {}
+
+    @Composable
+    override fun rememberFilePicker(onPicked: (OttoSharedFile) -> Unit): () -> Unit = {}
+}

@@ -104,7 +104,7 @@
     <string name="chat_attach_waiting">A photo or a file is still uploading — send once it is done, or remove it</string>
     <string name="chat_photo_detail">Photo</string>
     <string name="chat_photo_not_sent">%1$s did not upload</string>
-    <string name="chat_file_uploading">%1$s · %2$d%%</string>
+    <string name="chat_file_uploading">%1$s · %2$d%</string>
     <string name="chat_file_not_sent">%1$s · not sent</string>
     <string name="chat_file_remove">Remove %1$s</string>
     <string name="chat_file_retry">Retry %1$s</string>
