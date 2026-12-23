@@ -58,7 +58,7 @@ import io.thernal.otto.core.platform.api.domain.ServerClock
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-@Suppress("TooManyFunctions") // The chat's reads and search, its commands, the action cards and the sync's parts.
+@Suppress("TooManyFunctions") // Otto's place and commands, the files both ways and the sync's parts.
 class OttoRepositoryImpl(
     private val authSharedRepository: AuthSharedRepository,
     private val commandSharedRepository: CommandSharedRepository,

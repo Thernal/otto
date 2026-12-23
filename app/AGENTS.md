@@ -18,11 +18,11 @@ commands, over Firebase with nothing exposed on the Mac. Compose Multiplatform; 
   `designsystem/overlay`, `firebase` — the Realtime Database included) and the app's own: `platform`,
   `protocol` (the database nodes), `designsystem/{foundation,components}` and
   `console` (the debug console's observers, dev builds only).
-- `features/<name>/{api,impl,wiring}` — one capability each: `home` (the first screen: the tabs Otto · Agents ·
-  Archive · Settings on a bottom bar; Agents — the agents by repo — is its own, Otto, Archive and Settings are drawn
-  by their feature's pane), `otto` (the chat with Otto, action cards), `settings`,
+- `features/<name>/{api,impl,wiring}` — one capability each: `home` (the first screen: the tabs Otto · Waiting ·
+  Projects · Numbers on a bottom bar; Otto, the archive and the settings are drawn by their feature's pane), `otto`
+  (Otto's terminal, the files agents hand over), `settings`,
   `auth` (sign-in, pairing, the guard), `asks` (the Mac's permission prompts and Claude's questions, as
-  notifications), `sessions` (live sessions, the Chat, Load and Archive screens), `commands` (signed commands to a Mac, no
+  notifications), `sessions` (live sessions: a project's terminals, a new agent, the Load and Archive screens), `commands` (signed commands to a Mac, no
   screen of its own); no `api` until another feature needs one.
 - `build-logic/`, `config/`, `scripts/`, `fastlane/`, `Makefile` — build-kit.
 

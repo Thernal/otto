@@ -18,7 +18,6 @@ is cleaned up:
 - **Readable in the project**: the sessions' names, folders and states, the chats, the last screens, the archive, what
   agents ask, the files and recordings the phone sends. They are not encrypted end to end: whoever can read the project's
   database reads them.
-- **Sealed**: what you type into an action card's secret fields. Only the computer the card is from can open it.
 - **Never there**: your code, the service account's key, Claude's own credentials, `otto secret`'s values.
 
 ## Who can do what
