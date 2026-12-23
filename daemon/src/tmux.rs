@@ -98,8 +98,12 @@ pub struct View {
     pub back: u32,
 }
 
-/// What a step of the wheel scrolls.
-pub const WHEEL_LINES: u32 = 3;
+
+/// So many turns of the wheel go to a program at once, and this long apart: Claude Code moves one line a turn, but takes
+/// more of them in one read for a quick hand and goes further (measured 2026-12-23: 3 moved 3 lines, 5 moved 6, 10 moved
+/// 19).
+const TURNS_AT_ONCE: i32 = 3;
+const TURNS_APART: Duration = Duration::from_millis(8);
 
 /// `steps` turns of the wheel (negative: up) at the middle of a pane, as its program reads them: in SGR's encoding, or
 /// in X10's, the button and the place as characters past 32.
@@ -491,9 +495,17 @@ impl Pane {
         let (any, button, standard, sgr, full) = (next()?, next()?, next()?, next()?, next()?);
         let (cols, rows, history) = (next()?, next()?, next()?);
         if any == 1 || button == 1 || standard == 1 {
-            self.tmux(&["send-keys", "-t", &self.id, "-l", &wheel(steps, sgr == 1, cols, rows)]).await?;
+            let mut left = steps;
+            while left != 0 {
+                let turns = left.clamp(-TURNS_AT_ONCE, TURNS_AT_ONCE);
+                self.tmux(&["send-keys", "-t", &self.id, "-l", &wheel(turns, sgr == 1, cols, rows)]).await?;
+                left -= turns;
+                if left != 0 {
+                    tokio::time::sleep(TURNS_APART).await;
+                }
+            }
         } else if full == 1 {
-            let count = (steps.unsigned_abs() * WHEEL_LINES).to_string();
+            let count = steps.unsigned_abs().to_string();
             let key = if steps < 0 { "Up" } else { "Down" };
             self.tmux(&["send-keys", "-t", &self.id, "-N", &count, key]).await?;
         } else {

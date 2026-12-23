@@ -43,7 +43,7 @@ internal fun GroupScreen(
             typed = group.typed,
             isFocused = isFocused,
             onSize = { cols, rows -> onIntent(GroupIntent.Resize(cols = cols, rows = rows)) },
-            onScroll = { steps -> onIntent(GroupIntent.Scroll(steps = steps)) },
+            onScroll = { lines -> onIntent(GroupIntent.Scroll(steps = lines)) },
             onTap = onTap,
             onTextSize = { size -> onIntent(GroupIntent.ResizeText(size = size)) },
             modifier = Modifier.fillMaxSize().alpha(
@@ -58,7 +58,7 @@ internal fun GroupScreen(
             BasicText(
                 text = stringResource(
                     when {
-                        group.tabs.isEmpty() -> Res.string.group_no_agents
+                        group.selected == null -> Res.string.group_no_agents
                         group.isUnreached -> Res.string.group_unreached
                         else -> Res.string.group_empty
                     },

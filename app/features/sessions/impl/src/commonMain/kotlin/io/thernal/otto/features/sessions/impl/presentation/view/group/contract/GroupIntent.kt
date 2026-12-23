@@ -26,7 +26,7 @@ sealed interface GroupIntent {
 
     data object HoldAlt : GroupIntent
 
-    /** The wheel over the terminal; negative toward older lines. */
+    /** The terminal's text by so many lines; negative toward older ones. */
     data class Scroll(
         val steps: Int,
     ) : GroupIntent

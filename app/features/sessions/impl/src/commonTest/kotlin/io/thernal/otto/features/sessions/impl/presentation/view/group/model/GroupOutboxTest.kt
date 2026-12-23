@@ -18,13 +18,19 @@ class GroupOutboxTest {
     @Test
     fun `turns of the wheel add up, each agent's by itself`() {
         outbox.add(GroupOutbox.Item.Scroll(sessionId = "s", steps = -3))
-        outbox.add(GroupOutbox.Item.Scroll(sessionId = "s", steps = -48))
+        outbox.add(GroupOutbox.Item.Scroll(sessionId = "s", steps = -40))
+        outbox.add(GroupOutbox.Item.Scroll(sessionId = "s", steps = -9))
         outbox.add(GroupOutbox.Item.Scroll(sessionId = "t", steps = 1))
 
+        // No more than its computer takes at once, none lost, and the second right behind the first.
         val first = checkNotNull(outbox.next())
-        assertEquals(GroupOutbox.Item.Scroll(sessionId = "s", steps = -50), first)
+        val second = checkNotNull(outbox.next())
+        assertEquals(GroupOutbox.Item.Scroll(sessionId = "s", steps = -43), first)
+        assertEquals(GroupOutbox.Item.Scroll(sessionId = "s", steps = -9), second)
         assertNull(outbox.next())
         outbox.landed(first)
+        assertNull(outbox.next())
+        outbox.landed(second)
         assertEquals(GroupOutbox.Item.Scroll(sessionId = "t", steps = 1), outbox.next())
         assertNull(outbox.next())
     }

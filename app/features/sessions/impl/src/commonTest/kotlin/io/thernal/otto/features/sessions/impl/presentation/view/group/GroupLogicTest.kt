@@ -260,7 +260,9 @@ class GroupLogicTest {
     fun `swipes join into one turn of the wheel`() = runTest {
         storeTest(GroupState(), logic(first = "idle")) {
             skipAll()
-            send(GroupIntent.Scroll(steps = -2))
+            send(GroupIntent.Scroll(steps = -1))
+            send(GroupIntent.Scroll(steps = -1))
+            advance(100)
             skipAll()
 
             verifySuspend(VerifyMode.exactly(1)) {

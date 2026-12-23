@@ -19,7 +19,7 @@ use super::state::Src;
 use super::watch::apply;
 use crate::log::{log, now_ms};
 use crate::protocol::{Screen, ScreenCursor};
-use crate::tmux::{Pane, Size, View, WHEEL_LINES};
+use crate::tmux::{Pane, Size, View};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -118,13 +118,13 @@ impl Screens {
         self.touch.notify_waiters();
     }
 
-    /// The session's pane was scrolled by `steps`; `history`: how far up it may be looked at, when it does not scroll by
+    /// The session's pane was scrolled by `steps` lines; `history`: how far up it may be looked at, when it does not scroll by
     /// itself.
     pub(super) async fn scrolled(&self, session_id: &str, steps: i32, history: Option<u32>) {
         if let Some(watch) = self.held.lock().await.watches.get_mut(session_id) {
             watch.touched = Some(Instant::now());
             if let Some(history) = history {
-                let lines = steps.unsigned_abs() * WHEEL_LINES;
+                let lines = steps.unsigned_abs();
                 let back = if steps < 0 { watch.back + lines } else { watch.back.saturating_sub(lines) };
                 watch.back = back.min(history);
             }
@@ -689,11 +689,12 @@ mod tests {
         let shows = |line: &str| held(&rig, "long").is_some_and(|screen| screen["text"].as_str().unwrap().lines().any(|l| l == line));
         watch(&rig, "long", "50").await;
         until("its end", || shows("200")).await;
-        rig.daemon.agent_scroll("long", "-20").await.unwrap();
+        rig.daemon.agent_scroll("long", "-50").await.unwrap();
         until("further up", || shows("130") && !shows("200")).await;
-        assert_eq!((&held(&rig, "long").unwrap()["back"], held(&rig, "long").unwrap().get("cursor")), (&json!(60), None));
-        rig.daemon.agent_scroll("long", "-50").await.unwrap();
-        rig.daemon.agent_scroll("long", "-50").await.unwrap();
+        assert_eq!((&held(&rig, "long").unwrap()["back"], held(&rig, "long").unwrap().get("cursor")), (&json!(50), None));
+        for _ in 0..4 {
+            rig.daemon.agent_scroll("long", "-50").await.unwrap();
+        }
         until("the first line, and no further", || shows("1")).await;
         rig.daemon.agent_input("long", "x").await.unwrap();
         until("its end again", || shows("200") && shows("x")).await;
@@ -706,9 +707,9 @@ mod tests {
     async fn a_program_that_takes_the_mouse_gets_the_wheel() {
         let Some(rig) = rig("screen-wheel") else { return };
         let pane = window(&rig, "full", r"stty raw -echo; printf '\033[?1000h\033[?1006hready'; exec cat -v").await;
-        rig.daemon.agent_scroll("full", "-2").await.unwrap();
-        until("two turns up", || {
-            tmux(&pane, &["capture-pane", "-p", "-J", "-t", &pane.id]).matches("^[[<64;").count() == 2
+        rig.daemon.agent_scroll("full", "-7").await.unwrap();
+        until("seven turns up", || {
+            tmux(&pane, &["capture-pane", "-p", "-J", "-t", &pane.id]).matches("^[[<64;").count() == 7
         })
         .await;
     }

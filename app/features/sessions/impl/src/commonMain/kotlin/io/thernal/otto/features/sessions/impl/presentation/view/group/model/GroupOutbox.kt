@@ -1,9 +1,10 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.group.model
 
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
+import kotlin.math.abs
 
 /**
- * What goes to the agents' terminals, in the order it was typed: a few sends of text at a time, each on its way before
+ * What goes to the agents' terminals, in the order it was typed: a few sends of a kind at a time, each on its way before
  * the last one's answer, and what comes while they all are joins into the next. Kept until it shows on the screen, for
  * [typed]: once a frame that holds it is here.
  */
@@ -67,11 +68,14 @@ internal class GroupOutbox {
         flying.removeAll { known -> known === item }
     }
 
-    /** Text goes right behind text; what stands alone waits until all before it was typed, and holds what is after. */
+    /**
+     * Text goes right behind text, a scroll behind a scroll; what stands alone waits until all before it was typed, and
+     * holds what is after.
+     */
     private fun Item.canFollow(): Boolean {
-        return flying.size < FLYING_MOST && (flying + this).all { item ->
-            item is Item.Input && item.sessionId == sessionId && !item.text.isAlone()
-        }
+        val all = flying + this
+        return flying.size < FLYING_MOST && all.all { item -> item.sessionId == sessionId } &&
+            (all.all { item -> item is Item.Input && !item.text.isAlone() } || all.all { item -> item is Item.Scroll })
     }
 
     /** Its computer typed [item] at [at]; the frame that shows it may be here already. */
@@ -157,8 +161,8 @@ internal class GroupOutbox {
             )
 
             this is Item.Scroll && next is Item.Scroll -> copy(
-                steps = (steps + next.steps).coerceIn(-SCROLL_MOST, SCROLL_MOST),
-            ).takeIf { joined -> joined.steps != 0 }
+                steps = steps + next.steps,
+            ).takeIf { joined -> joined.steps != 0 && abs(joined.steps) <= SCROLL_MOST }
 
             else -> null
         }
@@ -232,5 +236,5 @@ private const val ANSWERS_WITHIN = 300L
 /** The most sends on their way at once: enough for quick typing over a slow network, few enough to join the rest. */
 private const val FLYING_MOST = 4
 
-/** The most steps its computer takes at once. */
+/** The most lines its computer scrolls at once. */
 internal const val SCROLL_MOST = 50

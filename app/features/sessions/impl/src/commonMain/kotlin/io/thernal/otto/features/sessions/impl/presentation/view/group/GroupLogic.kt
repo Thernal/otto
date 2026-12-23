@@ -33,6 +33,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.model.Grou
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupOutbox
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.SCROLL_MOST
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,9 +49,9 @@ import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
- * A group's agents, each its terminal: the shown one's screen, which its computer draws at the phone's size for as long
- * as the page is shown and asked again every 10 seconds; what is typed and scrolled there, in order, and the answers
- * to its asks.
+ * A group's agents, each its terminal — or, with no [path], the session [first] alone: the shown one's screen, which
+ * its computer draws at the phone's size for as long as the page is shown and asked again every 10 seconds; what is
+ * typed and scrolled there, in order, and the answers to its asks.
  */
 internal class GroupLogic(
     private val macId: String,
@@ -75,6 +76,9 @@ internal class GroupLogic(
     /** The agent whose terminal was seen since it was opened. */
     private var seen: String? = null
     private val outbox = GroupOutbox()
+
+    /** Lines were scrolled and wait a moment for the next ones. */
+    private var isScrolling = false
 
     /** Told already that what is on its way did not get there. */
     private var isFailureTold = false
@@ -145,7 +149,7 @@ internal class GroupLogic(
 
             is GroupIntent.Scroll -> scroll(steps = intent.steps)
 
-            GroupIntent.ScrollToEnd -> scroll(steps = SCROLL_MOST)
+            GroupIntent.ScrollToEnd -> scroll(steps = state.frame?.back ?: 0)
 
             is GroupIntent.Resize -> {
                 size.value = intent
@@ -209,8 +213,21 @@ internal class GroupLogic(
 
     private fun Scope.scroll(steps: Int) {
         val sessionId = state.selected ?: return
-        outbox.add(GroupOutbox.Item.Scroll(sessionId = sessionId, steps = steps))
-        sendOut()
+        var left = steps
+        while (left != 0) {
+            val next = left.coerceIn(-SCROLL_MOST, SCROLL_MOST)
+            outbox.add(GroupOutbox.Item.Scroll(sessionId = sessionId, steps = next))
+            left -= next
+        }
+        // The text is under the finger already: its lines go together a few at a time, not each in a send of its own.
+        if (!isScrolling) {
+            isScrolling = true
+            launch {
+                delay(ScrollsEvery)
+                isScrolling = false
+                sendOut()
+            }
+        }
     }
 
     private fun Scope.showTyped() {
@@ -337,6 +354,9 @@ internal class GroupLogic(
         }
     }
 }
+
+/** What is scrolled within this goes in one send. */
+private val ScrollsEvery = 60.milliseconds
 
 /** A watch is repeated this often; the computer stops writing 20 seconds after the last. */
 private val WatchEvery = 10.seconds
