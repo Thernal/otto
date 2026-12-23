@@ -260,7 +260,7 @@ internal class GroupLogic(
     }
 
     /** What was typed after it is dropped: it would land in the wrong place. */
-    private suspend fun Scope.failed() { // TODO: Detekt [RedundantSuspendModifier: Function has redundant `suspend` modifier.]
+    private fun Scope.failed() {
         outbox.clear()
         showTyped()
         if (!isFailureTold) {

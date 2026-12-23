@@ -36,6 +36,9 @@ internal class GroupOutbox {
     private val shownAt = mutableMapOf<String, Long>()
     private val movedAt = mutableMapOf<String, Long>()
 
+    /** Whether nothing is on its way. */
+    val isLanded: Boolean get() = flying.isEmpty()
+
     fun add(item: Item) {
         val joined = waiting.lastOrNull()?.joinedBy(item)
         if (joined == null) {
@@ -44,9 +47,6 @@ internal class GroupOutbox {
             waiting[waiting.lastIndex] = joined
         }
     }
-
-    /** Whether nothing is on its way. */ // TODO: Detekt [ClassOrdering: property `isLanded` should be declared before method declarations.]
-    val isLanded: Boolean get() = flying.isEmpty()
 
     /**
      * The next to send, `null` when it has to wait for what is on its way: [landed] says that it no longer is. Text
