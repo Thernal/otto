@@ -1,15 +1,5 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.chat
 
-import otto.features.sessions.impl.generated.resources.Res
-import otto.features.sessions.impl.generated.resources.chat_ask_gone
-import otto.features.sessions.impl.generated.resources.chat_attach_waiting
-import otto.features.sessions.impl.generated.resources.chat_not_heard
-import otto.features.sessions.impl.generated.resources.chat_not_read
-import otto.features.sessions.impl.generated.resources.chat_not_taken
-import otto.features.sessions.impl.generated.resources.chat_not_written
-import otto.features.sessions.impl.generated.resources.chat_nothing_heard
-import otto.features.sessions.impl.generated.resources.sessions_not_sent
-import otto.features.sessions.impl.generated.resources.sessions_unanswered
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.presentation.api.logic.Logic
 import io.thernal.otto.core.presentation.api.logic.slice.Slice
@@ -26,7 +16,8 @@ import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepo
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.DraftRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.ReadingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.RecordingRepository
@@ -52,8 +43,8 @@ import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toCh
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toChatMessageItems
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toChatPhase
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toChatPoint
-import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toOutgoing
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toOtherAccounts
+import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.toOutgoing
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.mapper.withNewest
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.model.ChatAsk
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.model.ChatAskKind
@@ -83,11 +74,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.chat_ask_gone
+import otto.features.sessions.impl.generated.resources.chat_attach_waiting
+import otto.features.sessions.impl.generated.resources.chat_not_heard
+import otto.features.sessions.impl.generated.resources.chat_not_read
+import otto.features.sessions.impl.generated.resources.chat_not_taken
+import otto.features.sessions.impl.generated.resources.chat_not_written
+import otto.features.sessions.impl.generated.resources.chat_nothing_heard
+import otto.features.sessions.impl.generated.resources.sessions_not_sent
+import otto.features.sessions.impl.generated.resources.sessions_unanswered
 
 /**
  * The session as its Mac reports it, and its messages from the transcript: the newest page is read again a moment
@@ -108,7 +110,7 @@ internal class ChatLogic(
     private val draftRepository: DraftRepository,
     private val commandSharedRepository: CommandSharedRepository,
     private val askSharedRepository: AskSharedRepository,
-    private val finishedSeenRepository: FinishedSeenRepository,
+    private val waitingMarkRepository: WaitingMarkRepository,
     private val speechRepository: SpeechRepository,
     slashCommandRepository: SlashCommandRepository,
     recordingRepository: RecordingRepository,
@@ -224,12 +226,15 @@ internal class ChatLogic(
         observe(reported) { report -> showReport(report) }
         val changes = session.map { live -> live?.updatedAt }.distinctUntilChanged().debounce(RefreshDelay)
         observeWhileSubscribed(changes) { loadNewest() }
-        // A finished turn is looked at while its chat is on the screen, not after: its row is no longer marked.
-        val finished = session.map { live -> live?.finishedAt }.distinctUntilChanged()
-        observeWhileSubscribed(flow = finished, stopTimeoutMillis = 0) { at ->
-            if (at != null) {
-                val live = sessionRepository.sessions().first().map { live -> "${live.macId}|${live.id}" }.toSet()
-                finishedSeenRepository.see(key = "$macId|$sessionId", at = at, live = live)
+        // A finished turn is looked at while its chat is on the screen, not after: its row is no longer new.
+        val finished = session.distinctUntilChangedBy { live -> live?.finishedAt }
+        observeWhileSubscribed(flow = finished, stopTimeoutMillis = 0) { live ->
+            if (live?.finishedAt != null) {
+                waitingMarkRepository.mark(
+                    mark = WaitingMark.Read,
+                    sessions = listOf(live),
+                    live = sessionRepository.sessions().first(),
+                )
             }
         }
         observe(ask()) { ask ->

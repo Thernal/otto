@@ -284,7 +284,7 @@ impl Daemon {
     /// The computer `session_id` runs on when it is not this one: the one the desktop names (`macId`), else the one
     /// whose `/live` lists it.
     pub(super) async fn screen_elsewhere(&self, session_id: &str, named: Option<&str>) -> Option<String> {
-        if self.sessions.get(session_id).await.is_some() {
+        if self.sessions.get(session_id).await.is_some() || self.otto_window(session_id).await.is_some() {
             return None;
         }
         let listed = || self.state.items("live").into_iter().find(|item| item.key == session_id)?.mac_id;
@@ -311,8 +311,10 @@ impl Daemon {
     /// One look at a watched session: its screen, its pane first made the size asked, and whether Firebase gets it.
     /// `None` once the watch ran out (with its end) or the session left the pane.
     async fn look(&self, session_id: &str, fitted: &mut Option<Fitted>) -> Option<(View, bool)> {
-        let known = self.sessions.get(session_id).await?;
-        let running = known.pane?;
+        let running = match self.otto_window(session_id).await {
+            Some(window) => window,
+            None => self.sessions.get(session_id).await?.pane?,
+        };
         if !running.is_running().await {
             return None;
         }
@@ -549,9 +551,11 @@ async fn write(daemon: Arc<Daemon>, session_id: String, mut latest: watch::Recei
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::daemon::agent::tests::{Rig, hook, repo, rig, rig_with};
+    use crate::daemon::agent::tests::{Rig, hook, repo, rig, rig_set, rig_with};
+    use crate::daemon::assistant::Assistant;
     use crate::daemon::relay::tests::{carry, online};
     use crate::daemon::state::{Msg, Subscription};
+    use crate::firebase::Firebase;
     use crate::firebase::testing::Fake;
     use serde_json::json;
 
@@ -597,6 +601,37 @@ mod tests {
             }
         }
         changes
+    }
+
+    /// Otto's window is no agent's session, and its screen is watched and typed into as one's — but a message, which
+    /// goes through its chat, and a local Otto's, which stays on its Mac.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ottos_own_window_is_watched_and_typed_into() {
+        for is_local in [false, true] {
+            let set = |daemon: &mut Daemon| {
+                let chat = std::env::temp_dir().join(format!("otto-screen-window-{}.jsonl", std::process::id()));
+                daemon.assistant = if is_local { Assistant::for_test_local(chat) } else { Assistant::for_test_window(chat) };
+            };
+            let Some(rig) = rig_set("screen-otto", Firebase::unreachable(), set) else { return };
+            let folder = rig.directory.join("repo");
+            repo(&folder);
+            let (_, known) = rig.agent(&folder).await;
+            rig.daemon.otto_runs_in("s-otto", known.pane.clone().unwrap()).await;
+
+            let args = json!({ "sessionId": "s-otto", "cols": "48" });
+            let watched = rig.daemon.run_command("screenWatch", args.as_object().unwrap(), None).await;
+            let args = json!({ "sessionId": "s-otto", "text": "hi" });
+            let typed = rig.daemon.run_command("agentInput", args.as_object().unwrap(), None).await;
+            if is_local {
+                assert!(watched.is_err() && typed.is_err());
+                continue;
+            }
+            typed.unwrap();
+            assert_eq!(rig.typed(&known, "hi").await, "hi");
+            until("the screen", || held(&rig, "s-otto").is_some_and(|screen| screen["cols"] == 48)).await;
+            let args = json!({ "sessionId": "s-otto", "text": "a message" });
+            assert!(rig.daemon.run_command("agentType", args.as_object().unwrap(), None).await.is_err());
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

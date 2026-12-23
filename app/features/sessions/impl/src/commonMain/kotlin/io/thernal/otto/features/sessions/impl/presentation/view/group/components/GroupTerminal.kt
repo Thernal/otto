@@ -1,0 +1,85 @@
+package io.thernal.otto.features.sessions.impl.presentation.view.group.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import io.thernal.otto.core.designsystem.components.clipboard.rememberDsPasteText
+import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
+
+/**
+ * The shown session's terminal, typed at directly: a tap brings the keyboard. Under it the answers to what it asks and
+ * the keys a phone lacks; [onSpeak] goes where one speaks to it.
+ */
+@Composable
+internal fun GroupTerminal(
+    group: GroupState,
+    onIntent: (GroupIntent) -> Unit,
+    onSpeak: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val paste = rememberDsPasteText { text -> onIntent(GroupIntent.Paste(text = text)) }
+    var isFocused by remember { mutableStateOf(false) }
+    val isKeyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val openKeyboard = {
+        focus.requestFocus()
+        keyboard?.show()
+        Unit
+    }
+    Column(modifier = modifier) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            GroupInput(
+                focusRequester = focus,
+                onType = { text -> onIntent(GroupIntent.Type(text = text)) },
+                onKey = { key -> onIntent(GroupIntent.Press(key = key)) },
+                onFocus = { isFocused = it },
+            )
+            GroupScreen(
+                group = group,
+                isFocused = isFocused,
+                onIntent = onIntent,
+                onTap = openKeyboard,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (group.answers.isNotEmpty()) {
+            GroupAnswers(answers = group.answers, onAnswer = { reply -> onIntent(GroupIntent.Answer(reply = reply)) })
+        }
+        GroupKeys(
+            state = GroupKeysState(isCtrl = group.isCtrl, isAlt = group.isAlt, isKeyboardUp = isKeyboardUp),
+            onIntent = onIntent,
+            onPaste = paste,
+            onSpeak = onSpeak,
+            onKeyboard = {
+                if (isKeyboardUp) {
+                    focusManager.clearFocus()
+                } else {
+                    openKeyboard()
+                }
+            },
+        )
+    }
+}
+
+@DsPreview
+@Composable
+private fun Preview() {
+    GroupTerminal(group = GroupState(), onIntent = {}, onSpeak = {})
+}

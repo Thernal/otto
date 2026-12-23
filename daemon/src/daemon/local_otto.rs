@@ -182,6 +182,7 @@ mod tests {
             tokens: Some(900),
             last_line: Some("Bash cat secret-plan.md".to_owned()),
             typing: true,
+            window: true,
             local: true,
             updated_at: 5,
         }

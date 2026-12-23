@@ -8,34 +8,35 @@ import io.thernal.otto.core.presentation.api.store.store
 import io.thernal.otto.core.presentation.api.viewmodel.assisted.AssistedFactory
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
-import io.thernal.otto.features.sessions.api.presentation.navigation.GroupSharedRoute
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupEffect
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupPlace
 
 class GroupViewModel(
-    route: GroupSharedRoute,
+    place: GroupPlace,
     storeFactory: StoreFactory,
     sessionRepository: SessionRepository,
     askSharedRepository: AskSharedRepository,
     commandSharedRepository: CommandSharedRepository,
+    waitingMarkRepository: WaitingMarkRepository,
     terminalTextRepository: TerminalTextRepository,
     lastScreenRepository: LastScreenRepository,
 ) : ViewModel(),
     StoreOwner<GroupState, GroupIntent, GroupEffect> {
     override val store = store(
         factory = storeFactory,
-        initialState = GroupState(title = route.title, selected = route.sessionId),
+        initialState = GroupState(title = place.title, selected = place.sessionId),
         logic = GroupLogic(
-            macId = route.macId,
-            path = route.path,
-            first = route.sessionId,
+            place = place,
             sessionRepository = sessionRepository,
             askSharedRepository = askSharedRepository,
             commandSharedRepository = commandSharedRepository,
+            waitingMarkRepository = waitingMarkRepository,
             terminalTextRepository = terminalTextRepository,
             lastScreenRepository = lastScreenRepository,
         ),
@@ -44,6 +45,6 @@ class GroupViewModel(
     fun interface Factory :
         AssistedFactory,
         ManualViewModelAssistedFactory {
-        fun create(route: GroupSharedRoute): GroupViewModel
+        fun create(place: GroupPlace): GroupViewModel
     }
 }

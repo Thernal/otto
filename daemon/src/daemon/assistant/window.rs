@@ -851,6 +851,22 @@ impl Daemon {
         Ok(())
     }
 
+    /// Otto's own window while `session_id` runs in it, for its screen: watched, and typed into, as an agent's. A local
+    /// Otto's is this Mac's alone.
+    pub(in crate::daemon) async fn otto_window(&self, session_id: &str) -> Option<Running> {
+        if self.assistant.is_local() || self.assistant.session_id().await.as_deref() != Some(session_id) {
+            return None;
+        }
+        self.assistant.window.running().await
+    }
+
+    /// Otto's session `session_id` in `pane`, as its start leaves them.
+    #[cfg(test)]
+    pub(in crate::daemon) async fn otto_runs_in(&self, session_id: &str, pane: Running) {
+        self.assistant.status.lock().await.session_id = Some(session_id.to_owned());
+        *self.assistant.window.pane.lock().await = Some(pane);
+    }
+
     /// Whether a session in `pane` is Otto's, under `tui`: no agent of the owner's.
     pub(in crate::daemon) async fn is_otto(&self, session_id: &str, pane: &Pane) -> bool {
         if self.assistant.session_id().await.as_deref() == Some(session_id) {

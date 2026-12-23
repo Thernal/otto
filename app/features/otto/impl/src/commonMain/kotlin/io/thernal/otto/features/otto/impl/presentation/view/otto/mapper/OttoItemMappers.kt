@@ -1,22 +1,23 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto.mapper
 
+import io.thernal.otto.core.designsystem.foundation.format.clock
 import io.thernal.otto.core.protocol.ChatEvent
 import io.thernal.otto.features.otto.impl.domain.model.OttoAssistant
 import io.thernal.otto.features.otto.impl.domain.model.OttoAssistantState
 import io.thernal.otto.features.otto.impl.domain.model.OttoDelivery
 import io.thernal.otto.features.otto.impl.domain.model.OttoMessage
 import io.thernal.otto.features.otto.impl.domain.model.OttoRole
-import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageDelivery
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.mapper.toOttoFileItem
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageDelivery
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageItem
-import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoSearchItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageKind
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPhase
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoSearchItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoStatus
-import kotlinx.datetime.TimeZone
-import io.thernal.otto.core.designsystem.foundation.format.clock
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * A line of the daemon's is read ([ChatEvent]): a worker's report or last message is the worker's line, the report in
@@ -151,6 +152,14 @@ internal fun OttoAssistant?.toOttoStatus(): OttoStatus {
         lastLine = lastLine.takeIf { state == OttoAssistantState.Working },
         isTyping = isTyping,
     )
+}
+
+internal fun OttoAssistant?.toOttoPlace(): OttoPlace {
+    return if (this?.hasWindow == true) {
+        OttoPlace.Terminal(macId = macId, sessionId = sessionId)
+    } else {
+        OttoPlace.Chat
+    }
 }
 
 private fun Int.twoDigits(): String {

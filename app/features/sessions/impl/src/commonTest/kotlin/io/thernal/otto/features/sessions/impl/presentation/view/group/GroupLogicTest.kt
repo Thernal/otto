@@ -23,6 +23,9 @@ import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
 import io.thernal.otto.features.sessions.api.domain.model.AgentScreenCursor
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
@@ -30,6 +33,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.G
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
+import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupPlace
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,14 +82,21 @@ class GroupLogicTest {
 
     private val lastScreenRepository = LastScreenRepositoryImpl()
 
-    private fun logic(first: String? = null): GroupLogic {
+    private val waitingMarkRepository = mock<WaitingMarkRepository> {
+        every { marks() } returns flowOf(WaitingMarks())
+        everySuspend { mark(any(), any(), any()) } returns Unit
+    }
+
+    private fun logic(
+        first: String? = null,
+        path: String? = PATH,
+    ): GroupLogic {
         return GroupLogic(
-            macId = MAC_ID,
-            path = PATH,
-            first = first,
+            place = GroupPlace(macId = MAC_ID, path = path, title = "", sessionId = first),
             sessionRepository = sessionRepository,
             askSharedRepository = askSharedRepository,
             commandSharedRepository = commandSharedRepository,
+            waitingMarkRepository = waitingMarkRepository,
             terminalTextRepository = terminalTextRepository,
             lastScreenRepository = lastScreenRepository,
         )
@@ -109,6 +120,49 @@ class GroupLogicTest {
                     macId = MAC_ID,
                     name = CommandName.ScreenWatch,
                     args = mapOf("sessionId" to "perm", "cols" to "57", "rows" to "43", "via" to "phone"),
+                )
+            }
+            shown.cancel()
+        }
+    }
+
+    @Test
+    fun `a session alone, no agent of any folder, is watched and typed into`() = runTest {
+        asks.value = listOf(permission(sessionId = "otto"))
+        storeTest(GroupState(), logic(first = "otto", path = null)) {
+            val shown = subscribe()
+            send(GroupIntent.Resize(cols = 57, rows = 43))
+            send(GroupIntent.Type(text = "hi"))
+            skipAll()
+
+            assertEquals("otto" to emptyList(), state.selected to state.tabs.toList())
+            assertEquals(2, state.answers.size)
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.AgentInput,
+                    args = mapOf("sessionId" to "otto", "text" to "hi"),
+                )
+            }
+            shown.cancel()
+        }
+    }
+
+    @Test
+    fun `an agent that finished is looked at while its terminal is on the screen`() = runTest {
+        val finished = agent(id = "done", state = SessionState.Done).copy(finishedAt = 5)
+        every { sessionRepository.sessions() } returns flowOf(listOf(finished))
+        storeTest(GroupState(), logic(first = "done")) {
+            skipAll()
+            verifySuspend(VerifyMode.not) { waitingMarkRepository.mark(any(), any(), any()) }
+
+            val shown = subscribe()
+            skipAll()
+            verifySuspend(VerifyMode.exactly(1)) {
+                waitingMarkRepository.mark(
+                    mark = WaitingMark.Read,
+                    sessions = listOf(finished),
+                    live = listOf(finished),
                 )
             }
             shown.cancel()

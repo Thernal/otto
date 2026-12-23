@@ -8,10 +8,12 @@ import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsIntent
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 
 class ProjectsViewModel(
     storeFactory: StoreFactory,
     sessionSharedRepository: SessionSharedRepository,
+    waitingMarkRepository: WaitingMarkRepository,
     homeRepository: HomeRepository,
 ) : ViewModel(),
     StoreOwner<ProjectsState, ProjectsIntent, Nothing> {
@@ -20,6 +22,7 @@ class ProjectsViewModel(
         initialState = ProjectsState(),
         logic = ProjectsLogic(
             sessionSharedRepository = sessionSharedRepository,
+            waitingMarkRepository = waitingMarkRepository,
             homeRepository = homeRepository,
         ),
     )

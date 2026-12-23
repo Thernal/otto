@@ -12,6 +12,12 @@
     <string name="waiting_allow">Allow</string>
     <string name="waiting_deny">Deny</string>
     <string name="waiting_open">Open</string>
+    <string name="waiting_finished">Finished</string>
+    <string name="waiting_later">For later</string>
+    <string name="waiting_done">Done</string>
+    <string name="waiting_done_all">Done with all</string>
+    <string name="waiting_put_off">Later</string>
+    <string name="waiting_take_back">Not for later</string>
     <string name="numbers_computers">Computers</string>
     <string name="numbers_claude">Claude</string>
     <string name="numbers_resets">Resets</string>

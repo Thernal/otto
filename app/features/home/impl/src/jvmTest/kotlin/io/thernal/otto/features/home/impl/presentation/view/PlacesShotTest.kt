@@ -25,8 +25,8 @@ import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.Wai
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAnswer
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAsk
-import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingLook
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingRow
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
 
@@ -70,7 +70,7 @@ private fun Waiting(state: WaitingState) {
     WaitingContent(
         state = rememberUpdatedState(state),
         onIntent = {},
-        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onLook = { _, _, _, _ -> }),
+        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onTerminal = { _, _, _, _ -> }),
     )
 }
 
@@ -88,6 +88,7 @@ private val WaitingSample = WaitingState(
     asks = persistentListOf(
         WaitingAsk(
             id = "1",
+            key = "m|s1",
             macId = "m",
             sessionId = "s1",
             kind = OtStateKind.Perm,
@@ -102,6 +103,7 @@ private val WaitingSample = WaitingState(
         ),
         WaitingAsk(
             id = "2",
+            key = "m|s2",
             macId = "m",
             sessionId = "s2",
             kind = OtStateKind.Ask,
@@ -115,30 +117,32 @@ private val WaitingSample = WaitingState(
             ),
         ),
     ),
-    looks = persistentListOf(
-        look("3", "Diff rəngləri", "GitLab, 2 comments", 3),
-        look("4", "Sinxronizasiya təklifi", "sync-proposal.md", 5),
-        look("5", "Bildirişlər", "Replies open their thread", 6),
-        look("6", "Sinxronizasiya", "The sync now retries twice", 9),
-        look("7", "Otto 0.9.5", "Sent to the testers", 12),
+    needs = persistentListOf(row("8", "Kestrel release", "API Error: 529 overloaded", 1, OtStateKind.Fail)),
+    finished = persistentListOf(
+        row("3", "Diff rəngləri", "The colours follow the theme now", 3, OtStateKind.Done),
+        row("4", "Sinxronizasiya təklifi", "The proposal is in sync-proposal.md", 5, OtStateKind.Done),
+        row("5", "Bildirişlər", "Replies open their thread", 6, OtStateKind.Seen),
     ),
+    later = persistentListOf(row("6", "Sinxronizasiya", "The sync now retries twice", 9, OtStateKind.Later)),
 )
 
-private fun look(
+private fun row(
     key: String,
     title: String,
     line: String,
     hours: Long,
-): WaitingLook {
-    return WaitingLook(
+    kind: OtStateKind,
+): WaitingRow {
+    return WaitingRow(
         key = key,
         macId = "m",
         sessionId = key,
         path = "~/p",
+        kind = kind,
         title = title,
         line = line,
         ago = Ago(count = hours, unit = AgoUnit.Hours),
-        finishedAt = 0,
+        canBeDone = kind != OtStateKind.Fail,
     )
 }
 
@@ -167,7 +171,9 @@ private val NumbersSample = NumbersState(
             key = "home",
             name = "Home",
             meters = persistentListOf(
+                NumbersMeter(NumbersMeterName.Cpu, 41, "41%"),
                 NumbersMeter(NumbersMeterName.Memory, 61, "9.8", "16 GB"),
+                NumbersMeter(NumbersMeterName.Storage, 86, "428", "494 GB"),
                 NumbersMeter(NumbersMeterName.Agents, 50, "4", "8"),
             ),
             building = "Artoo Design",

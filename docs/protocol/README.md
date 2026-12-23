@@ -684,6 +684,7 @@ forgetting the computer removes it (Remove).
 | `context` | number? | 0–100, of the context window |
 | `lastLine` | string? | while `working`: the tool it calls, shortened |
 | `typing` | bool? | Otto writes an answer to the owner now (the app's typing dots): from the owner's message on until an answer lands, again while that turn goes on after it, never once the turn ended; a turn on events shows none. Left out when `false` |
+| `window` | bool? | it runs in a window of its own (`"mode": "tui"`): `screenWatch`, `agentInput`, `agentKeys` and `agentScroll` take its `sessionId` as an agent's, and `/screens` holds its screen (The screen). A reader that finds it shows that screen for the chat. Left out when `false` |
 | `local` | bool? | a local Otto (below): the node holds `macId`, `mac`, `alias`, `state`, `model`, `context`, `effort` and `updatedAt` only, and its daemon never writes `/assistant`'s own fields. Left out when `false` |
 | `updatedAt` | number | |
 

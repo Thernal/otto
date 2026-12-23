@@ -120,7 +120,13 @@ impl Daemon {
 
     /// The pane that shows the session, for `what` a command does there: its own, or for one in the background a
     /// window attached to it, opened when none is.
+    /// Otto's own window for its screen only: words to it go through its chat.
     pub(super) async fn pane_for(&self, session_id: &str, what: Use) -> Result<Running> {
+        if what == Use::Screen
+            && let Some(window) = self.otto_window(session_id).await
+        {
+            return Ok(window);
+        }
         let get = async || self.sessions.get(session_id).await.context("the daemon does not know this session");
         let known = get().await?;
         let Some(job) = self.job_of(session_id, &known) else {

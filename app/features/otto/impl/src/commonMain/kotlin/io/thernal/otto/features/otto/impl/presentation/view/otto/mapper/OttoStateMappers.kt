@@ -12,6 +12,7 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoSt
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoUploadStatus
 import io.thernal.otto.features.otto.impl.presentation.view.otto.dictation.contract.OttoDictationState
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoAttachmentItem
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoQuoteItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoVoice
 
@@ -26,6 +27,11 @@ internal fun State<OttoState>.toOttoChatBarState(hasBack: Boolean): State<OttoCh
             others = screen.managers.filterNot { manager -> manager.isCurrent }.sumOf { manager -> manager.waiting },
         )
     }
+}
+
+@Composable
+internal fun State<OttoState>.toOttoPlace(): State<OttoPlace> {
+    return select { screen -> screen.place }
 }
 
 @Composable

@@ -19,6 +19,7 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoManag
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageKind
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPhase
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoStatus
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
@@ -31,6 +32,9 @@ class OttoShotTest {
     @Test
     fun `the chat`() {
         shots.shoot("otto") { Tab(Chat) }
+        shots.shoot("otto-window-starting") {
+            Tab(Empty.copy(place = OttoPlace.Terminal(macId = "m", sessionId = null), status = Starting))
+        }
         shots.shoot("otto-empty") { Tab(Empty) }
         shots.shoot("otto-typing", keyboard = 300) { Tab(Chat.copy(draft = "Biri silinsin, qalanına dəymə.")) }
         shots.shoot("otto-offline") {
@@ -77,6 +81,8 @@ private val Empty = OttoState(
     mac = Mac,
     isLoaded = true,
 )
+
+private val Starting = OttoStatus(phase = OttoPhase.Starting, context = null, lastLine = null)
 
 private val Chat = Empty.copy(
     messages = persistentListOf(

@@ -15,20 +15,21 @@ import io.thernal.otto.core.storage.api.data.KeyValueStore
 import io.thernal.otto.core.storage.api.data.SoundPreferences
 import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SpeechSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.api.presentation.pane.LocalArchivePaneRenderer
+import io.thernal.otto.features.sessions.api.presentation.pane.LocalTerminalPaneRenderer
 import io.thernal.otto.features.sessions.impl.data.repository.DraftRepositoryImpl
-import io.thernal.otto.features.sessions.impl.data.repository.FinishedSeenRepositoryImpl
+import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.PermissionModeRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.ReadingRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.RecordingRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.SessionRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.SlashCommandRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.SpeechRepositoryImpl
-import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.TerminalTextRepositoryImpl
+import io.thernal.otto.features.sessions.impl.data.repository.WaitingMarkRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.source.AudioRemoteDataSourceImpl
 import io.thernal.otto.features.sessions.impl.data.source.SessionRemoteDataSourceImpl
 import io.thernal.otto.features.sessions.impl.data.source.historyLocalDataSource
@@ -36,16 +37,17 @@ import io.thernal.otto.features.sessions.impl.data.source.platformPlayerLocalDat
 import io.thernal.otto.features.sessions.impl.data.source.platformRecorderLocalDataSource
 import io.thernal.otto.features.sessions.impl.data.source.platformSpeechLocalDataSource
 import io.thernal.otto.features.sessions.impl.domain.repository.DraftRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.PermissionModeRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.ReadingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.RecordingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SlashCommandRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SpeechRepository
-import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
 import io.thernal.otto.features.sessions.impl.presentation.navigation.SessionsGraphProvider
 import io.thernal.otto.features.sessions.impl.presentation.pane.ArchivePaneRendererImpl
+import io.thernal.otto.features.sessions.impl.presentation.pane.TerminalPaneRendererImpl
 
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -84,9 +86,11 @@ interface SessionsProvidersModule {
             return DraftRepositoryImpl()
         }
 
+        /** One for the app: a mark is written over the ones read just before it. */
         @Provides
-        fun provideFinishedSeenRepository(keyValueStore: KeyValueStore): FinishedSeenRepository {
-            return FinishedSeenRepositoryImpl(keyValueStore = keyValueStore)
+        @SingleIn(AppScope::class)
+        fun provideWaitingMarkRepository(keyValueStore: KeyValueStore): WaitingMarkRepository {
+            return WaitingMarkRepositoryImpl(keyValueStore = keyValueStore)
         }
 
         @Provides
@@ -157,6 +161,12 @@ interface SessionsProvidersModule {
         @IntoSet
         fun provideArchivePaneRendererValue(): ProvidedValue<*> {
             return LocalArchivePaneRenderer provides ArchivePaneRendererImpl()
+        }
+
+        @Provides
+        @IntoSet
+        fun provideTerminalPaneRendererValue(): ProvidedValue<*> {
+            return LocalTerminalPaneRenderer provides TerminalPaneRendererImpl()
         }
 
         @Provides

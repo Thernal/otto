@@ -1074,9 +1074,9 @@ pub enum ChatRole {
 }
 
 /// The fields of an `Assistant`, as `/assistant` itself repeats them for the apps that read no `/assistant/{macId}`.
-pub const ASSISTANT_FIELDS: [&str; 13] = [
-    "macId", "mac", "alias", "state", "sessionId", "model", "context", "effort", "tokens", "lastLine", "typing", "local",
-    "updatedAt",
+pub const ASSISTANT_FIELDS: [&str; 14] = [
+    "macId", "mac", "alias", "state", "sessionId", "model", "context", "effort", "tokens", "lastLine", "typing", "window",
+    "local", "updatedAt",
 ];
 
 /// `/assistant/{macId}`: that computer's assistant, written by its daemon. `/assistant`'s own fields repeat the one
@@ -1109,6 +1109,9 @@ pub struct Assistant {
     /// nothing (`-`), shows none.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub typing: bool,
+    /// It runs in a window of its own (`"mode": "tui"`): its session's screen is watched and typed into as an agent's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub window: bool,
     /// A local Otto (`otto assistant enable --local`): that computer's alone. Its node holds its state only — no
     /// session, tokens, line or typing — and it never writes `/assistant`'s own fields; no daemon sends it the owner's
     /// words or another computer's events, and the app does not chat with it.

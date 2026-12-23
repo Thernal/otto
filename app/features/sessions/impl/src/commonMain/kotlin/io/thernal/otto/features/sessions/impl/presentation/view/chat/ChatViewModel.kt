@@ -9,7 +9,7 @@ import io.thernal.otto.core.presentation.api.viewmodel.assisted.AssistedFactory
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.api.presentation.navigation.SessionAnchor
 import io.thernal.otto.features.sessions.impl.domain.repository.DraftRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.ReadingRepository
@@ -31,7 +31,7 @@ class ChatViewModel(
     draftRepository: DraftRepository,
     commandSharedRepository: CommandSharedRepository,
     askSharedRepository: AskSharedRepository,
-    finishedSeenRepository: FinishedSeenRepository,
+    waitingMarkRepository: WaitingMarkRepository,
     speechRepository: SpeechRepository,
     slashCommandRepository: SlashCommandRepository,
     recordingRepository: RecordingRepository,
@@ -49,7 +49,7 @@ class ChatViewModel(
             draftRepository = draftRepository,
             commandSharedRepository = commandSharedRepository,
             askSharedRepository = askSharedRepository,
-            finishedSeenRepository = finishedSeenRepository,
+            waitingMarkRepository = waitingMarkRepository,
             speechRepository = speechRepository,
             slashCommandRepository = slashCommandRepository,
             recordingRepository = recordingRepository,

@@ -11,8 +11,9 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * The group's agents as tabs, the one [selected] shown: its terminal as its computer last drew it ([frame], none until
- * the first; [isStale] while it is an earlier look's; [isUnreached] when its computer does not answer), what was typed to it and is not in the frame yet
- * ([typed]), and the answers to what it asks ([askId]). [isCtrl] and [isAlt] are held for the next character.
+ * the first; [isStale] while it is an earlier look's; [isUnreached] when its computer does not answer), what was typed
+ * to it and is not in the frame yet ([typed]), and the answers to what it asks ([askId]). [isCtrl] and [isAlt] are held
+ * for the next character.
  */
 @Immutable
 data class GroupState(

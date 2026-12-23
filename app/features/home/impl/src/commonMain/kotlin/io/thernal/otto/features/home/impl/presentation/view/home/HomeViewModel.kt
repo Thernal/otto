@@ -4,19 +4,19 @@ import androidx.lifecycle.ViewModel
 import io.thernal.otto.core.presentation.api.store.StoreFactory
 import io.thernal.otto.core.presentation.api.store.StoreOwner
 import io.thernal.otto.core.presentation.api.store.store
+import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeIntent
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeState
-import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 
 class HomeViewModel(
     storeFactory: StoreFactory,
     homeRepository: HomeRepository,
     askSharedRepository: AskSharedRepository,
     sessionSharedRepository: SessionSharedRepository,
-    finishedSeenRepository: FinishedSeenRepository,
+    waitingMarkRepository: WaitingMarkRepository,
 ) : ViewModel(),
     StoreOwner<HomeState, HomeIntent, Nothing> {
     override val store = store(
@@ -26,7 +26,7 @@ class HomeViewModel(
             homeRepository = homeRepository,
             askSharedRepository = askSharedRepository,
             sessionSharedRepository = sessionSharedRepository,
-            finishedSeenRepository = finishedSeenRepository,
+            waitingMarkRepository = waitingMarkRepository,
         ),
     )
 }

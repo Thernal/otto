@@ -1,9 +1,15 @@
 package io.thernal.otto.features.sessions.impl.presentation.view
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import io.thernal.otto.core.designsystem.components.ot.OtAppBar
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
+import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.testing.PhoneShots
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.ArchiveContent
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.contract.ArchiveCallbacks
@@ -12,6 +18,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.chat.ChatContent
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.contract.ChatCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.preview.ChatStatePreviewProvider
 import io.thernal.otto.features.sessions.impl.presentation.view.group.GroupContent
+import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupTerminal
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
@@ -73,6 +80,21 @@ class SessionsShotTest {
                 onIntent = {},
                 callbacks = callbacks,
             )
+        }
+    }
+
+    @Test
+    fun `Otto's window under its tab's head`() {
+        shots.shoot("otto-window") {
+            Column(modifier = Modifier.fillMaxSize().background(OtTheme.colors.background01)) {
+                OtAppBar(title = "Otto")
+                GroupTerminal(
+                    group = GroupSample.copy(tabs = persistentListOf(), answers = persistentListOf()),
+                    onIntent = {},
+                    onSpeak = {},
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 

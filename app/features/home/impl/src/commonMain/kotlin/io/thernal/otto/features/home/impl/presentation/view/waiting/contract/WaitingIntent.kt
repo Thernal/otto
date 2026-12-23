@@ -8,8 +8,17 @@ sealed interface WaitingIntent {
         val reply: WaitingReply,
     ) : WaitingIntent
 
+    /** The agent [key] is dealt with, whether it was put off or not. */
     data class Done(
         val key: String,
-        val finishedAt: Long,
+    ) : WaitingIntent
+
+    /** Everything that finished and was not put off is dealt with. */
+    data object DoneAll : WaitingIntent
+
+    /** The agent [key] is put off, or waits with the rest again. */
+    data class Later(
+        val key: String,
+        val isLater: Boolean,
     ) : WaitingIntent
 }

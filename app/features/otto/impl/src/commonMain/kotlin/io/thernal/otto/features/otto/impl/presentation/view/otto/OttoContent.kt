@@ -27,6 +27,7 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.components.Otto
 import io.thernal.otto.features.otto.impl.presentation.view.otto.components.OttoSearchBar
 import io.thernal.otto.features.otto.impl.presentation.view.otto.components.OttoSearchResults
 import io.thernal.otto.features.otto.impl.presentation.view.otto.components.OttoThread
+import io.thernal.otto.features.otto.impl.presentation.view.otto.components.OttoWindow
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoCallbacks
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoIntent
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoState
@@ -41,15 +42,17 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoDr
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoIsSearching
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoManagersSheetCallbacks
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoManagersSheetState
+import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoQuery
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoSearchBarCallbacks
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoSearchResultCallback
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoSearchResultsState
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoThreadCallbacks
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoThreadState
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.preview.OttoStatePreviewProvider
 
-/** [hasBack] while the chat is not the app's first screen. */
+/** [hasBack] while the chat is not the app's first screen, which is Otto's own window where it runs in one. */
 @Composable
 internal fun OttoContent(
     state: State<OttoState>,
@@ -67,6 +70,16 @@ internal fun OttoContent(
             state = state.toOttoManagersSheetState(),
             callbacks = onIntent.toOttoManagersSheetCallbacks(),
         )
+        val place = state.toOttoPlace().value
+        if (!hasBack && place != OttoPlace.Chat) {
+            OttoWindow(
+                place = place,
+                bar = state.toOttoChatBarState(hasBack = false),
+                onIntent = onIntent,
+                callbacks = callbacks,
+            )
+            return@DsPage
+        }
         if (state.toOttoIsSearching().value) {
             Column(modifier = Modifier.fillMaxSize()) {
                 OttoSearchBar(query = state.toOttoQuery(), callbacks = onIntent.toOttoSearchBarCallbacks())

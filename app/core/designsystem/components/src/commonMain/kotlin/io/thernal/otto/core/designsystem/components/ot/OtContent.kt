@@ -2,7 +2,7 @@ package io.thernal.otto.core.designsystem.components.ot
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +39,8 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtType
 
 /**
  * `<ot-ask-card>`: an agent's question, permission or failure where it can be answered: its glyph, its name and where it
- * runs ([onOpen] opens its terminal), what it asks, the command a permission runs, and the agent's own answers.
+ * runs ([onOpen] opens its terminal, [onMenu] on a long press), what it asks, the command a permission runs, and the
+ * agent's own answers.
  */
 @Composable
 fun OtAskCard(
@@ -51,6 +52,7 @@ fun OtAskCard(
     modifier: Modifier = Modifier,
     code: String? = null,
     onOpen: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ) {
     val colors = OtTheme.colors
     val metrics = OtTheme.metrics
@@ -67,12 +69,14 @@ fun OtAskCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(
-                    enabled = onOpen != null,
+                .combinedClickable(
+                    enabled = onOpen != null || onMenu != null,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     role = Role.Button,
-                ) { onOpen?.invoke() }
+                    onLongClick = onMenu,
+                    onClick = { onOpen?.invoke() },
+                )
                 .padding(top = OtSpace.s8, bottom = OtSpace.s6),
             horizontalArrangement = Arrangement.spacedBy(OtSpace.s10),
             verticalAlignment = Alignment.Top,

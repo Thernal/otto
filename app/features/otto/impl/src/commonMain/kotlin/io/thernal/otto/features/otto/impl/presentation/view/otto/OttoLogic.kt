@@ -1,19 +1,5 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto
 
-import otto.features.otto.impl.generated.resources.Res
-import otto.features.otto.impl.generated.resources.otto_file_corrupt
-import otto.features.otto.impl.generated.resources.otto_file_not_opened
-import otto.features.otto.impl.generated.resources.otto_file_too_large
-import otto.features.otto.impl.generated.resources.otto_file_unreadable
-import otto.features.otto.impl.generated.resources.otto_file_uploading_wait
-import otto.features.otto.impl.generated.resources.otto_key_not_run
-import otto.features.otto.impl.generated.resources.otto_not_heard
-import otto.features.otto.impl.generated.resources.otto_not_run
-import otto.features.otto.impl.generated.resources.otto_not_sent
-import otto.features.otto.impl.generated.resources.otto_nothing_heard
-import otto.features.otto.impl.generated.resources.otto_renew_sent
-import otto.features.otto.impl.generated.resources.otto_reply_missing
-import otto.features.otto.impl.generated.resources.otto_stop_sent
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.navigation.api.domain.DeepLinkSource
 import io.thernal.otto.core.navigation.api.presentation.deeplink.DeepLinkIngress
@@ -51,11 +37,13 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.named
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoMacItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoManagerItems
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoMessageItem
+import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoQuoteItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoReply
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoSearchItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.toOttoStatus
 import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.withReplies
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoSayKeyItem
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SpeechSharedRepository
@@ -83,6 +71,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
+import otto.features.otto.impl.generated.resources.Res
+import otto.features.otto.impl.generated.resources.otto_file_corrupt
+import otto.features.otto.impl.generated.resources.otto_file_not_opened
+import otto.features.otto.impl.generated.resources.otto_file_too_large
+import otto.features.otto.impl.generated.resources.otto_file_unreadable
+import otto.features.otto.impl.generated.resources.otto_file_uploading_wait
+import otto.features.otto.impl.generated.resources.otto_key_not_run
+import otto.features.otto.impl.generated.resources.otto_not_heard
+import otto.features.otto.impl.generated.resources.otto_not_run
+import otto.features.otto.impl.generated.resources.otto_not_sent
+import otto.features.otto.impl.generated.resources.otto_nothing_heard
+import otto.features.otto.impl.generated.resources.otto_renew_sent
+import otto.features.otto.impl.generated.resources.otto_reply_missing
+import otto.features.otto.impl.generated.resources.otto_stop_sent
 
 /**
  * The manager chat with Otto: its messages from the phone's copy, the newest [OTTO_PAGE] first and more as the chat
@@ -152,7 +154,14 @@ internal class OttoLogic(
         actions.attach(this)
         files.attach(this)
         dictation.attach(this)
-        observe(ottoRepository.assistant()) { assistant -> setState { copy(status = assistant.toOttoStatus()) } }
+        observe(ottoRepository.assistant()) { assistant ->
+            setState { copy(status = assistant.toOttoStatus(), place = assistant.toOttoPlace()) }
+        }
+        launch {
+            // Offline, the messages the phone keeps are what there is to show.
+            delay(PlaceKnownWithin)
+            setState { copy(place = place.takeIf { known -> known != OttoPlace.Unknown } ?: OttoPlace.Chat) }
+        }
         observe(
             combine(ottoRepository.assistant(), sessionSharedRepository.macs(), ticks, ::Triple),
         ) { (assistant, macs, now) ->
@@ -562,6 +571,7 @@ internal fun ticks(clock: Clock): Flow<Instant> {
 
 private const val AGENT_START = "agentStart"
 private const val SEARCH_LIMIT = 100
+private val PlaceKnownWithin = 3.seconds
 private val HIGHLIGHT = 1200.milliseconds
 private val TICK = 30.seconds
 private val SearchDelay = 300.milliseconds

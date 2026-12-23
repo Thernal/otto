@@ -3,8 +3,8 @@ package io.thernal.otto.features.home.impl.presentation.view.home
 import io.thernal.otto.core.storage.testing.FakeKeyValueStore
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.home.impl.FakeAskSharedRepository
-import io.thernal.otto.features.home.impl.FakeFinishedSeenRepository
 import io.thernal.otto.features.home.impl.FakeSessionSharedRepository
+import io.thernal.otto.features.home.impl.FakeWaitingMarkRepository
 import io.thernal.otto.features.home.impl.HomeFixtures.ago
 import io.thernal.otto.features.home.impl.HomeFixtures.ask
 import io.thernal.otto.features.home.impl.HomeFixtures.session
@@ -14,6 +14,8 @@ import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeIn
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeState
 import io.thernal.otto.features.home.impl.presentation.view.home.model.HomeTab
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.collections.immutable.persistentListOf
@@ -23,14 +25,14 @@ class HomeLogicTest {
     private val homeRepository = HomeRepositoryImpl(keyValueStore = FakeKeyValueStore())
     private val askSharedRepository = FakeAskSharedRepository()
     private val sessionSharedRepository = FakeSessionSharedRepository()
-    private val finishedSeenRepository = FakeFinishedSeenRepository()
+    private val waitingMarkRepository = FakeWaitingMarkRepository()
 
     private fun logic(): HomeLogic {
         return HomeLogic(
             homeRepository = homeRepository,
             askSharedRepository = askSharedRepository,
             sessionSharedRepository = sessionSharedRepository,
-            finishedSeenRepository = finishedSeenRepository,
+            waitingMarkRepository = waitingMarkRepository,
         )
     }
 
@@ -72,20 +74,27 @@ class HomeLogicTest {
     }
 
     @Test
-    fun `Waiting counts the asks and the finished agents not looked at`() = runTest {
+    fun `Waiting counts what needs the owner and what finished, but neither done nor put off`() = runTest {
         askSharedRepository.asks.value = listOf(ask(id = "q"))
         sessionSharedRepository.sessions.value = listOf(
             session(id = "a", state = SessionState.Done, finishedAt = ago(minutes = 2)),
             session(id = "b", state = SessionState.Done, finishedAt = ago(minutes = 3)),
             session(id = "c", state = SessionState.Working),
+            session(id = "d", state = SessionState.Failed, since = ago(minutes = 4)),
+            session(id = "e", state = SessionState.Failed, since = ago(minutes = 4)),
         )
-        finishedSeenRepository.seen.value = mapOf("mac|b" to ago(minutes = 3))
+        waitingMarkRepository.marks.value = WaitingMarks(
+            marks = mapOf(
+                WaitingMark.Done to mapOf("mac|b" to ago(minutes = 3)),
+                WaitingMark.Later to mapOf("mac|d" to ago(minutes = 4)),
+            ),
+        )
 
         storeTest(HomeState(), logic()) {
             skipAll()
 
-            assertEquals(2, state.waiting)
-            assertEquals(1, state.asks)
+            assertEquals(3, state.waiting)
+            assertEquals(2, state.asks)
         }
     }
 }

@@ -36,4 +36,10 @@ data class LiveSession(
 ) {
     /** The group it is shown in; [repo] says where it works. */
     val shownRepo: AgentRepo? get() = placedIn ?: repo
+
+    /** Its name among every computer's agents, where the phone keeps something of it. */
+    val key: String get() = "$macId|$id"
+
+    /** Since when it waits on the owner, while it does: it finished then, or asked. */
+    val waitsSince: Long get() = finishedAt ?: since ?: updatedAt
 }

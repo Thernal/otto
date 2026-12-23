@@ -8,14 +8,14 @@ import dev.zacsweers.metro.IntoMap
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.thernal.otto.core.presentation.api.store.StoreFactory
-import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
+import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
 import io.thernal.otto.features.home.impl.presentation.view.home.HomeViewModel
 import io.thernal.otto.features.home.impl.presentation.view.numbers.NumbersViewModel
 import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsViewModel
 import io.thernal.otto.features.home.impl.presentation.view.waiting.WaitingViewModel
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -29,14 +29,14 @@ interface HomeViewModelsModule {
             homeRepository: HomeRepository,
             askSharedRepository: AskSharedRepository,
             sessionSharedRepository: SessionSharedRepository,
-            finishedSeenRepository: FinishedSeenRepository,
+            waitingMarkRepository: WaitingMarkRepository,
         ): ViewModel {
             return HomeViewModel(
                 storeFactory = storeFactory,
                 homeRepository = homeRepository,
                 askSharedRepository = askSharedRepository,
                 sessionSharedRepository = sessionSharedRepository,
-                finishedSeenRepository = finishedSeenRepository,
+                waitingMarkRepository = waitingMarkRepository,
             )
         }
 
@@ -46,11 +46,13 @@ interface HomeViewModelsModule {
         fun provideProjectsViewModel(
             storeFactory: StoreFactory,
             sessionSharedRepository: SessionSharedRepository,
+            waitingMarkRepository: WaitingMarkRepository,
             homeRepository: HomeRepository,
         ): ViewModel {
             return ProjectsViewModel(
                 storeFactory = storeFactory,
                 sessionSharedRepository = sessionSharedRepository,
+                waitingMarkRepository = waitingMarkRepository,
                 homeRepository = homeRepository,
             )
         }
@@ -62,13 +64,13 @@ interface HomeViewModelsModule {
             storeFactory: StoreFactory,
             askSharedRepository: AskSharedRepository,
             sessionSharedRepository: SessionSharedRepository,
-            finishedSeenRepository: FinishedSeenRepository,
+            waitingMarkRepository: WaitingMarkRepository,
         ): ViewModel {
             return WaitingViewModel(
                 storeFactory = storeFactory,
                 askSharedRepository = askSharedRepository,
                 sessionSharedRepository = sessionSharedRepository,
-                finishedSeenRepository = finishedSeenRepository,
+                waitingMarkRepository = waitingMarkRepository,
             )
         }
 

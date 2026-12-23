@@ -21,6 +21,7 @@ internal fun WaitingAskCard(
     isSending: Boolean,
     onAnswer: (WaitingReply) -> Unit,
     onOpen: () -> Unit,
+    onMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val allow = stringResource(Res.string.waiting_allow)
@@ -56,6 +57,7 @@ internal fun WaitingAskCard(
             )
         },
         onOpen = onOpen,
+        onMenu = onMenu,
         modifier = modifier.padding(horizontal = OtSpace.s12),
     )
 }

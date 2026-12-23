@@ -31,7 +31,8 @@ import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.Mac
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
 import io.thernal.otto.features.sessions.api.domain.model.Speech
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.data.repository.DraftRepositoryImpl
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryMessage
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
@@ -103,9 +104,9 @@ class ChatLogicTest {
         everySuspend { run(any(), any(), any()) } returns CommandOutcome.Done(output = null)
     }
     private val draftRepository = DraftRepositoryImpl()
-    private val finishedSeenRepository = mock<FinishedSeenRepository> {
-        every { seen() } returns flowOf(emptyMap())
-        everySuspend { see(any(), any(), any()) } returns Unit
+    private val waitingMarkRepository = mock<WaitingMarkRepository> {
+        every { marks() } returns flowOf(WaitingMarks())
+        everySuspend { mark(any(), any(), any()) } returns Unit
     }
     private var uploads = 0
     private val ottoSharedRepository = mock<OttoSharedRepository> {
@@ -659,7 +660,7 @@ class ChatLogicTest {
             draftRepository = draftRepository,
             commandSharedRepository = commandSharedRepository,
             askSharedRepository = askSharedRepository,
-            finishedSeenRepository = finishedSeenRepository,
+            waitingMarkRepository = waitingMarkRepository,
             speechRepository = speechRepository,
             slashCommandRepository = slashCommandRepository,
             recordingRepository = recordingRepository,

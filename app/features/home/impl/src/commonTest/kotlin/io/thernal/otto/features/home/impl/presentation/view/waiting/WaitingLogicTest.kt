@@ -1,11 +1,12 @@
 package io.thernal.otto.features.home.impl.presentation.view.waiting
 
+import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.asks.api.domain.model.AskKind
 import io.thernal.otto.features.asks.api.domain.model.AskOption
 import io.thernal.otto.features.home.impl.FakeAskSharedRepository
-import io.thernal.otto.features.home.impl.FakeFinishedSeenRepository
 import io.thernal.otto.features.home.impl.FakeSessionSharedRepository
+import io.thernal.otto.features.home.impl.FakeWaitingMarkRepository
 import io.thernal.otto.features.home.impl.HomeFixtures.NOW
 import io.thernal.otto.features.home.impl.HomeFixtures.ago
 import io.thernal.otto.features.home.impl.HomeFixtures.ask
@@ -14,6 +15,8 @@ import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.Wai
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.flowOf
@@ -22,13 +25,13 @@ import kotlinx.coroutines.test.runTest
 class WaitingLogicTest {
     private val askSharedRepository = FakeAskSharedRepository()
     private val sessionSharedRepository = FakeSessionSharedRepository()
-    private val finishedSeenRepository = FakeFinishedSeenRepository()
+    private val waitingMarkRepository = FakeWaitingMarkRepository()
 
     private fun logic(): WaitingLogic {
         return WaitingLogic(
             askSharedRepository = askSharedRepository,
             sessionSharedRepository = sessionSharedRepository,
-            finishedSeenRepository = finishedSeenRepository,
+            waitingMarkRepository = waitingMarkRepository,
             ticks = flowOf(NOW),
         )
     }
@@ -75,13 +78,84 @@ class WaitingLogicTest {
 
         storeTest(WaitingState(), logic()) {
             skipAll()
-            assertEquals(listOf("mac|new", "mac|old"), state.looks.map { look -> look.key })
+            assertEquals(listOf("mac|new", "mac|old"), state.finished.map { row -> row.key })
 
-            val look = state.looks.first()
-            send(WaitingIntent.Done(key = look.key, finishedAt = look.finishedAt))
+            send(WaitingIntent.Done(key = "mac|new"))
+            skipAll()
+            assertEquals(listOf("mac|old"), state.finished.map { row -> row.key })
+
+            // Another turn of it ended: it waits again.
+            sessionSharedRepository.sessions.value = listOf(
+                session(id = "new", state = SessionState.Done, finishedAt = ago(minutes = 1)),
+            )
+            advance(1)
+            skipAll()
+            assertEquals(listOf("mac|new"), state.finished.map { row -> row.key })
+        }
+    }
+
+    @Test
+    fun `an opened agent waits on, looked at, and all that finished are done with at once`() = runTest {
+        sessionSharedRepository.sessions.value = listOf(
+            session(id = "a", state = SessionState.Done, finishedAt = ago(minutes = 3)),
+            session(id = "b", state = SessionState.Done, finishedAt = ago(minutes = 2)),
+            session(id = "c", state = SessionState.Done, finishedAt = ago(minutes = 1)),
+        )
+        waitingMarkRepository.marks.value = WaitingMarks(
+            marks = mapOf(
+                WaitingMark.Read to mapOf("mac|b" to ago(minutes = 2)),
+                WaitingMark.Later to mapOf("mac|c" to ago(minutes = 1)),
+            ),
+        )
+
+        storeTest(WaitingState(), logic()) {
+            skipAll()
+            assertEquals(listOf(OtStateKind.Seen, OtStateKind.Done), state.finished.map { row -> row.kind })
+
+            send(WaitingIntent.DoneAll)
             skipAll()
 
-            assertEquals(listOf("mac|old"), state.looks.map { it.key })
+            assertEquals(emptyList(), state.finished.toList())
+            assertEquals(listOf("mac|c"), state.later.map { row -> row.key })
+        }
+    }
+
+    @Test
+    fun `an agent with nothing to answer here is a row, the one that asks before the one that failed`() = runTest {
+        askSharedRepository.asks.value = listOf(ask(id = "q", sessionId = "card"))
+        sessionSharedRepository.sessions.value = listOf(
+            session(id = "failed", state = SessionState.Failed),
+            session(id = "asks", state = SessionState.Asks),
+            session(id = "card", state = SessionState.Permission),
+            session(id = "works", state = SessionState.Working),
+            session(id = "child", state = SessionState.Failed, parentId = "works"),
+        )
+
+        storeTest(WaitingState(), logic()) {
+            skipAll()
+
+            assertEquals(listOf("q"), state.asks.map { ask -> ask.id })
+            assertEquals(listOf("mac|asks", "mac|failed"), state.needs.map { row -> row.key })
+            assertEquals(listOf(false, false), state.needs.map { row -> row.canBeDone })
+        }
+    }
+
+    @Test
+    fun `what is put off waits behind the rest, its question with it, until it is taken back`() = runTest {
+        askSharedRepository.asks.value = listOf(ask(id = "q", sessionId = "a"))
+        sessionSharedRepository.sessions.value = listOf(session(id = "a", state = SessionState.Permission))
+
+        storeTest(WaitingState(), logic()) {
+            skipAll()
+            send(WaitingIntent.Later(key = "mac|a", isLater = true))
+            skipAll()
+            assertEquals(emptyList(), state.asks.toList())
+            assertEquals(listOf(OtStateKind.Later), state.later.map { row -> row.kind })
+
+            send(WaitingIntent.Later(key = "mac|a", isLater = false))
+            skipAll()
+            assertEquals(listOf("q"), state.asks.map { ask -> ask.id })
+            assertEquals(emptyList(), state.later.toList())
         }
     }
 }

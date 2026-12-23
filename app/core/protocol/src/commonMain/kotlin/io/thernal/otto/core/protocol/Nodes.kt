@@ -206,6 +206,9 @@ data class AssistantDto(
     /** Preparing an answer for the owner: the chat shows the dots. A daemon without the field leaves it false. */
     @SerialName("typing")
     val isTyping: Boolean = false,
+    /** It runs in a window of its own, whose screen is watched as an agent's. A daemon without the field leaves it false. */
+    @SerialName("window")
+    val hasWindow: Boolean = false,
     /**
      * A local Otto, its computer's alone: its node holds its state only, and the app never chats with it — it is
      * shown among the computers. A daemon without the field leaves it false.

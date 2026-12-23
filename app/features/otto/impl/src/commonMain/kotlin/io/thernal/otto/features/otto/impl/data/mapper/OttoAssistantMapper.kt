@@ -15,6 +15,8 @@ internal fun AssistantDto.toOttoAssistant(): OttoAssistant {
         context = context,
         lastLine = lastLine,
         isTyping = isTyping,
+        sessionId = sessionId,
+        hasWindow = hasWindow,
     )
 }
 

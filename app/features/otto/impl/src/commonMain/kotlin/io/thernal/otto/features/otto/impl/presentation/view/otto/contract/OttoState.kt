@@ -9,6 +9,7 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMacIt
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoManagerItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPhase
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoSearchItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoStatus
 import kotlinx.collections.immutable.ImmutableList
@@ -17,7 +18,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 
 /**
- * The manager chat. [messages] the newest last, the newest [limit] of them; [hasEarlier] while the phone keeps older
+ * The manager chat. [place]: what the tab shows of it. [messages] the newest last, the newest [limit] of them; [hasEarlier] while the phone keeps older
  * ones. While [isSearching], [results] are the messages holding [query]; [focusId] is a message the thread scrolls to
  * once it is loaded. [mac] is Otto's Mac, `null` until known. [actions]: the action cards and the sheet that runs one.
  * [replied]: the keys of quick answers already sent. [sentSayKeys]: the messages whose key was sent, or is going. [files]: the files Otto handed the owner — which are saved, which
@@ -26,6 +27,7 @@ import kotlinx.collections.immutable.persistentSetOf
  * that limit, each a chip with its upload; [highlightId]: a quoted message just scrolled to, lit for a moment.
  */
 data class OttoState(
+    val place: OttoPlace = OttoPlace.Chat,
     val status: OttoStatus = OttoStatus(phase = OttoPhase.Offline, context = null, lastLine = null),
     val messages: ImmutableList<OttoMessageItem> = persistentListOf(),
     val limit: Int = OTTO_PAGE,

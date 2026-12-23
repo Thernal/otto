@@ -11,19 +11,23 @@ import io.thernal.otto.features.home.impl.presentation.view.projects.contract.Pr
 import io.thernal.otto.features.home.impl.presentation.view.projects.mapper.projectKey
 import io.thernal.otto.features.home.impl.presentation.view.projects.mapper.toProjectsState
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import kotlinx.coroutines.flow.combine
 
 /** Every computer's agents as projects and groups, with what the owner opened and folded on this phone. */
 internal class ProjectsLogic(
     private val sessionSharedRepository: SessionSharedRepository,
+    private val waitingMarkRepository: WaitingMarkRepository,
     private val homeRepository: HomeRepository,
 ) : Logic<ProjectsState, ProjectsIntent, Nothing> {
     private typealias Scope = StoreScope<ProjectsState, Nothing>
 
     override fun Scope.onStart() {
-        val projects = combine(sessionSharedRepository.sessions(), homeRepository.folded()) { sessions, flipped ->
-            sessions.toProjectsState(flipped = flipped)
-        }
+        val projects = combine(
+            sessionSharedRepository.sessions(),
+            waitingMarkRepository.marks(),
+            homeRepository.folded(),
+        ) { sessions, marks, flipped -> sessions.toProjectsState(marks = marks, flipped = flipped) }
         observe(projects) { next -> setState { next } }
     }
 

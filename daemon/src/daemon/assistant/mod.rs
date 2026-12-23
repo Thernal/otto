@@ -793,6 +793,7 @@ impl Daemon {
             tokens: status.tokens,
             last_line: status.last_line.clone(),
             typing: status.typing,
+            window: config.windowed(),
             local: config.local,
             updated_at: now_ms(),
         };
@@ -2170,6 +2171,7 @@ mod tests {
             tokens: Some(1),
             last_line: Some("l".to_owned()),
             typing: true,
+            window: true,
             local: true,
             updated_at: 1,
         };

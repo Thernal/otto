@@ -5,15 +5,15 @@ import io.thernal.otto.core.presentation.api.store.scope.StoreScope
 import io.thernal.otto.core.presentation.api.store.scope.launch
 import io.thernal.otto.core.presentation.api.store.scope.observe
 import io.thernal.otto.core.presentation.api.store.scope.setState
-import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
-import io.thernal.otto.features.home.impl.presentation.mapper.waitingLooks
+import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
+import io.thernal.otto.features.home.impl.presentation.mapper.toWaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeIntent
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeState
 import io.thernal.otto.features.home.impl.presentation.view.home.mapper.toHomeStack
 import io.thernal.otto.features.home.impl.presentation.view.home.model.HomeTab
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.combine
 
@@ -22,7 +22,7 @@ internal class HomeLogic(
     private val homeRepository: HomeRepository,
     private val askSharedRepository: AskSharedRepository,
     private val sessionSharedRepository: SessionSharedRepository,
-    private val finishedSeenRepository: FinishedSeenRepository,
+    private val waitingMarkRepository: WaitingMarkRepository,
 ) : Logic<HomeState, HomeIntent, Nothing> {
     private typealias Scope = StoreScope<HomeState, Nothing>
 
@@ -31,9 +31,12 @@ internal class HomeLogic(
         val waiting = combine(
             askSharedRepository.asks(),
             sessionSharedRepository.sessions(),
-            finishedSeenRepository.seen(),
-        ) { asks, sessions, seen -> asks.size to sessions.waitingLooks(seen).size }
-        observe(waiting) { (asks, looks) -> setState { copy(waiting = asks + looks, asks = asks) } }
+            waitingMarkRepository.marks(),
+        ) { asks, sessions, marks -> sessions.toWaitingAgents(asks = asks, marks = marks) }
+        observe(waiting) { agents ->
+            val asks = agents.asks.size + agents.needs.size
+            setState { copy(waiting = asks + agents.finished.size, asks = asks) }
+        }
     }
 
     override fun Scope.onIntent(intent: HomeIntent) {

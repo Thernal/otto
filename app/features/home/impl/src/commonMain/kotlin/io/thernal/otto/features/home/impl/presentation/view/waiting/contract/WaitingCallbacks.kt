@@ -6,5 +6,5 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class WaitingCallbacks(
     val onAgent: (macId: String, sessionId: String) -> Unit,
-    val onLook: (macId: String, path: String, title: String, sessionId: String) -> Unit,
+    val onTerminal: (macId: String, path: String, title: String, sessionId: String) -> Unit,
 )

@@ -39,6 +39,7 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoIn
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoState
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoUploadStatus
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMacItem
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoSayIcon
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoSayKeyItem
 import io.thernal.otto.features.sessions.api.domain.model.Mac
@@ -52,6 +53,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -231,6 +233,51 @@ class OttoLogicTest {
             skipAll()
 
             assertEquals(null, state.focusId)
+        }
+    }
+
+    @Test
+    fun `Otto's own window is shown where it runs in one, also while no session runs there`() = runTest {
+        val home = OttoAssistant(
+            macId = HOME_MAC,
+            mac = "Home",
+            state = OttoAssistantState.Idle,
+            context = null,
+            lastLine = null,
+            isTyping = false,
+            sessionId = "s",
+            hasWindow = true,
+        )
+        val assistant = MutableStateFlow<OttoAssistant?>(home)
+        every { ottoRepository.assistant() } returns assistant
+
+        storeTest(OttoState(place = OttoPlace.Unknown), logic()) {
+            skipAll()
+            assertEquals(OttoPlace.Terminal(macId = HOME_MAC, sessionId = "s"), state.place)
+
+            assistant.value = home.copy(sessionId = null)
+            advance(1)
+            skipAll()
+            assertEquals(OttoPlace.Terminal(macId = HOME_MAC, sessionId = null), state.place)
+
+            assistant.value = home.copy(hasWindow = false)
+            advance(1)
+            skipAll()
+            assertEquals(OttoPlace.Chat, state.place)
+        }
+    }
+
+    @Test
+    fun `with no word of where Otto runs the messages kept are shown`() = runTest {
+        every { ottoRepository.assistant() } returns emptyFlow()
+
+        storeTest(OttoState(place = OttoPlace.Unknown), logic()) {
+            skipAll()
+            assertEquals(OttoPlace.Unknown, state.place)
+
+            advance(4_000)
+            skipAll()
+            assertEquals(OttoPlace.Chat, state.place)
         }
     }
 

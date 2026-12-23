@@ -8,14 +8,16 @@ import io.thernal.otto.core.presentation.api.store.scope.observe
 import io.thernal.otto.core.presentation.api.store.scope.setState
 import io.thernal.otto.features.asks.api.domain.model.AskDecision
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
-import io.thernal.otto.features.home.impl.presentation.mapper.seenKey
 import io.thernal.otto.features.home.impl.presentation.mapper.ticks
+import io.thernal.otto.features.home.impl.presentation.mapper.toWaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
+import io.thernal.otto.features.sessions.api.domain.model.LiveSession
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -24,32 +26,38 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 
 /**
- * What waits on the owner: every computer's asks, answered here, and the finished agents, kept until the owner says
- * done — on this phone, where the agents' finished turns are marked seen.
+ * What waits on the owner: every computer's asks, answered here, the agents that need them at their terminal, and what
+ * finished, kept until the owner says done or puts it off — on this phone, which keeps those marks.
  */
 internal class WaitingLogic(
     private val askSharedRepository: AskSharedRepository,
     private val sessionSharedRepository: SessionSharedRepository,
-    private val finishedSeenRepository: FinishedSeenRepository,
+    private val waitingMarkRepository: WaitingMarkRepository,
     private val ticks: Flow<Instant> = ticks(clock = Clock.System),
 ) : Logic<WaitingState, WaitingIntent, Nothing> {
     private typealias Scope = StoreScope<WaitingState, Nothing>
 
     private val sending = MutableStateFlow<List<String>>(emptyList())
 
-    /** Every live agent's key: a seen mark is kept only for them. */
-    private var live: Set<String> = emptySet()
+    /** Every agent, as last heard: a mark is left on what waits now, and kept only while its agent lives. */
+    private var live: List<LiveSession> = emptyList()
 
     override fun Scope.onStart() {
         val waiting = combine(
             askSharedRepository.asks(),
             sessionSharedRepository.sessions(),
-            finishedSeenRepository.seen(),
+            waitingMarkRepository.marks(),
             ticks,
             sending,
-        ) { asks, sessions, seen, now, busy ->
-            live = sessions.map { session -> session.seenKey() }.toSet()
-            toWaitingState(asks = asks, sessions = sessions, seen = seen, now = now, sending = busy)
+        ) { asks, sessions, marks, now, busy ->
+            live = sessions
+            toWaitingState(
+                waiting = sessions.toWaitingAgents(asks = asks, marks = marks),
+                sessions = sessions,
+                marks = marks,
+                now = now,
+                sending = busy,
+            )
         }
         observe(waiting) { next -> setState { next } }
     }
@@ -58,10 +66,32 @@ internal class WaitingLogic(
         when (intent) {
             is WaitingIntent.Answer -> answer(askId = intent.askId, reply = intent.reply)
 
-            is WaitingIntent.Done -> launch {
-                val _ = safeCall { finishedSeenRepository.see(key = intent.key, at = intent.finishedAt, live = live) }
+            is WaitingIntent.Done -> mark(mark = WaitingMark.Done, keys = setOf(intent.key))
+
+            WaitingIntent.DoneAll -> mark(mark = WaitingMark.Done, keys = state.finished.map { row -> row.key }.toSet())
+
+            is WaitingIntent.Later -> if (intent.isLater) {
+                mark(mark = WaitingMark.Later, keys = setOf(intent.key))
+            } else {
+                unmark(mark = WaitingMark.Later, key = intent.key)
             }
         }
+    }
+
+    private fun Scope.mark(
+        mark: WaitingMark,
+        keys: Set<String>,
+    ) {
+        val sessions = live.filter { session -> session.key in keys }
+        launch { val _ = safeCall { waitingMarkRepository.mark(mark = mark, sessions = sessions, live = live) } }
+    }
+
+    private fun Scope.unmark(
+        mark: WaitingMark,
+        key: String,
+    ) {
+        val session = live.firstOrNull { session -> session.key == key } ?: return
+        launch { val _ = safeCall { waitingMarkRepository.unmark(mark = mark, session = session) } }
     }
 
     private fun Scope.answer(

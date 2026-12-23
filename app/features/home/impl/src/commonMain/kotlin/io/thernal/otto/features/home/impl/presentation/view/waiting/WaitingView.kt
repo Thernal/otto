@@ -19,7 +19,7 @@ internal fun WaitingView() {
         onIntent = { intent -> store.postIntent(intent) },
         callbacks = WaitingCallbacks(
             onAgent = { macId, sessionId -> navigator.push(SessionSharedRoute(macId = macId, sessionId = sessionId)) },
-            onLook = { macId, path, title, sessionId ->
+            onTerminal = { macId, path, title, sessionId ->
                 navigator.push(GroupSharedRoute(macId = macId, path = path, title = title, sessionId = sessionId))
             },
         ),

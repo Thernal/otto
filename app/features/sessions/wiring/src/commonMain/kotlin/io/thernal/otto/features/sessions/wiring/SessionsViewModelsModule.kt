@@ -13,15 +13,15 @@ import io.thernal.otto.core.presentation.api.store.StoreFactory
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
-import io.thernal.otto.features.sessions.api.domain.repository.FinishedSeenRepository
+import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.DraftRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.PermissionModeRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.ReadingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.RecordingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SlashCommandRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SpeechRepository
-import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.ArchiveViewModel
 import io.thernal.otto.features.sessions.impl.presentation.view.chat.ChatViewModel
@@ -44,7 +44,7 @@ interface SessionsViewModelsModule {
             draftRepository: DraftRepository,
             commandSharedRepository: CommandSharedRepository,
             askSharedRepository: AskSharedRepository,
-            finishedSeenRepository: FinishedSeenRepository,
+            waitingMarkRepository: WaitingMarkRepository,
             speechRepository: SpeechRepository,
             slashCommandRepository: SlashCommandRepository,
             recordingRepository: RecordingRepository,
@@ -61,7 +61,7 @@ interface SessionsViewModelsModule {
                     draftRepository = draftRepository,
                     commandSharedRepository = commandSharedRepository,
                     askSharedRepository = askSharedRepository,
-                    finishedSeenRepository = finishedSeenRepository,
+                    waitingMarkRepository = waitingMarkRepository,
                     speechRepository = speechRepository,
                     slashCommandRepository = slashCommandRepository,
                     recordingRepository = recordingRepository,
@@ -79,16 +79,18 @@ interface SessionsViewModelsModule {
             sessionRepository: SessionRepository,
             askSharedRepository: AskSharedRepository,
             commandSharedRepository: CommandSharedRepository,
+            waitingMarkRepository: WaitingMarkRepository,
             terminalTextRepository: TerminalTextRepository,
             lastScreenRepository: LastScreenRepository,
         ): ManualViewModelAssistedFactory {
-            return GroupViewModel.Factory { route ->
+            return GroupViewModel.Factory { place ->
                 GroupViewModel(
-                    route = route,
+                    place = place,
                     storeFactory = storeFactory,
                     sessionRepository = sessionRepository,
                     askSharedRepository = askSharedRepository,
                     commandSharedRepository = commandSharedRepository,
+                    waitingMarkRepository = waitingMarkRepository,
                     terminalTextRepository = terminalTextRepository,
                     lastScreenRepository = lastScreenRepository,
                 )

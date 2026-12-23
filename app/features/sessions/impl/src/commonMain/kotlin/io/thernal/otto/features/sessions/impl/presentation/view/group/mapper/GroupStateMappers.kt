@@ -5,6 +5,8 @@ import io.thernal.otto.features.asks.api.domain.model.Ask
 import io.thernal.otto.features.asks.api.domain.model.AskKind
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupTab
 import kotlinx.collections.immutable.ImmutableList
@@ -20,11 +22,11 @@ internal fun List<LiveSession>.inGroup(
         .sortedWith(compareBy({ session -> session.state.toStateKind().ordinal }, { session -> session.since }))
 }
 
-internal fun LiveSession.toGroupTab(): GroupTab {
+internal fun LiveSession.toGroupTab(marks: WaitingMarks): GroupTab {
     return GroupTab(
         sessionId = id,
         title = name ?: title?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() } ?: project,
-        state = state.toStateKind(),
+        state = toStateKind(marks = marks),
     )
 }
 
@@ -50,6 +52,25 @@ internal fun Ask?.toGroupAnswers(): ImmutableList<GroupReply> {
 /** The folder an agent's group is: the one its tab was put in, its repo's checkout, else the folder it opened in. */
 private fun LiveSession.folder(): String {
     return shownRepo?.path ?: cwd
+}
+
+/** Its state as its glyph; one that waits as the owner left it: put off, or finished and opened since. */
+private fun LiveSession.toStateKind(marks: WaitingMarks): OtStateKind {
+    val isWaiting = state !in setOf(SessionState.Working, SessionState.Pending, SessionState.Idle)
+    return when {
+        isWaiting && marks.has(mark = WaitingMark.Later, session = this) -> OtStateKind.Later
+
+        state == SessionState.Done &&
+            (
+                marks.has(
+                    mark = WaitingMark.Read,
+                    session = this,
+                ) || marks.has(mark = WaitingMark.Done, session = this)
+                ) ->
+            OtStateKind.Seen
+
+        else -> state.toStateKind()
+    }
 }
 
 /** An agent's state as its glyph: what waits on the owner orange, a failure red. */

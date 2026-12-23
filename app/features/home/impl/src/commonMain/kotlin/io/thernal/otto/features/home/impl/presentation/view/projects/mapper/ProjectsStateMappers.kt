@@ -6,6 +6,7 @@ import io.thernal.otto.features.home.impl.presentation.view.projects.contract.Pr
 import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectGroup
 import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectItem
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
+import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -13,14 +14,26 @@ import kotlinx.collections.immutable.toImmutableList
  * computer's folder). A project with anything at work or waiting is open unless the owner folded it, any other folded
  * unless the owner opened it: [flipped] holds the projects the owner turned from that.
  */
-internal fun List<LiveSession>.toProjectsState(flipped: Set<String>): ProjectsState {
+internal fun List<LiveSession>.toProjectsState(
+    marks: WaitingMarks,
+    flipped: Set<String>,
+): ProjectsState {
     val projects = filter { session -> session.parentId == null }
         .groupBy { session -> session.shownRepo?.hub ?: session.project }
-        .map { (name, sessions) -> sessions.toProject(name = name, flipped = flipped) }
+        .map { (name, sessions) -> sessions.toProject(name = name, marks = marks, flipped = flipped) }
         .sortedWith(
-            compareBy({ project -> project.top?.ordinal ?: Int.MAX_VALUE }, { project -> project.name.lowercase() }),
+            compareBy({ project -> project.top?.rank() ?: Int.MAX_VALUE }, { project -> project.name.lowercase() }),
         )
     return ProjectsState(isLoaded = true, projects = projects.toImmutableList())
+}
+
+/** Where a project stands by what it says: opening or putting off what finished moves no project. */
+private fun OtStateKind.rank(): Int {
+    return if (this == OtStateKind.Later || this == OtStateKind.Seen) {
+        OtStateKind.Done.ordinal
+    } else {
+        ordinal
+    }
 }
 
 /** The key the owner's fold of a project is kept under. */
@@ -30,10 +43,11 @@ internal fun projectKey(name: String): String {
 
 private fun List<LiveSession>.toProject(
     name: String,
+    marks: WaitingMarks,
     flipped: Set<String>,
 ): ProjectItem {
     val groups = groupBy { session -> session.macId to (session.shownRepo?.path ?: session.cwd) }
-        .map { (place, sessions) -> sessions.toGroup(macId = place.first, path = place.second) }
+        .map { (place, sessions) -> sessions.toGroup(macId = place.first, path = place.second, marks = marks) }
         .sortedBy { group -> group.name.lowercase() }
     val top = groups.map { group ->
         group.state
@@ -50,14 +64,15 @@ private fun List<LiveSession>.toProject(
 private fun List<LiveSession>.toGroup(
     macId: String,
     path: String,
+    marks: WaitingMarks,
 ): ProjectGroup {
-    val first = minBy { session -> session.state.toStateKind().ordinal }
+    val first = minBy { session -> session.toStateKind(marks = marks).ordinal }
     val repoName = first.shownRepo?.name?.substringAfter(delimiter = " · ", missingDelimiterValue = "")
     return ProjectGroup(
         macId = macId,
         path = path,
         name = repoName?.takeIf { it.isNotBlank() } ?: path.trimEnd('/').substringAfterLast('/'),
-        state = first.state.toStateKind(),
+        state = first.toStateKind(marks = marks),
         line = first.shownLine(),
         sessionId = first.id,
     )
