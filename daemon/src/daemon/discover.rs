@@ -279,6 +279,33 @@ pub(super) fn runs(directory: &Path, session_id: &str) -> bool {
     files.flatten().filter_map(|file| serde_json::from_slice::<Record>(&std::fs::read(file.path()).ok()?).ok()).any(|record| record.session_id == session_id)
 }
 
+/// Of `sessions`, each with its account's id, those no process runs any more: Claude Code records each running one, at a
+/// terminal of its own or in the background. One whose account's records are not to be read is not among them.
+pub(super) async fn without_process(sessions: Vec<(String, String)>) -> Vec<String> {
+    if sessions.is_empty() {
+        return Vec::new();
+    }
+    let running = parents().await;
+    let accounts = accounts();
+    let is_gone = |(session_id, account_id): &(String, String)| {
+        let account = accounts.iter().find(|account| account.id == *account_id);
+        account.is_some_and(|account| is_over(&account.directory, session_id, &running))
+    };
+    if running.is_empty() {
+        return Vec::new();
+    }
+    sessions.into_iter().filter(is_gone).map(|(session_id, _)| session_id).collect()
+}
+
+/// Whether the records in `directory` are there and none is of a process of `session_id` that is `running`.
+fn is_over(directory: &Path, session_id: &str, running: &HashMap<u32, u32>) -> bool {
+    let Ok(files) = std::fs::read_dir(directory.join("sessions")) else { return false };
+    !files
+        .flatten()
+        .filter_map(|file| serde_json::from_slice::<Record>(&std::fs::read(file.path()).ok()?).ok())
+        .any(|record| record.session_id == session_id && running.contains_key(&record.pid))
+}
+
 /// Each running session's Claude Code process by its pid, as the accounts' records name them: what a build runs under.
 pub(super) fn session_pids() -> HashMap<u32, String> {
     accounts().iter().flat_map(|account| records(&account.directory)).map(|record| (record.pid, record.session_id)).collect()
@@ -400,6 +427,21 @@ mod tests {
         record(&alias, 200, "the-panes-own", "cli");
         assert_eq!(daemon.discover(look()).await, 0);
         std::fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
+    fn a_session_is_over_once_no_process_of_it_runs() {
+        let directory = std::env::temp_dir().join(format!("otto-over-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        assert!(!is_over(&directory, "one", &HashMap::new()), "no records to tell it by");
+        std::fs::create_dir_all(directory.join("sessions")).unwrap();
+        record(&directory, 41, "one", "cli");
+        record(&directory, 42, "two", "cli");
+        let running = HashMap::from([(41, 1)]);
+        assert!(!is_over(&directory, "one", &running));
+        assert!(is_over(&directory, "two", &running), "its process was killed");
+        assert!(is_over(&directory, "three", &running), "it left no record");
+        std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[tokio::test]

@@ -25,6 +25,8 @@ const LINE_LENGTH: usize = 120;
 const TITLE_LENGTH: usize = 80;
 /// How often the daemon looks whether the sessions in tmux still run there.
 const CHECK: Duration = Duration::from_secs(60);
+/// A session in no pane that said something within this is not looked for among the processes: it may just have started.
+const QUIET: Duration = Duration::from_secs(120);
 /// What could not be archived, or Firebase did not take, is tried again after this.
 const AGAIN: Duration = Duration::from_secs(5);
 /// How long an interrupt waits for the session's prompt to come back.
@@ -960,6 +962,23 @@ impl Daemon {
                     })
                     .await;
             }
+        }
+        // In no pane and no background, at a terminal of its own or left behind there: over with its process.
+        let quiet = now_ms() - i64::try_from(QUIET.as_millis()).unwrap_or(i64::MAX);
+        let elsewhere = {
+            let known = self.sessions.known.lock().await;
+            let known = known.iter().filter(|(_, known)| !known.ended && !known.is_reachable() && known.live.updated_at < quiet);
+            known.map(|(id, known)| (id.clone(), known.live.account_id.clone())).collect()
+        };
+        for session_id in super::discover::without_process(elsewhere).await {
+            self.sessions
+                .update(&session_id, |known| {
+                    if !known.is_reachable() {
+                        log!("live: {session_id} is over: no process of it runs");
+                        known.ended = true;
+                    }
+                })
+                .await;
         }
         let known = self.sessions.known.lock().await;
         known.values().filter(|known| !known.ended).count()
