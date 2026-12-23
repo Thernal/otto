@@ -540,7 +540,7 @@ signed text holds them nested, keys sorted at every level.
 | `tts` | `sessionId`, `messageId` | reads one of the session's messages aloud, in Azerbaijani — a `history` message's `id` | JSON: `{ mime, durationMs, data }` |
 | `deviceAdd` | `deviceId`, `publicKey`, `name`, `platform` | adds a desktop as a device, from its QR (Pairing → A desktop with no daemon) | the name |
 | `askAnswer` | `askId`, and `optionId`, `text` or `answers` | answers an open ask of this computer (`/asks`): `optionId` one of its options, `text` the owner's own words, `answers` one string per question | |
-| `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentKeys`, `agentInput`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `hubsList`, `foldersList` | | the manager's commands — The manager → Commands | |
+| `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentKeys`, `agentInput`, `agentAttach`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `hubsList`, `foldersList` | | the manager's commands — The manager → Commands | |
 
 The commands that type need the session in tmux or in Claude Code's background (`/live`'s `tmux`), idle for `send`,
 `continue` and `runTests`, and its window showing it; otherwise they are `failed` with the reason. `history` reads the transcript: `role` is `user`, `assistant`, `tool` (a tool call: its
@@ -580,7 +580,7 @@ The same commands run from this computer's local socket (`~/.config/otto/daemon.
 `secret` and `tool` ops) with no device and no signature — `{"op":"command","name":"continue","args":{"sessionId":"…"}}`,
 `args` optional, answered `{"reply":"done","message":"…"}` with the command's `output`, or `sent`, `interrupted`,
 `renewing`, `run`, `declined`, `added` or `done` when it prints nothing, else `{"reply":"error","message":"…"}`.
-`transcribe`, `deviceAdd` and a `tell` or `send` with `uploadIds` need a paired phone and are refused there. The
+`transcribe`, `deviceAdd` `agentAttach` and a `tell` or `send` with `uploadIds` need a paired phone and are refused there. The
 desktop's files go with `send` as `attachments` — what `upload` answered, an array, read on this computer and never
 relayed: each becomes its `[attached file <name>: <path>]` line, which names this computer (`, on the Mac <name>`)
 when the agent runs on another (`macId`). Only `send` takes them.
@@ -604,11 +604,11 @@ with a command no computer took. `sessionId`, when there is one, puts that sessi
 
 ### `/uploads/{macId}/{uploadId}`
 
-A photo or a file the phone sends with a message: it writes the node, then a `tell` naming it in `uploadIds` — one
+A photo or a file the phone sends with a message or into a terminal: it writes the node, then a `tell`, a `send` or an `agentAttach` naming it in `uploadIds` — one
 string, the ids separated by commas, at most 4, each of ASCII letters, digits, `-` and `_`. The daemon reads each once
 and deletes it, whether it could keep it or not, and takes it only from the command's own device (another's stays, and
 the command is `failed`). It stores it on the computer, under `~/.cache/otto-work/attachments/<date>/`, and adds a line
-with its name and path to the message. A node with `chunkCount` is a file, any other a photo.
+with its name and path to the message, or pastes the path into the terminal. A node with `chunkCount` is a file, any other a photo.
 
 | Field | Type | |
 |---|---|---|
@@ -863,9 +863,9 @@ Every card but a verified one shows what runs and its purpose, with Decline, but
 nobody can vouch for asks the owner for nothing. The daemon checks a run as before (Running one): the signature
 guards what the phone shows, the digest and the device's signature what the computer runs.
 
-**Making one.** Otto calls `action_request` (`title`, `purpose`, `mac?` by name or id — Otto's computer by default —,
-`taskId?`, `program`, `args?` as strings or `{ input }`, `cwd?`, `inputs?`, `minutes?`); `otto action post
-<file.json>` does the same at the terminal, without Otto. The daemon refuses a card that breaks a limit above; an
+**Making one.** `otto action post <file.json>` at the terminal does: the file holds `action_request`'s arguments (`title`, `purpose`, `mac?` by name or id — Otto's computer by default —,
+`taskId?`, `program`, `args?` as strings or `{ input }`, `cwd?`, `inputs?`, `minutes?`). Otto itself has no tool
+for it. The daemon refuses a card that breaks a limit above; an
 input id that is not `[a-z][a-z0-9_]*` (at most 32) or not unique; an `{ input }` naming no input; a text input whose
 label, id or placeholder reads like a secret — a password, passphrase, passcode, PIN, token, key, secret, OTP, 2FA or
 credential: a secret is never typed into a card; a program that is not an executable file, or a `cwd` that is not a
@@ -1254,6 +1254,7 @@ Commands like any other (`/commands`): signed, `args` strings. `macId` of the co
 | `agentRename` | `sessionId`, `name` | titles its tab (`tab.name`), at most 80 characters; an empty `name` gives its own title back | the title kept |
 | `agentKeys` | `sessionId`, `keys` | sends keys, space-separated, at most 20: `Up` `Down` `Left` `Right` `Enter` `Escape` `Tab` `BTab` `Space` `Backspace` `C-c`; any other is `failed` and none are sent | |
 | `agentInput` | `sessionId`, `text` | types the text into its screen as it is and submits nothing; a control character is the key a terminal sends it for (`\r` Enter, `\t` Tab, `\u001b` Escape, `\u007f` Backspace, `\u0001`–`\u001a` Ctrl and a letter), and so is an arrow's or a paging key's sequence (`ESC [` and `A` `B` `C` `D` `H` `F` `Z` `3~` `5~` `6~`); text with a line feed goes as a paste; at most 64 KB | |
+| `agentAttach` | `sessionId`, `uploadIds` | the photos and files the phone put in `/uploads`, each stored on the computer and its path pasted into the session's prompt, in their order, submitting nothing: a picture's path alone (Claude Code shows it as `[Image #1]`), any other with a space after it. Only from a paired phone | |
 | `agentScroll` | `sessionId`, `steps` | moves its screen by so many lines, -50 to 50 and not 0, negative toward older ones: a program that takes the mouse gets a turn of the wheel for each and scrolls itself, one that holds the whole screen without it gets the arrow keys, any other is shown further up in the frames (`back`) | |
 | `agentType` | `sessionId`, `text` | types the text into its screen as it is and submits it, whatever the state (`send` needs it idle) | |
 | `archiveSearch` | `q` | searches this computer's archive: names, results and messages | JSON: `{ results: [{ sessionId, hit?, …the archive entry }] }`, newest first |

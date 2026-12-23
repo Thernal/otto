@@ -187,7 +187,7 @@ fn written_in(event: &Event) -> Vec<(String, Option<Command>)> {
 /// What the local socket answers for a command that printed nothing.
 pub(super) fn done_line(name: &str) -> String {
     match name {
-        "continue" | "retry" | "send" | "runTests" | "agentKeys" | "agentInput" | "agentScroll" | "agentType" => "sent",
+        "continue" | "retry" | "send" | "runTests" | "agentKeys" | "agentInput" | "agentAttach" | "agentScroll" | "agentType" => "sent",
         "agentClear" => "cleared",
         "screenWatch" => "watching",
         "agentClose" => "closed",
@@ -499,6 +499,11 @@ impl Daemon {
             }
             "agentInput" => {
                 self.agent_input(text("sessionId")?, text("text")?).await?;
+                Ok(None)
+            }
+            "agentAttach" => {
+                let command = from.context("a photo comes from a paired phone")?;
+                self.agent_attach(command, text("sessionId")?, text("uploadIds")?).await?;
                 Ok(None)
             }
             "agentScroll" => {

@@ -447,33 +447,6 @@ mod assistant {
         session_id: Option<String>,
         task_id: Option<String>,
     });
-    params!(ActionRequest {
-        /// What it is, short (at most 80 characters): the card's title.
-        title: String,
-        /// Why the owner should run it, and what comes of it — markdown, at most 1,000 characters.
-        purpose: String,
-        /// The Mac it runs on, by name or id; this Mac, Otto's, by default.
-        mac: Option<String>,
-        /// The task whose thread shows the card.
-        task_id: Option<String>,
-        /// A name on the PATH (/usr/bin, /bin, /usr/sbin, /sbin, /opt/homebrew/bin, /usr/local/bin) or a path. A script
-        /// (`#!`) is shown in full and runs as it is now: later edits to the file change nothing.
-        program: String,
-        /// Its arguments, each one whole — no shell reads them: a string, or `{"input": "<id>"}` for what the owner gives
-        /// that input.
-        args: Option<Vec<Value>>,
-        /// The folder it runs in; `~` by default. Never under ~/Documents.
-        cwd: Option<String>,
-        /// What the owner fills in before Run, at most 5: `{"id", "label", "kind": "text" | "choice", "placeholder"?,
-        /// "options"?: [2–6]}`. Each also reaches the program as OTTO_INPUT_<ID>. Never a secret: a password, token
-        /// or key is refused.
-        inputs: Option<Vec<Value>>,
-        /// How long the card stays open: 30 minutes by default, at most 1440.
-        minutes: Option<u64>,
-    });
-    params!(ActionRef {
-        action_id: String,
-    });
     params!(HistorySearch {
         /// Words that must all be in the message.
         query: String,
@@ -561,10 +534,6 @@ mod assistant {
         async fn worker_list(&self, Parameters(p): Parameters<Nothing>) -> CallToolResult { tool("worker_list", p).await }
         #[tool(description = "Sends a report to another Mac (the work Mac): into its `otto inbox`, and typed into the session it names when idle.")]
         async fn relay_report(&self, Parameters(p): Parameters<RelayReport>) -> CallToolResult { tool("relay_report", p).await }
-        #[tool(description = "Puts an action card on the owner's phone: something to run on a Mac that the owner starts. They read exactly what runs — the program's path, every argument, the folder, a script's whole text — fill in its inputs and press Run (nothing is asked per Run; the phone needs a screen lock); it runs once, as the daemon's child, for at most 10 minutes. For what your own permissions do not cover, or what the owner should decide. Never for a secret. How it ends comes back as an [otto-event] in the task's thread, and the task waits on the owner until then. Returns its actionId.")]
-        async fn action_request(&self, Parameters(p): Parameters<ActionRequest>) -> CallToolResult { tool("action_request", p).await }
-        #[tool(description = "An action card's state — open, running, done, failed, declined or expired — with its exit code and the last 8 KB of its output.")]
-        async fn action_status(&self, Parameters(p): Parameters<ActionRef>) -> CallToolResult { tool("action_status", p).await }
         #[tool(description = "Searches the whole chat history with the owner, newest first.")]
         async fn history_search(&self, Parameters(p): Parameters<HistorySearch>) -> CallToolResult { tool("history_search", p).await }
         #[tool(description = "The rate limits of each Claude account (alias): used percentage and reset time of the 5-hour and 7-day windows.")]

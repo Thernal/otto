@@ -1,9 +1,10 @@
-//! What the phone sends with a message (`docs/protocol` → `/uploads`), named in the `tell` command's `uploadIds`, read
+//! What the phone sends with a message or into a terminal (`docs/protocol` → `/uploads`), named in a command's `uploadIds`, read
 //! once and deleted: a photo (base64 in the node, 4 MB) or a file (any type, up to 20 MB — base64 chunks of 256 KiB in
 //! the node's `chunks`, put together here, checked for size and SHA-256). Each is stored under `~/.cache/otto-work/attachments/<date>/` as a
-//! dropped file is, and the message carries its `[attached file <name>: <path>]` line.
+//! dropped file is; a message carries its `[attached file <name>: <path>]` line, a terminal gets its path.
 
 use super::{Daemon, upload};
+use super::background::Use;
 use crate::log::log;
 use crate::protocol::{Attachment, AttachmentKind, Command, Upload};
 use anyhow::{Context, Result, bail};
@@ -13,6 +14,8 @@ use std::io::Write;
 /// Photos and files in one message, at most.
 const MAX_PER_MESSAGE: usize = 4;
 const TYPES: [&str; 4] = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+/// The pictures Claude Code reads from a pasted path.
+const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
 /// A file's size, at most: 20 MB. The phone checks it before it uploads; the rules and the daemon again.
 pub const MAX_FILE_BYTES: u64 = 20 << 20;
 /// What one chunk carries of the file, at most.
@@ -21,6 +24,30 @@ pub const CHUNK_BYTES: u64 = 256 << 10;
 impl Daemon {
     /// [text] with what `ids` (comma-separated) name added, each a paragraph of its own.
     pub(super) async fn take_uploads(&self, command: &Command, ids: &str, mut text: String) -> Result<String> {
+        for attachment in self.keep_uploads(command, ids).await? {
+            text.push_str(&super::relay::describe(&attachment, None));
+        }
+        Ok(text.trim_start().to_owned())
+    }
+
+    /// `agentAttach`: puts what `ids` name into the session's prompt, each its path pasted as a file dropped on a
+    /// terminal is — Claude Code shows a picture's as `[Image #1]` — and submits nothing.
+    pub(super) async fn agent_attach(&self, command: &Command, session_id: &str, ids: &str) -> Result<()> {
+        // Before anything is taken: a session without a terminal keeps the uploads for another try.
+        self.pane_for(session_id, Use::Screen).await?;
+        for attachment in self.keep_uploads(command, ids).await? {
+            let pane = self.pane_for(session_id, Use::Screen).await?;
+            if !pane.type_text(&pasted(&attachment)).await? {
+                bail!("the session no longer runs in its pane");
+            }
+            self.screens.touched(session_id).await;
+        }
+        Ok(())
+    }
+
+    /// What `ids` (comma-separated) name, each stored on this computer and gone from the database.
+    async fn keep_uploads(&self, command: &Command, ids: &str) -> Result<Vec<Attachment>> {
+        let mut kept = Vec::new();
         let ids = split_ids(ids)?;
         let date = chrono::Local::now().format("%Y-%m-%d").to_string();
         for id in ids {
@@ -39,9 +66,9 @@ impl Daemon {
                 keep(&upload::root(), &date, &upload)?
             };
             log!("upload: {} from the phone stored as {}", upload.name, attachment.path.as_deref().unwrap_or("?"));
-            text.push_str(&super::relay::describe(&attachment, None));
+            kept.push(attachment);
         }
-        Ok(text.trim_start().to_owned())
+        Ok(kept)
     }
 
     /// The upload at `path`, without its chunks — a file is up to 27 MB of them, read one at a time.
@@ -85,6 +112,13 @@ impl Daemon {
             }
         }
     }
+}
+
+/// The path as it is pasted: a picture's alone, for the program to know it by; any other with a space after it.
+fn pasted(attachment: &Attachment) -> String {
+    let path = attachment.path.as_deref().unwrap_or_default();
+    let is_picture = path.rsplit_once('.').is_some_and(|(_, extension)| PICTURES.contains(&extension.to_lowercase().as_str()));
+    if is_picture { path.to_owned() } else { format!("{path} ") }
 }
 
 /// One chunk, decoded: base64 of [CHUNK_BYTES] — the last one the rest of `size`.
@@ -238,6 +272,14 @@ mod tests {
         assert_eq!(split_ids("a1, b-2,c_3").unwrap(), ["a1", "b-2", "c_3"]);
         assert!(split_ids("a/../b").is_err());
         assert!(split_ids("1,2,3,4,5").is_err());
+    }
+
+    #[test]
+    fn a_picture_s_path_is_pasted_alone_and_a_file_s_with_a_space() {
+        let pasted = |path: &str| pasted(&attachment(std::path::Path::new(path)));
+        assert_eq!(pasted("/a/IMG 1.JPG"), "/a/IMG 1.JPG");
+        assert_eq!(pasted("/a/notes.txt"), "/a/notes.txt ");
+        assert_eq!(pasted("/a/noext"), "/a/noext ");
     }
 
     #[test]
