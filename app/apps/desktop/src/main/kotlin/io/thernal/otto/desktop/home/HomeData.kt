@@ -267,6 +267,8 @@ fun Board.toHome(
             agents = load?.budget?.let { (load.used ?: 0) to it },
             building = slot?.holder?.label,
             buildingSince = slot?.since,
+            cpu = load?.cpu,
+            storage = load?.disk?.let { it.usedGb to it.totalGb },
         )
     }.sortedWith(compareBy({ !it.isHere }, { it.name.lowercase() }))
     val account = { id: String, name: String ->

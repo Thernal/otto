@@ -15,7 +15,8 @@ const GB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 /// `CPU 41% · 12 GB free · disk 120 GB free · up 6 days · daemon up 2 h`; what cannot be read is left out.
 pub async fn mac_status(daemon_started_at: i64) -> String {
-    let (cpu, memory, disk, boot) = tokio::join!(cpu(), memory(), disk(), boot_time());
+    let (cpu, memory, disk, boot) = tokio::join!(cpu_now(), memory(), disk(), boot_time());
+    let cpu = cpu.map(|busy| format!("CPU {busy}%"));
     let mut parts: Vec<String> = [cpu, memory, disk].into_iter().flatten().collect();
     if let Some(boot) = boot {
         parts.push(format!("up {}", since(boot)));
@@ -73,12 +74,18 @@ async fn is_netbird_connected() -> Result<bool> {
     Ok(status.lines().any(|line| line.trim() == "Management: Connected"))
 }
 
+/// How busy the processors are over a second, 0–100.
 #[cfg(target_os = "macos")]
-async fn cpu() -> Option<String> {
-    let top = run("top", &["-l", "1", "-n", "0"], TIMEOUT).await.ok()?;
-    let usage = top.lines().find_map(|line| line.strip_prefix("CPU usage:"))?;
-    let idle: f64 = usage.split(',').find_map(|part| part.trim().strip_suffix("% idle"))?.parse().ok()?;
-    Some(format!("CPU {}%", (100.0 - idle).round()))
+pub(super) async fn cpu_now() -> Option<u32> {
+    mac_cpu(&run("iostat", &["-C", "-n", "0", "-w", "1", "-c", "2"], TIMEOUT).await.ok()?)
+}
+
+/// `iostat`'s last line is the last second (the first one is since the start): `us sy id`, then the load averages.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn mac_cpu(text: &str) -> Option<u32> {
+    let mut looks = text.lines().filter_map(|line| line.split_whitespace().nth(2)?.parse::<u32>().ok());
+    let (_, idle) = (looks.next()?, looks.next()?);
+    Some(100 - idle.min(100))
 }
 
 #[cfg(target_os = "macos")]
@@ -111,7 +118,7 @@ async fn boot_time() -> Option<i64> {
 
 /// Linux (and WSL2): two looks at `/proc/stat` a moment apart.
 #[cfg(not(target_os = "macos"))]
-async fn cpu() -> Option<String> {
+pub(super) async fn cpu_now() -> Option<u32> {
     let first = tokio::fs::read_to_string("/proc/stat").await.ok()?;
     tokio::time::sleep(Duration::from_millis(250)).await;
     let second = tokio::fs::read_to_string("/proc/stat").await.ok()?;
@@ -204,7 +211,7 @@ fn disk_of(df: &str) -> Option<Disk> {
 
 /// `/proc/stat`'s first line is `cpu user nice system idle iowait irq softirq steal …`, in ticks since boot.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
-fn cpu_percent(before: &str, after: &str) -> Option<String> {
+fn cpu_percent(before: &str, after: &str) -> Option<u32> {
     let ticks = |text: &str| -> Option<(u64, u64)> {
         let numbers: Vec<u64> = text.lines().next()?.strip_prefix("cpu ")?.split_whitespace().filter_map(|n| n.parse().ok()).collect();
         let idle = numbers.get(3)? + numbers.get(4).copied().unwrap_or(0);
@@ -213,7 +220,7 @@ fn cpu_percent(before: &str, after: &str) -> Option<String> {
     let ((total_before, idle_before), (total_after, idle_after)) = (ticks(before)?, ticks(after)?);
     let total = total_after.checked_sub(total_before).filter(|total| *total > 0)?;
     let idle = idle_after.saturating_sub(idle_before).min(total);
-    Some(format!("CPU {}%", ((total - idle) as f64 * 100.0 / total as f64).round()))
+    Some(((total - idle) as f64 * 100.0 / total as f64).round() as u32)
 }
 
 /// `/proc/meminfo`'s `MemAvailable` (kB) — what a program can still get, caches given back.
@@ -267,9 +274,12 @@ mod tests {
         let before = "cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 2 3 4\n";
         let after = "cpu  150 0 150 900 0 0 0 0 0 0\ncpu0 1 2 3 4\n";
         // 200 ticks passed, 100 of them idle.
-        assert_eq!(cpu_percent(before, after).as_deref(), Some("CPU 50%"));
+        assert_eq!(cpu_percent(before, after), Some(50));
         assert_eq!(cpu_percent(before, before), None);
         assert_eq!(cpu_percent("junk", after), None);
+        let mac = "      cpu    load average\n us sy id   1m   5m   15m\n 12  6 82  3.60 4.02 4.11\n 30 11 59  3.60 4.02 4.11\n";
+        assert_eq!(mac_cpu(mac), Some(41));
+        assert_eq!(mac_cpu("      cpu    load average\n us sy id   1m   5m   15m\n 12  6 82  3.60 4.02 4.11\n"), None);
         let meminfo = "MemTotal:       16000000 kB\nMemFree:  100 kB\nMemAvailable:    8388608 kB\n";
         assert_eq!(memory_line(meminfo).as_deref(), Some("8 GB free"));
         assert_eq!(memory_line("MemTotal: 1 kB\n"), None);

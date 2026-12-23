@@ -28,6 +28,12 @@
     "pressure": "normal",
     "swapGb": 0
   },
+  "disk": {
+    "usedGb": 428.1,
+    "totalGb": 494.3,
+    "freePct": 13
+  },
+  "cpu": 41,
   "slot": {
     "holder": {
       "label": "Otto CMP"

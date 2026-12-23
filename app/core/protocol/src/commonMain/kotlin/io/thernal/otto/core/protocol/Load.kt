@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * `/load/{macId}`: the points a computer's agents may hold and hold, Otto's starts held back (first to start first),
- * the memory and the build slot. Every field is optional.
+ * the memory, the disk, how busy the processors are ([cpu], 0–100) and the build slot. Every field is optional.
  */
 @Serializable
 data class LoadDto(
@@ -14,6 +14,8 @@ data class LoadDto(
     val holders: List<LoadHolderDto> = emptyList(),
     val queue: List<QueuedStartDto> = emptyList(),
     val memory: MemoryDto? = null,
+    val disk: DiskDto? = null,
+    val cpu: Int? = null,
     val slot: ResourceSlotDto? = null,
     val updatedAt: Long? = null,
 )
@@ -47,4 +49,12 @@ data class MemoryDto(
     val freePct: Int,
     val pressure: String,
     val swapGb: Double,
+)
+
+/** In gigabytes of 10⁹ bytes. */
+@Serializable
+data class DiskDto(
+    val usedGb: Double,
+    val totalGb: Double,
+    val freePct: Int,
 )

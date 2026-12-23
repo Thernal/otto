@@ -15,7 +15,9 @@
     <string name="numbers_computers">Computers</string>
     <string name="numbers_claude">Claude</string>
     <string name="numbers_resets">Resets</string>
+    <string name="numbers_cpu">CPU</string>
     <string name="numbers_memory">Memory</string>
+    <string name="numbers_storage">Storage</string>
     <string name="numbers_agents">Agents</string>
     <string name="numbers_five_hours">5 hours</string>
     <string name="numbers_week">Week</string>

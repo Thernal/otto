@@ -17,7 +17,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** Each computer's memory, agents and build; each account's five hours, week and the share of today. */
+/** Each computer's processors, memory, storage, agents and build; each account's five hours, week and the share of today. */
 internal fun toNumbersState(
     macs: List<Mac>,
     loads: List<MachineLoad>,
@@ -44,11 +44,22 @@ private fun Mac.toComputer(
     resources: MachineResources?,
     now: Instant,
 ): NumbersGroup {
+    val cpu = load?.cpuPct?.let { busy ->
+        NumbersMeter(name = NumbersMeterName.Cpu, percent = busy, amount = "$busy%")
+    }
     val memory = load?.memory?.let { held ->
         NumbersMeter(
             name = NumbersMeterName.Memory,
             percent = percentOf(used = held.usedGb, total = held.totalGb),
             amount = tenths(held.usedGb),
+            whole = "${held.totalGb.toInt()} GB",
+        )
+    }
+    val storage = load?.disk?.let { held ->
+        NumbersMeter(
+            name = NumbersMeterName.Storage,
+            percent = percentOf(used = held.usedGb, total = held.totalGb),
+            amount = held.usedGb.toInt().toString(),
             whole = "${held.totalGb.toInt()} GB",
         )
     }
@@ -64,7 +75,7 @@ private fun Mac.toComputer(
     return NumbersGroup(
         key = id,
         name = name,
-        meters = listOfNotNull(memory, agents).toImmutableList(),
+        meters = listOfNotNull(cpu, memory, storage, agents).toImmutableList(),
         building = (resources?.build ?: load?.buildSlot)?.holder?.label,
         offlineSince = if (isOnline(now)) {
             null

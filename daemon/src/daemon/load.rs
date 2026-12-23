@@ -39,6 +39,8 @@ const MEMORY_BACK: u32 = 5;
 const MEMORY_STEP: u32 = 3;
 /// `/load` is written for the disk alone when its used gigabytes moved this much.
 const DISK_STEP: f64 = 1.0;
+/// `/load` is written for the processors alone when their share moved this much.
+const CPU_STEP: u32 = 10;
 const MODEL: &str = "opus";
 
 /// What an agent holds, and why.
@@ -432,6 +434,8 @@ pub struct Loads {
     /// The starts a stopped daemon cut short are dealt with: once a run, however often `keep` starts.
     cut_short: AtomicBool,
     written: Mutex<Option<Load>>,
+    /// How busy the processors were at the last look, half of it from the looks before: a short burst says little.
+    cpu: std::sync::Mutex<Option<u32>>,
     /// The memory a test reads instead of the computer's.
     memory: std::sync::Mutex<Option<Memory>>,
     /// Every build running (`builds`).
@@ -454,6 +458,7 @@ impl Loads {
             cut_short: Default::default(),
             written: Default::default(),
             memory: Default::default(),
+            cpu: Default::default(),
             builds: Default::default(),
         }
     }
@@ -866,6 +871,7 @@ impl Daemon {
             queue,
             memory,
             disk,
+            cpu: self.load.cpu.lock().ok().and_then(|cpu| *cpu),
             slot,
             builds: self.load.builds(),
             updated_at: Some(now_ms()),
@@ -885,9 +891,37 @@ impl Daemon {
             *written = None;
         }
     }
+
+    /// Looks at the processors each tick, away from the queue: a look takes a second.
+    async fn look_at_cpu(&self) {
+        loop {
+            let now = system::cpu_now().await;
+            if let Ok(mut cpu) = self.load.cpu.lock() {
+                *cpu = now.map(|now| cpu.map_or(now, |before| (before + now).div_ceil(2)));
+            }
+            tokio::time::sleep(TICK).await;
+        }
+    }
+
+    async fn keep_load(self: &Arc<Self>) {
+        loop {
+            self.sessions.expire_loads().await;
+            self.pump().await;
+            self.tell_thresholds().await;
+            self.publish_load().await;
+            tokio::select! {
+                () = self.load.changed.notified() => {}
+                () = self.sessions.loads.notified() => {}
+                () = tokio::time::sleep(TICK) => {}
+            }
+            // A burst of tool calls is one look.
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    }
 }
 
-/// Whether `new` says nothing `written` did not: the time and the memory's and the disk's small moves aside.
+/// Whether `new` says nothing `written` did not: the time and the small moves of the memory, the disk and the
+/// processors aside.
 fn same(written: &Load, new: &Load) -> bool {
     let memory = match (&written.memory, &new.memory) {
         (Some(a), Some(b)) => {
@@ -899,8 +933,12 @@ fn same(written: &Load, new: &Load) -> bool {
         (Some(a), Some(b)) => (a.used_gb - b.used_gb).abs() < DISK_STEP && a.total_gb == b.total_gb,
         (a, b) => a == b,
     };
-    let rest = |load: &Load| Load { memory: None, disk: None, updated_at: None, ..load.clone() };
-    memory && disk && rest(written) == rest(new)
+    let cpu = match (written.cpu, new.cpu) {
+        (Some(a), Some(b)) => a.abs_diff(b) < CPU_STEP,
+        (a, b) => a == b,
+    };
+    let rest = |load: &Load| Load { memory: None, disk: None, cpu: None, updated_at: None, ..load.clone() };
+    memory && disk && cpu && rest(written) == rest(new)
 }
 
 /// The memory's numbers from bytes: total and the share a program can still get.
@@ -926,19 +964,7 @@ pub async fn keep(daemon: Arc<Daemon>) {
         daemon.drop_interrupted().await;
         daemon.load.cut_short.store(true, Ordering::Relaxed);
     }
-    loop {
-        daemon.sessions.expire_loads().await;
-        daemon.pump().await;
-        daemon.tell_thresholds().await;
-        daemon.publish_load().await;
-        tokio::select! {
-            () = daemon.load.changed.notified() => {}
-            () = daemon.sessions.loads.notified() => {}
-            () = tokio::time::sleep(TICK) => {}
-        }
-        // A burst of tool calls is one look.
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    }
+    tokio::join!(daemon.look_at_cpu(), daemon.keep_load());
 }
 
 #[cfg(test)]

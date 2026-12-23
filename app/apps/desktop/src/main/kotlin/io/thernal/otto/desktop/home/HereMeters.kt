@@ -5,7 +5,7 @@ import java.io.File
 import java.lang.management.ManagementFactory
 
 /**
- * This computer's CPU and storage, read here: the daemon does not send them yet. The CPU is the whole system's load
+ * This computer's CPU and storage, read here: as they are now, the daemon sends them when they moved enough. The CPU is the whole system's load
  * since the last read; the storage is the disk the home folder is on.
  */
 object HereMeters {

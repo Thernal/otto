@@ -1165,6 +1165,8 @@ agent said it in its report (`load:`), `estimated` when the daemon read it from 
 | `holders` | `[{ sessionId, points }]`? | the agents holding points |
 | `queue` | `[{ name, model?, repo?, for?, wait?, at? }]`? | Otto's starts held back, first to start first: `repo` its name, `for` the parent agent's name, `wait` `budget` \| `account` \| `memory`, `at` for `budget`: it starts once `used` is at most this |
 | `memory` | object? | `{ usedGb, totalGb, freePct, pressure: normal \| warn \| critical, swapGb }` |
+| `disk` | object? | the disk the owner's files are on: `{ usedGb, totalGb, freePct }`, in gigabytes of 10⁹ bytes |
+| `cpu` | number? | how busy its processors are, 0–100; written again once it moved 10 |
 | `slot` | slot? | the build slot, shaped as in `/resources` |
 | `builds` | `[{ kind, since, queued?, label, sessionId? }]`? | every build running on it, the earliest first (Load → Builds): `label` the agent's repo as a person reads it ("Acme · shop-android-app"), else the folder it runs in; `sessionId` absent for one no agent started |
 | `updatedAt` | number? | |
@@ -1220,6 +1222,12 @@ notification rules are the daemon's defaults.
     "pressure": "normal",
     "swapGb": 0
   },
+  "disk": {
+    "usedGb": 428.1,
+    "totalGb": 494.3,
+    "freePct": 13
+  },
+  "cpu": 41,
   "slot": {
     "holder": {
       "label": "Otto CMP"

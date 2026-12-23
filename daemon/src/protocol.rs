@@ -723,7 +723,7 @@ pub enum LoadSource {
     Estimated,
 }
 
-/// `/load/{macId}`: a computer's load budget, who holds it, what waits for it, and its memory.
+/// `/load/{macId}`: a computer's load budget, who holds it, what waits for it, and its memory, disk and processors.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Load {
@@ -740,6 +740,9 @@ pub struct Load {
     pub memory: Option<Memory>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk: Option<Disk>,
+    /// How busy its processors are, 0–100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu: Option<u32>,
     /// The build slot, as in `/resources`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<Slot>,

@@ -22,6 +22,7 @@ import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.LoadHolder
 import io.thernal.otto.features.sessions.api.domain.model.MachineEvent
 import io.thernal.otto.features.sessions.api.domain.model.MachineMemory
+import io.thernal.otto.features.sessions.api.domain.model.MachineDisk
 import io.thernal.otto.features.sessions.api.domain.model.MemoryPressure
 import io.thernal.otto.features.sessions.api.domain.model.QueueWait
 import io.thernal.otto.features.sessions.api.domain.model.QueuedStart
@@ -217,12 +218,15 @@ class ManagerDtoMapperTest {
             """{"budget":8,"used":6,"holders":[{"sessionId":"s1","points":3}],
             "queue":[{"name":"Routes","model":"sonnet","repo":"Otto · app","for":"Taps","wait":"budget","at":5}],
             "memory":{"usedGb":21.4,"totalGb":32,"freePct":33,"pressure":"warn","swapGb":1.5},
+            "disk":{"usedGb":428.1,"totalGb":494.3,"freePct":13},"cpu":41,
             "slot":{"holder":{"label":"Otto CMP"},"since":2,"waiting":1},"updatedAt":9}""",
         ).toMachineLoad(macId = "m")
 
         assertEquals("m", load.macId)
         assertEquals(8, load.budget)
         assertEquals(6, load.used)
+        assertEquals(41, load.cpuPct)
+        assertEquals(MachineDisk(usedGb = 428.1, totalGb = 494.3), load.disk)
         assertEquals(listOf(LoadHolder(sessionId = "s1", points = 3)), load.holders)
         assertEquals(
             listOf(

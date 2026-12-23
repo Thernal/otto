@@ -5,10 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import otto.features.home.impl.generated.resources.Res
 import otto.features.home.impl.generated.resources.numbers_agents
+import otto.features.home.impl.generated.resources.numbers_cpu
 import otto.features.home.impl.generated.resources.numbers_five_hours
 import otto.features.home.impl.generated.resources.numbers_memory
 import otto.features.home.impl.generated.resources.numbers_of
 import otto.features.home.impl.generated.resources.numbers_offline
+import otto.features.home.impl.generated.resources.numbers_storage
 import otto.features.home.impl.generated.resources.numbers_today
 import otto.features.home.impl.generated.resources.numbers_week
 import com.composables.icons.lucide.Hammer
@@ -41,6 +43,8 @@ internal fun NumbersGroupMeters(
             OtMeter(
                 name = stringResource(
                     when (meter.name) {
+                        NumbersMeterName.Cpu -> Res.string.numbers_cpu
+                        NumbersMeterName.Storage -> Res.string.numbers_storage
                         NumbersMeterName.Memory -> Res.string.numbers_memory
                         NumbersMeterName.Agents -> Res.string.numbers_agents
                         NumbersMeterName.FiveHours -> Res.string.numbers_five_hours

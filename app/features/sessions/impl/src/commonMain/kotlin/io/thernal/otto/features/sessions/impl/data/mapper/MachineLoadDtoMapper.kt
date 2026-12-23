@@ -5,6 +5,7 @@ import io.thernal.otto.core.protocol.MemoryDto
 import io.thernal.otto.core.protocol.QueuedStartDto
 import io.thernal.otto.features.sessions.api.domain.model.Account
 import io.thernal.otto.features.sessions.api.domain.model.LoadHolder
+import io.thernal.otto.features.sessions.api.domain.model.MachineDisk
 import io.thernal.otto.features.sessions.api.domain.model.MachineLoad
 import io.thernal.otto.features.sessions.api.domain.model.MachineMemory
 import io.thernal.otto.features.sessions.api.domain.model.MemoryPressure
@@ -21,6 +22,8 @@ internal fun LoadDto.toMachineLoad(macId: String): MachineLoad {
         memory = memory?.toMachineMemory(),
         buildSlot = slot.toResourceSlot(),
         updatedAt = updatedAt,
+        disk = disk?.let { held -> MachineDisk(usedGb = held.usedGb, totalGb = held.totalGb) },
+        cpuPct = cpu,
     )
 }
 

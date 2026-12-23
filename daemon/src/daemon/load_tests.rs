@@ -466,3 +466,11 @@ async fn a_worker_for_an_agent_in_another_repo_stands_alone_and_otto_is_told() {
     launching.launched().await.unwrap();
     assert_eq!(parent(&pane), "");
 }
+
+#[test]
+fn the_processors_alone_are_written_once_they_moved_enough() {
+    let at = |cpu: Option<u32>| Load { budget: Some(8), cpu, updated_at: Some(1), ..Default::default() };
+    assert!(same(&at(Some(20)), &at(Some(29))));
+    assert!(!same(&at(Some(20)), &at(Some(30))));
+    assert!(!same(&at(None), &at(Some(5))));
+}
