@@ -493,7 +493,6 @@ impl Daemon {
                 self.close_agent(text("sessionId")?, close_children).await
             }
             "agentRename" => self.rename_tab(text("sessionId")?, text("name")?).await,
-            "agentPlace" => Ok(Some(self.place_tab(text("sessionId")?, text("to")?).await?)),
             "agentKeys" => {
                 self.agent_keys(text("sessionId")?, text("keys")?).await?;
                 Ok(None)
@@ -534,6 +533,7 @@ impl Daemon {
                 Ok(None)
             }
             "hubsList" => Ok(Some(self.hubs_list().await?)),
+            "foldersList" => Ok(Some(super::folders::list(args.get("path").and_then(Value::as_str)).await?)),
             "archiveSearch" => Ok(Some(self.search_archive(text("q")?).await?)),
             "archiveOpen" => {
                 Ok(Some(self.open_archive(text("sessionId")?, text("before").ok(), page_limit(args)?).await?))

@@ -17,6 +17,7 @@ mod command;
 mod discover;
 mod failure;
 mod finish;
+mod folders;
 mod glance;
 mod handover;
 mod history;

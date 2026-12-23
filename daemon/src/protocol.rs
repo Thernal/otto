@@ -513,14 +513,11 @@ pub struct ArchiveEntry {
     pub checked: Option<String>,
 }
 
-/// An agent's tab where it differs from what the session itself says: its title, and the group it was put in.
+/// An agent's tab where it differs from what the session itself says: its title.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tab {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// Another repo or folder, whose agents it is shown among; where it works is `repo` and `cwd` as ever.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<Repo>,
 }
 
 impl LiveSession {

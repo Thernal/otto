@@ -310,7 +310,7 @@ aliases on the computer whose accounts have the most left, each labelled with it
 | `state` | `working` \| `asks` \| `permission` \| `stuck` \| `idle` \| `done` \| `failed` | The manager → States; `waiting`, from a daemon older than these, is read as `asks` |
 | `status` | `idle` \| `working` \| `waiting` \| `pending` \| `done`? | what the owner reads of it — The manager → Status; absent from a daemon older than it |
 | `about` | string? | what a `pending` or `waiting` one waits on, in the agent's words ("the CI run") |
-| `tab` | `{ name?, group? }`? | its tab, where the owner or an agent changed it: the title shown before `name`, and the group (`{ hub, name, path }`, as `repo`) it is shown in instead of its own; `repo` and `cwd` still say where it works — The manager → Tabs |
+| `tab` | `{ name? }`? | its tab, where the owner or an agent changed it: the title shown before `name` — Tabs |
 | `title` | string? | the session's first prompt, shortened |
 | `lastLine` | string? | what it does now: a tool and its input, the prompt, the last message — shortened |
 | `model` | string? | the model's display name, from the statusline |
@@ -540,7 +540,7 @@ signed text holds them nested, keys sorted at every level.
 | `tts` | `sessionId`, `messageId` | reads one of the session's messages aloud, in Azerbaijani — a `history` message's `id` | JSON: `{ mime, durationMs, data }` |
 | `deviceAdd` | `deviceId`, `publicKey`, `name`, `platform` | adds a desktop as a device, from its QR (Pairing → A desktop with no daemon) | the name |
 | `askAnswer` | `askId`, and `optionId`, `text` or `answers` | answers an open ask of this computer (`/asks`): `optionId` one of its options, `text` the owner's own words, `answers` one string per question | |
-| `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentPlace`, `agentKeys`, `agentInput`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `hubsList` | | the manager's commands — The manager → Commands | |
+| `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentKeys`, `agentInput`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `hubsList`, `foldersList` | | the manager's commands — The manager → Commands | |
 
 The commands that type need the session in tmux or in Claude Code's background (`/live`'s `tmux`), idle for `send`,
 `continue` and `runTests`, and its window showing it; otherwise they are `failed` with the reason. `history` reads the transcript: `role` is `user`, `assistant`, `tool` (a tool call: its
@@ -990,7 +990,7 @@ read them are installed before the daemon that writes them.
 |---|---|---|
 | Agents: the registry fields of `/live` | D1 | A3, A5, A5k |
 | States, the point, `agentAnswer` | D2 | A3, A6, A6k |
-| `agentStart`, `agentClear`, `agentClose`, `agentKeys`, `agentType`, `hubsList`, `/events` | D3 | A3, A7, A7k |
+| `agentStart`, `agentClear`, `agentClose`, `agentKeys`, `agentType`, `hubsList`, `foldersList`, `/events` | D3 | A3, A7, A7k |
 | What Otto says | D4 | A5, A5k |
 | Load: `load`, `/load` | D5 | A3, A8 |
 | The archive | D6 | A3, A9 |
@@ -1038,9 +1038,10 @@ A reader that gets no `status` reads it from the `state`: `asks`, `permission`, 
 
 ### Tabs
 
-An app shows an agent as a tab: titled `tab.name`, else `name`, else `title`, in the group `tab.group`, else `repo`, else the
-folder `cwd`. Both are the session's own, so every app shows the same, and they go on in the session that follows it: after
-`/clear`, `switchAlias` and `Start again`. `agentRename` and `agentPlace` (Commands) change them.
+An app shows an agent under the title `tab.name`, else `name`, else `title`, in the project of its `repo`, else of its folder
+`cwd`, on the computer it runs on. The title is the session's own, so every app shows the same, and it goes on in the session
+that follows it: after `/clear`, `switchAlias` and `Start again`. `agentRename` (Commands) changes it. A `tab.group` an older
+daemon wrote is not read.
 
 Every agent has the tools (`otto mcp`), and an answer says what was changed or why nothing was:
 
@@ -1048,7 +1049,6 @@ Every agent has the tools (`otto mcp`), and an answer says what was changed or w
 |---|---|---|
 | `tab_list` | — | JSON: `{ agents: [{ sessionId, title, project, group, state, status?, about?, account, branch?, computer, parent?, you? }], note? }`; `you` marks the caller |
 | `tab_rename` | `agent?`, `name` | `agentRename` |
-| `tab_move` | `agent?`, `to` | `agentPlace` |
 | `tab_focus` | `agent?` | brings the tab to the front in the desktop app |
 | `tab_close` | `agent?`, `end?` | closes the tab in the desktop app, the agent running on; with `end`, `agentClose` — never of the caller |
 
@@ -1247,12 +1247,11 @@ Commands like any other (`/commands`): signed, `args` strings. `macId` of the co
 
 | `name` | `args` | Does | `output` |
 |---|---|---|---|
-| `agentStart` | `repo` or `path`, `model?`, `permissionMode?`, `message?`, `where?`, `branch?`, `account?`, `macId?` | opens an agent: `repo` a `hubsList` name, or `path` a folder; `model` `opus` (default) \| `sonnet` \| `haiku`; `permissionMode` as Permission mode (below); `where` `checkout` \| `worktree` — absent, the checkout for the repo's first agent, a worktree on its own branch for later ones; `account` an alias, absent the hub's; `macId` another computer to open it on, relayed there (`/relay`, `kind: agent`; refused when that computer is offline; the output is then `{}`). A repo whose folder is missing is cloned from the hub's `remote:` first, and `/events` says `ready` when the agent is open | JSON: `{ sessionId? , cloning? }` |
+| `agentStart` | `repo` or `path`, `model?`, `permissionMode?`, `message?`, `where?`, `branch?`, `account?`, `macId?`, `create?` | opens an agent: `repo` a `hubsList` name, or `path` a folder; `model` `opus` (default) \| `sonnet` \| `haiku`; `permissionMode` as Permission mode (below); `where` `checkout` \| `worktree` — absent, the checkout for the repo's first agent, a worktree on its own branch for later ones; `account` an alias, absent the hub's; `macId` another computer to open it on, relayed there (`/relay`, `kind: agent`; refused when that computer is offline; the output is then `{}`). With `create` `true` a `path` that does not exist is made first: a new project. A repo whose folder is missing is cloned from the hub's `remote:` first, and `/events` says `ready` when the agent is open | JSON: `{ sessionId? , cloning? }` |
 | `agentAnswer` | `sessionId`, `choice` or `text` | answers the point: `choice` a choice's `label` (an ask is answered, a screen takes the choice's `keys`), `text` the owner's own words. `failed` when the point is gone or has no such choice | |
 | `agentClear` | `sessionId` | Esc, then `/clear`: the same folder and branch, a fresh conversation | |
 | `agentClose` | `sessionId`, `children?` | archives it, then ends its tmux session; `children` `keep` (default: they report to Otto) \| `close`. Its worktree and branch stay | the uncommitted files, if any |
 | `agentRename` | `sessionId`, `name` | titles its tab (`tab.name`), at most 80 characters; an empty `name` gives its own title back | the title kept |
-| `agentPlace` | `sessionId`, `to` | shows its tab in another group (`tab.group`): `to` a repo of the hubs or a group of this computer's agents, by its name or folder; empty takes it back. `failed` when it names none or several | the group it is shown in |
 | `agentKeys` | `sessionId`, `keys` | sends keys, space-separated, at most 20: `Up` `Down` `Left` `Right` `Enter` `Escape` `Tab` `BTab` `Space` `Backspace` `C-c`; any other is `failed` and none are sent | |
 | `agentInput` | `sessionId`, `text` | types the text into its screen as it is and submits nothing; a control character is the key a terminal sends it for (`\r` Enter, `\t` Tab, `\u001b` Escape, `\u007f` Backspace, `\u0001`–`\u001a` Ctrl and a letter), and so is an arrow's or a paging key's sequence (`ESC [` and `A` `B` `C` `D` `H` `F` `Z` `3~` `5~` `6~`); text with a line feed goes as a paste; at most 64 KB | |
 | `agentScroll` | `sessionId`, `steps` | moves its screen by so many lines, -50 to 50 and not 0, negative toward older ones: a program that takes the mouse gets a turn of the wheel for each and scrolls itself, one that holds the whole screen without it gets the arrow keys, any other is shown further up in the frames (`back`) | |
@@ -1261,6 +1260,7 @@ Commands like any other (`/commands`): signed, `args` strings. `macId` of the co
 | `archiveOpen` | `sessionId`, `before?`, `limit?` | a page of a closed agent's chat, as `history` | JSON: `{ messages, before? }` |
 | `screenWatch` | `sessionId`, `cols`, `rows?`, `via?` | starts or keeps up its screen, the pane `cols` wide (20 to 300) and, when given, `rows` high (5 to 200); `via` `phone` \| `desktop` says who watches (The screen) | |
 | `hubsList` | — | the repos of the vault's project hubs | JSON: `{ repos: [{ hub, name, path, remote?, present?, account? }] }`; `present`: `false` when it must be cloned |
+| `foldersList` | `path?` | the folders in a folder of this computer, the home folder when absent, by name; hidden ones and files are left out, and so is what is past 500 (`cut`) | JSON: `{ path, parent?, folders: [{ name, repo? }], cut? }`; `repo`: `true` for a git checkout |
 
 #### Moving an agent
 

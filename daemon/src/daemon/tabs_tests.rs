@@ -13,10 +13,6 @@ fn rename(agent: Option<&str>, name: &str) -> TabCall {
     TabCall::Rename { agent: agent.map(str::to_owned), name: name.to_owned() }
 }
 
-fn place(agent: &str, to: &str) -> TabCall {
-    TabCall::Move { agent: Some(agent.to_owned()), to: to.to_owned() }
-}
-
 /// An agent in `folder`, titled by its first prompt.
 async fn agent(daemon: &Daemon, id: &str, folder: &std::path::Path, title: &str) {
     let project = crate::project::folder(&folder.to_string_lossy());
@@ -71,23 +67,11 @@ async fn an_agent_renames_and_moves_tabs_and_one_unsure_changes_nothing() {
     daemon.tabs(asker("s-rec-0001"), rename(Some("fix the crash"), "Server")).await.unwrap();
     assert_eq!(tab(daemon, "s-srv-0001").await.unwrap().name.as_deref(), Some("Server"));
 
-    // To another project's group and back; where it works stays.
-    let before = daemon.sessions.get("s-rec-0001").await.unwrap();
-    let said = daemon.tabs(asker("s-rec-0001"), place("Oven", "atlas server")).await.unwrap();
-    assert!(said.contains("Atlas · server"), "{said}");
-    let after = daemon.sessions.get("s-rec-0001").await.unwrap();
-    assert_eq!(after.live.tab.as_ref().unwrap().group.as_ref().unwrap().hub, "Atlas");
-    assert_eq!((&after.cwd, &after.live.repo), (&before.cwd, &before.live.repo));
-    let several = daemon.tabs(asker("s-rec-0001"), place("Oven", "Atlas")).await.unwrap_err().to_string();
-    assert!(several.contains("Atlas · app") && several.contains("Atlas · server"), "{several}");
-    assert!(daemon.tabs(asker("s-rec-0001"), place("Oven", "Nowhere")).await.is_err());
-
     let list: Value = serde_json::from_str(&daemon.tabs(asker("s-rec-0001"), TabCall::List).await.unwrap()).unwrap();
     let row = list["agents"].as_array().unwrap().iter().find(|row| row["you"] == true).unwrap();
-    assert_eq!((row["title"].as_str(), row["project"].as_str(), row["group"].as_str()), (Some("Oven"), Some("Atlas"), Some("server")));
+    assert_eq!((row["title"].as_str(), row["project"].as_str(), row["group"].as_str()), (Some("Oven"), Some("Recipes"), Some("Recipes")));
     assert_eq!(list["agents"].as_array().unwrap().iter().filter(|row| row["you"] == true).count(), 1);
 
-    daemon.tabs(asker("s-rec-0001"), place("Oven", "")).await.unwrap();
     let said = daemon.tabs(asker("s-rec-0001"), rename(None, " ")).await.unwrap();
     assert!(said.contains("its own title back"), "{said}");
     assert_eq!(tab(daemon, "s-rec-0001").await, None, "as it came");

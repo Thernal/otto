@@ -300,8 +300,6 @@ pub enum TabCall {
     List,
     /// An empty `name` gives its own title back.
     Rename { agent: Option<String>, name: String },
-    /// An empty `to` takes it back to its own group.
-    Move { agent: Option<String>, to: String },
     Focus { agent: Option<String> },
     /// The tab alone, or with `end` the agent.
     Close { agent: Option<String>, end: bool },

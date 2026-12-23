@@ -107,6 +107,9 @@ struct Request {
     account: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mac_id: Option<String>,
+    /// A `path` with no folder there yet is made: a new project.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    create: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -208,6 +211,11 @@ impl Daemon {
         let alias = self.alias_for(request.account.as_deref(), offered.and_then(|offered| offered.account.as_deref()))?;
         let throughout = offered.and_then(|offered| offered.worker_model.clone()).filter(|_| request.model.is_none());
         let opening = Opening { folder, name, alias, request, throughout };
+        if opening.request.create && opening.request.path.is_some() && !opening.folder.exists() {
+            tokio::fs::create_dir_all(&opening.folder)
+                .await
+                .with_context(|| format!("{} could not be made", opening.folder.display()))?;
+        }
         if opening.folder.is_dir() {
             let ready = relayed.then(|| opened_line(&opening.name));
             let launched = self.open_agent(opening, ready).await?;
@@ -1057,6 +1065,20 @@ pub(in crate::daemon) mod tests {
         for id in [&parent, &child] {
             assert!(rig.directory.join(format!("archive/{id}.json")).is_file(), "{id}");
         }
+    }
+
+    #[tokio::test]
+    async fn an_agent_opens_in_a_new_folder_only_when_asked_to_make_it() {
+        let Some(rig) = rig("create") else { return };
+        let folder = rig.directory.join("new/project");
+        let mut args = json!({ "path": folder });
+        let refused = rig.daemon.agent_start(args.as_object().unwrap()).await.unwrap_err();
+        assert!(refused.to_string().contains("no folder") && !folder.exists(), "{refused}");
+        args["create"] = json!(true);
+        rig.daemon.agent_start(args.as_object().unwrap()).await.expect("opened");
+        assert!(folder.is_dir());
+        let all = rig.daemon.sessions.all().await;
+        assert!(all.iter().any(|(_, known)| Path::new(&known.cwd).ends_with("new/project")), "{} sessions", all.len());
     }
 
     #[tokio::test]

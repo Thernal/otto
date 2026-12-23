@@ -1,6 +1,6 @@
 //! `otto mcp`: the MCP server (stdio) every Claude Code alias registers — a session's own way to reach the
 //! phone: `notify` sends a note, `attach_file` hands the owner a file; `speak` comes with voice. Claude's questions need no tool of their own:
-//! `tab_list`, `tab_rename`, `tab_move`, `tab_focus` and `tab_close` see and arrange the tabs agents are shown in.
+//! `tab_list`, `tab_rename`, `tab_focus` and `tab_close` see and arrange the tabs agents are shown in.
 //! `AskUserQuestion` reaches the phone through the `PermissionRequest` hook. A client of the daemon, like the hook.
 
 use crate::client;
@@ -55,17 +55,6 @@ struct TabRenameParameters {
     agent: Option<String>,
     /// The new title, a few words; empty gives the tab its own title back.
     name: String,
-}
-
-#[derive(Deserialize, schemars::JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
-struct TabMoveParameters {
-    /// The agent, by its session id or its title; this session's own tab when left out.
-    #[serde(default)]
-    agent: Option<String>,
-    /// The group: a project or repo by its name ("Atlas", "Atlas · app") or its folder; empty takes the tab back to
-    /// its own group.
-    to: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -162,18 +151,6 @@ impl Server {
         Parameters(TabRenameParameters { agent, name }): Parameters<TabRenameParameters>,
     ) -> CallToolResult {
         tabs(&meta, TabCall::Rename { agent, name }).await
-    }
-
-    #[tool(
-        description = "Shows an agent's tab under another project's group in Otto's apps. Only where it is shown changes: its \
-                       folder, branch and account stay."
-    )]
-    async fn tab_move(
-        &self,
-        meta: RequestMetaObject,
-        Parameters(TabMoveParameters { agent, to }): Parameters<TabMoveParameters>,
-    ) -> CallToolResult {
-        tabs(&meta, TabCall::Move { agent, to }).await
     }
 
     #[tool(description = "Brings an agent's tab to the front in Otto's desktop app, when its window is open on this computer.")]

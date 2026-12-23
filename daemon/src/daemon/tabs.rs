@@ -1,11 +1,11 @@
 //! The tabs agents are shown in, as an agent sees and arranges them (`docs/protocol` → Tabs): `otto mcp`'s `tab_*`
-//! tools. A tab's title and the group it was put in are the session's own, in `/live`, so every app shows them and they
-//! go on past `/clear`. Bringing a tab to the front and closing it alone are the desktop window's: they are passed to it
+//! tools. A tab's title is the session's own, in `/live`, so every app shows it and it goes on past `/clear`; an
+//! agent is always shown in the project it works in. Bringing a tab to the front and closing it alone are the desktop window's: they are passed to it
 //! over the connection it holds open (`Request::Window`), and refused, with the reason, when there is none.
 
 use super::Daemon;
 use super::ask::shortened;
-use super::manager::{Agent, closest, key, matching, names};
+use super::manager::{Agent, key, names};
 use crate::log::log;
 use crate::protocol::{LiveSession, Repo, Tab};
 use crate::socket::{Connection, Reply, TabAction, TabCall};
@@ -105,14 +105,9 @@ pub struct Asker {
     pub is_otto: bool,
 }
 
-/// The group an agent is in by where it works.
-fn own_group(live: &LiveSession) -> Repo {
-    live.repo.clone().unwrap_or_else(|| Repo { hub: live.project.clone(), name: live.project.clone(), path: live.cwd.clone() })
-}
-
-/// The group its tab is shown in.
+/// The group an agent is shown in: where it works.
 fn shown_group(live: &LiveSession) -> Repo {
-    live.tab.as_ref().and_then(|tab| tab.group.clone()).unwrap_or_else(|| own_group(live))
+    live.repo.clone().unwrap_or_else(|| Repo { hub: live.project.clone(), name: live.project.clone(), path: live.cwd.clone() })
 }
 
 /// A group's own name in its project: "Otto · app" is app, a hub's own folder its last part.
@@ -211,11 +206,6 @@ impl Daemon {
                     None => format!("Renamed: {} has its own title back.", said(&agent)),
                 })
             }
-            TabCall::Move { agent, to } => {
-                let agent = target(&agent)?;
-                let place = self.on_its_computer(&agent, "agentPlace", &[("to", &to)]).await?.unwrap_or_default();
-                Ok(format!("Moved: {} is shown in {place}. Its folder and branch are as they were.", said(&agent)))
-            }
             TabCall::Focus { agent } => {
                 let agent = target(&agent)?;
                 self.ask_window(&agent, TabAction::Focus).await.context("not brought to the front")?;
@@ -305,22 +295,6 @@ impl Daemon {
         Ok(name)
     }
 
-    /// `agentPlace`: the session's tab goes to the group `to` names — a repo of the hubs or a group an agent of this
-    /// computer is in, by its name or folder; an empty one takes it back to its own. The group it is shown in.
-    pub(super) async fn place_tab(&self, session_id: &str, to: &str) -> Result<String> {
-        let known = self.sessions.get(session_id).await.context("the daemon does not know this session")?;
-        let own = own_group(&known.live);
-        let to = to.trim();
-        let group = if to.is_empty() { own.clone() } else { self.group_named(to).await? };
-        let placed = Some(group.clone()).filter(|group| group.path != own.path);
-        self.change_tab(session_id, |tab| tab.group.clone_from(&placed)).await?;
-        log!("tabs: {session_id} is shown in {}", group.name);
-        Ok(match placed {
-            Some(group) => format!("{} ({})", group.name, group.path),
-            None => format!("{} ({}), its own group", group.name, group.path),
-        })
-    }
-
     async fn change_tab(&self, session_id: &str, change: impl FnOnce(&mut Tab)) -> Result<()> {
         if self.sessions.get(session_id).await.is_none() {
             bail!("the daemon does not know this session");
@@ -333,43 +307,6 @@ impl Daemon {
             })
             .await;
         Ok(())
-    }
-
-    async fn group_named(&self, query: &str) -> Result<Repo> {
-        let offered = self.host.repos();
-        let repo = |repo: &crate::project::Offered| Repo {
-            hub: repo.hub.clone(),
-            name: repo.name.clone(),
-            path: super::home_relative(&repo.folder.to_string_lossy()),
-        };
-        let mut groups: Vec<Repo> = offered.iter().map(repo).collect();
-        for (_, known) in self.sessions.all().await {
-            let own = own_group(&known.live);
-            if !groups.iter().any(|group| group.path == own.path) {
-                groups.push(own);
-            }
-        }
-        let wanted = key(query);
-        let folder = super::expand(query);
-        let mut found: Vec<Repo> = groups.iter().filter(|group| super::expand(&group.path) == folder).cloned().collect();
-        if found.is_empty() {
-            found = matching(&offered, query).into_iter().map(repo).collect();
-        }
-        if found.is_empty() {
-            let is_named = |group: &&Repo| [&group.hub, &group.name, last_part(&group.path)].iter().any(|name| key(name) == wanted);
-            found = groups.iter().filter(is_named).cloned().collect();
-        }
-        match found.as_slice() {
-            [one] => Ok(one.clone()),
-            [] => match closest(&offered, query) {
-                near if near.is_empty() => bail!("no group {query}"),
-                near => bail!("no group {query}; the closest projects: {}", near.join(", ")),
-            },
-            several => {
-                let list: Vec<String> = several.iter().map(|group| format!("{} ({})", group.name, group.path)).collect();
-                bail!("{query} fits {} groups; name one, by its folder if need be: {}", several.len(), list.join("; "))
-            }
-        }
     }
 }
 

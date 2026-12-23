@@ -6,12 +6,7 @@
   "state": "idle",
   "status": "idle",
   "tab": {
-    "name": "Oven timer",
-    "group": {
-      "hub": "Atlas",
-      "name": "Atlas · server",
-      "path": "~/Projects/Atlas/server"
-    }
+    "name": "Oven timer"
   },
   "title": "Add a timer to the oven screen",
   "name": "oven-screen",
