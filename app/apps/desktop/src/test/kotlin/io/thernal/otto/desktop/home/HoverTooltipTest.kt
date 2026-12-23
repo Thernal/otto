@@ -1,19 +1,29 @@
 package io.thernal.otto.desktop.home
 
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
 import io.thernal.otto.core.designsystem.components.ot.OtHoverTooltip
+import io.thernal.otto.core.designsystem.components.ot.OtIconButton
 import io.thernal.otto.core.designsystem.components.ot.OtRename
 import io.thernal.otto.core.designsystem.components.ot.OtRow
 import io.thernal.otto.core.designsystem.foundation.ot.OtDevice
@@ -47,6 +57,39 @@ class HoverTooltipTest {
             scene.sendPointerEvent(PointerEventType.Move, Offset(250f, 150f), type = PointerType.Mouse)
             repeat(OPENING) { scene.frame() }
             assertTrue(scene.frame().contentEquals(empty))
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `keys that come under the pointer leave the row as high and can be pressed`() {
+        val heights = mutableListOf<Int>()
+        var pressed = 0
+        val scene = scene {
+            val hover = remember { MutableInteractionSource() }
+            val isHovered by hover.collectIsHoveredAsState()
+            OtRow(
+                title = "atlas",
+                onClick = {},
+                end = if (isHovered) {
+                    { OtIconButton(Lucide.Plus, "New terminal", onClick = { pressed++ }, modifier = Modifier.size(20.dp)) }
+                } else {
+                    null
+                },
+                modifier = Modifier.hoverable(hover).onSizeChanged { size -> heights += size.height },
+            )
+        }
+        try {
+            scene.frame()
+            val key = Offset(282f, 15f)
+            scene.sendPointerEvent(PointerEventType.Move, key, type = PointerType.Mouse)
+            repeat(3) { scene.frame() }
+            scene.sendPointerEvent(PointerEventType.Press, key, type = PointerType.Mouse, button = PointerButton.Primary)
+            scene.sendPointerEvent(PointerEventType.Release, key, type = PointerType.Mouse, button = PointerButton.Primary)
+            scene.frame()
+            assertEquals(1, heights.distinct().size, "the row's heights: $heights")
+            assertEquals(1, pressed)
         } finally {
             scene.close()
         }

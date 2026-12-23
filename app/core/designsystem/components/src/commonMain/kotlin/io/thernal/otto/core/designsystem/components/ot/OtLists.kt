@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -226,7 +227,16 @@ fun OtRow(
             }
             if (end != null) {
                 Row(
-                    modifier = Modifier.align(Alignment.CenterVertically),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .then(
+                            if (isPhone) {
+                                Modifier
+                            } else {
+                                // Keys come under the pointer: they lie over the row's edge, and the row stays as high.
+                                Modifier.height(lineHeight).wrapContentHeight(unbounded = true)
+                            },
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(OtSpace.s8),
                     verticalAlignment = Alignment.CenterVertically,
                     content = end,
