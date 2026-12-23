@@ -1,6 +1,5 @@
 package io.thernal.otto.desktop.settings
 
-import io.thernal.otto.desktop.desk.DeskPermissionMode
 import java.util.prefs.Preferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,24 +25,11 @@ class SettingsStoreTest {
         val store = store()
         listOf(
             DeskSettings(theme = ThemeChoice.Dark),
-            DeskSettings(accentHue = 123),
-            DeskSettings(microphone = "Built-in Microphone"),
-            DeskSettings(speaker = "Built-in Output"),
-            DeskSettings(language = "tr-TR"),
-            DeskSettings(voice = "az-AZ-BanuNeural"),
             DeskSettings(isWelcomed = true),
-            DeskSettings(permissionMode = DeskPermissionMode.Plan),
         ).forEach { settings ->
             store.save(settings)
             assertEquals(settings, store.load())
         }
-    }
-
-    @Test
-    fun `a hue outside the wheel is brought back into it`() {
-        val store = store()
-        store.save(DeskSettings(accentHue = 900))
-        assertEquals(359, store.load().accentHue)
     }
 
     @Test
@@ -57,8 +43,8 @@ class SettingsStoreTest {
     fun `a change is kept at once`() {
         val store = MemorySettingsStore()
         val preferences = DeskPreferences(store)
-        preferences.update { copy(accentHue = 55, theme = ThemeChoice.Light) }
-        assertEquals(DeskSettings(accentHue = 55, theme = ThemeChoice.Light), store.load())
+        preferences.update { copy(theme = ThemeChoice.Light) }
+        assertEquals(DeskSettings(theme = ThemeChoice.Light), store.load())
         assertEquals(store.load(), preferences.settings)
     }
 }

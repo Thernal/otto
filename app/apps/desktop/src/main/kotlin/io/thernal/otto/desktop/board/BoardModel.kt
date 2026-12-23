@@ -2,15 +2,12 @@ package io.thernal.otto.desktop.board
 
 import io.thernal.otto.core.daemon.AskReply
 import io.thernal.otto.core.daemon.CommandResult
-import io.thernal.otto.core.daemon.CommandWire
 import io.thernal.otto.core.daemon.Daemon
 import io.thernal.otto.core.daemon.DaemonException
 import io.thernal.otto.core.daemon.DaemonFiles
 import io.thernal.otto.core.daemon.LinkEvent
 import io.thernal.otto.core.daemon.TabOrder
-import io.thernal.otto.core.daemon.UploadResult
 import io.thernal.otto.desktop.Outcome
-import io.thernal.otto.desktop.desk.DeskOutgoing
 import io.thernal.otto.desktop.remote.RemoteDesk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
 
 /** Where the board's items come from now. */
 enum class BoardSource {
@@ -171,26 +167,6 @@ class BoardModel(
     /** Tells the daemon what became of [order]; one it no longer waits for is let go. */
     suspend fun tabDone(order: TabOrder, problem: String?) {
         runCatching { daemon.tabDone(order.id, problem) }.onFailure { if (it is CancellationException) throw it }
-    }
-
-    /**
-     * `send` to an agent with [files]: each given to this computer's daemon first (`upload`), then named in the
-     * command. Read remotely there is no daemon here to keep them, so files are refused.
-     */
-    suspend fun sendFiles(args: Map<String, String>, files: List<DeskOutgoing>): CommandResult {
-        if (remote != null && state.value.source == BoardSource.Remote) {
-            return CommandResult.Failed("Files go to an agent only from a computer that runs Otto's daemon")
-        }
-        val attachments = mutableListOf<JsonObject>()
-        for (file in files) {
-            val bytes = withContext(Dispatchers.IO) { file.bytes() }
-            when (val result = daemon.upload(file.name, bytes)) {
-                is UploadResult.Uploaded -> attachments += result.attachment
-                UploadResult.OldDaemon -> return CommandResult.Failed(CommandWire.OLD_DAEMON)
-                is UploadResult.Failed -> return CommandResult.Failed("${file.name}: ${result.reason}")
-            }
-        }
-        return daemon.command("send", args, attachments)
     }
 
     private companion object {

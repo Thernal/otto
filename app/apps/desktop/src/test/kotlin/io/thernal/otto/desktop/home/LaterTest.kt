@@ -98,7 +98,7 @@ class LaterTest {
         val sessions = mapOf("a" to finished(at = 1L, hub = "A"), "b" to finished(at = 1L, hub = "B"), "c" to finished(at = 1L, hub = "C"))
         state.markRead(lookKey(home(sessions).chat("a")))
         setLater(listOf(home(sessions).chat("b")), state)
-        assertEquals(listOf("A", "B", "C"), home(sessions).projects.map { it.name })
+        assertEquals(listOf("A", "B", "C"), home(sessions).groups.map { it.name })
     }
 
     @Test

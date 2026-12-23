@@ -2,6 +2,7 @@ package io.thernal.otto.desktop.desk
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,13 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.thernal.otto.core.daemon.PairEvent
-import io.thernal.otto.core.designsystem.components.button.DsButton
-import io.thernal.otto.core.designsystem.components.button.DsButtonSize
-import io.thernal.otto.core.designsystem.components.button.size.small
-import io.thernal.otto.core.designsystem.components.text.DsText
-import io.thernal.otto.core.designsystem.foundation.theme.DsTheme
+import io.thernal.otto.core.designsystem.components.ot.OtButton
+import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
+import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.desktop.qr.DeskQr
 import kotlinx.coroutines.flow.Flow
 
@@ -46,25 +46,21 @@ internal fun DeskPairPanel(
     }
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(DsTheme.space.space12),
+        verticalArrangement = Arrangement.spacedBy(OtSpace.s12),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val code = url
         when (val current = event) {
-            is PairEvent.Paired -> DsText(text = "Paired — the phone is in Devices now", style = DsTheme.typography.body)
+            is PairEvent.Paired -> BasicText("Paired — the phone is in Devices now", style = OtTheme.type.body.copy(color = OtTheme.colors.content03, textAlign = TextAlign.Center))
             is PairEvent.Rejected -> Retry("The pairing was turned down: ${current.reason}") { attempt++ }
             PairEvent.Expired -> Retry("The code expired") { attempt++ }
             else -> when {
                 problem != null -> Retry(problem.orEmpty()) { attempt++ }
                 code != null -> {
                     DeskQr(text = code, size = 224.dp)
-                    DsText(
-                        text = "On the phone: Settings → Devices → Add a device, then scan this",
-                        style = DsTheme.typography.body,
-                        color = DsTheme.colors.content02,
-                    )
+                    BasicText("On the phone: Settings → Devices → Add a device, then scan this", style = OtTheme.type.body.copy(color = OtTheme.colors.content03, textAlign = TextAlign.Center))
                 }
-                else -> DsText(text = "Opening a pairing…", style = DsTheme.typography.body, color = DsTheme.colors.content02)
+                else -> BasicText("Opening a pairing…", style = OtTheme.type.body.copy(color = OtTheme.colors.content03, textAlign = TextAlign.Center))
             }
         }
     }
@@ -72,6 +68,6 @@ internal fun DeskPairPanel(
 
 @Composable
 private fun Retry(text: String, onRetry: () -> Unit) {
-    DsText(text = text, style = DsTheme.typography.body, color = DsTheme.colors.content02)
-    DsButton(onClick = onRetry, size = DsButtonSize.small) { DsText(text = "New code") }
+    BasicText(text, style = OtTheme.type.body.copy(color = OtTheme.colors.content03, textAlign = TextAlign.Center))
+    OtButton("New code", onClick = onRetry)
 }

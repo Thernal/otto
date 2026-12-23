@@ -44,14 +44,21 @@ data class HomeTerm(
     val isMidTurn: Boolean = false,
     /** The title given to its tab, by the owner or an agent: every app shows it. */
     val tabName: String? = null,
-    /** Its tab was put in a group it does not work in. */
-    val isGuest: Boolean = false,
+    /** The repo of its project it works in, when the project has a name for it: "app". */
+    val repo: String? = null,
+    /** That repo's folder, or the folder it runs in: where a terminal beside it opens. */
+    val folder: String? = null,
+    /** Its computer's name, when that is another than this one. */
+    val computer: String? = null,
 ) {
     /** It can be put off: an agent that waits, not a shell or one at work. */
     val canWait: Boolean get() = sessionId != null && state !in setOf(OtStateKind.Work, OtStateKind.Pending, OtStateKind.Queue, OtStateKind.Idle)
 }
 
-/** A group: one repo of a project ("Otto" "mac"), its folder and its terminals as tabs. */
+/**
+ * A project of one computer ([macId]) with its terminals, in whichever of its repos they work. [project] is its own name
+ * (a folder's path for one the vault does not know), [name] what the window calls it, [path] where a terminal opens.
+ */
 data class HomeGroup(
     val key: String,
     val project: String,
@@ -60,25 +67,40 @@ data class HomeGroup(
     val macId: String?,
     val branch: String?,
     val terms: List<HomeTerm>,
-    /** The agents whose tab the owner closed without archiving them: they run on. */
+    /** The agents whose row the owner closed without archiving them: they run on. */
     val hiddenTerms: List<HomeTerm> = emptyList(),
+    val isHere: Boolean = true,
 ) {
     /** The terminal that needs the owner most. */
     val top: HomeTerm? get() = terms.minByOrNull { it.state.ordinal }
 
     /** An agent works in its checkout: a new one should take a worktree. */
-    val isBusy: Boolean get() = terms.any { it.isMidTurn && !it.isGuest }
+    val isBusy: Boolean get() = terms.any { it.isMidTurn }
+
+    /** Its terminals work in more than one of its repos: each says which. */
+    val hasRepos: Boolean get() = terms.mapNotNull { it.repo }.distinct().size > 1
 }
 
-/** A project of the vault's hubs, with its open groups. */
-data class HomeProject(
+/** A computer and its projects. */
+data class HomeDevice(
+    val id: String,
     val name: String,
+    val isHere: Boolean,
+    val isOffline: Boolean,
     val groups: List<HomeGroup>,
-    /** What the column calls it: the owner's name for it, else [name]. */
-    val label: String = name,
 ) {
     val terms: List<HomeTerm> get() = groups.flatMap { it.terms }
 }
+
+/** A project's key: the same project on two computers is two. */
+fun groupKey(macId: String?, project: String): String = "${macId ?: HERE}/$project"
+
+/** What a project is called before the owner names it: its own name, or its folder's. */
+fun projectName(project: String): String =
+    if (project.startsWith('~') || project.startsWith('/')) project.trimEnd('/').substringAfterLast('/') else project
+
+/** This computer, while its daemon has not said its id. */
+const val HERE = "here"
 
 /** What waits for a look ([kind] Link, File or Term) or was put off ([kind] Later): it leaves only when the owner says done. */
 data class HomeLook(
@@ -128,11 +150,12 @@ data class HomeClosed(
     val where: String,
     val result: String?,
     val closedAt: Long,
+    val project: String? = null,
 )
 
 /** The window's whole content, read from the board. */
 data class HomeData(
-    val projects: List<HomeProject> = emptyList(),
+    val devices: List<HomeDevice> = emptyList(),
     val asks: List<HomeTerm> = emptyList(),
     val looks: List<HomeLook> = emptyList(),
     val computers: List<HomeComputer> = emptyList(),
@@ -142,7 +165,7 @@ data class HomeData(
     /** The accounts each computer is signed in to, by its id; one never used has no windows yet. */
     val accountsOn: Map<String, List<HomeAccount>> = emptyMap(),
 ) {
-    val groups: List<HomeGroup> get() = projects.flatMap { it.groups }
+    val groups: List<HomeGroup> get() = devices.flatMap { it.groups }
 
     /** What waits for a look and was not put off. */
     val newLooks: List<HomeLook> get() = looks.filter { it.kind != OtStateKind.Later }
@@ -177,12 +200,16 @@ fun LiveSessionDto.toKind(): OtStateKind = when (state) {
 
 private val OFFLINE_AFTER = 3.minutes
 
-/** The group's name in a repo's name: "Otto · mac" is mac; a hub's own folder is named by its last part. */
-private fun groupName(repoName: String, path: String): String =
+/** Where a repo's worktrees stand: in a folder beside it, named after it. */
+private const val WORKTREES = ".worktrees/"
+
+/** A repo's part of its name: "Otto · mac" is mac; a hub's own folder is named by its last part. */
+fun repoPart(repoName: String, path: String): String =
     repoName.substringAfter(" · ", missingDelimiterValue = "").ifBlank { path.trimEnd('/').substringAfterLast('/') }
 
 /**
- * The window's content from [board]: [shells] the terminals this window opened, by group key; [seen] the finished
+ * The window's content from [board]: [shells] the terminals this window opened, by their project's key; [opened] the
+ * projects of this computer the owner opened, each with its folder; [seen] the finished
  * agents the owner said done (by their session and finish), so they leave Waiting; [read] those they opened; [later]
  * what they put off, which waits behind the rest until they say done or it goes on.
  */
@@ -200,13 +227,15 @@ fun Board.toHome(
 ): HomeData {
     val asksBySession = asks.entries.filter { it.value.answer == null && it.value.expiresAt > nowMs }.associateBy({ it.value.sessionId }) { it.key to it.value }
     val accountNames = macs.values.flatMap { mac -> mac.aliases.entries.map { (alias, id) -> id to alias } }.toMap()
-    data class Placed(val hub: String, val group: String, val path: String, val macId: String, val term: HomeTerm)
+    val computerName = { macId: String -> macs[macId]?.name?.takeIf { macId != hereMacId && macs.size > 1 } }
+    data class Placed(val project: String, val macId: String, val term: HomeTerm)
     val placed = live.flatMap { (macId, sessions) ->
         sessions.filter { (_, s) -> s.isInTmux != false && s.parent == null }.map { (sessionId, s) ->
-            val repo = s.tab?.group ?: s.repo
-            val hub = repo?.hub ?: s.project
-            val path = repo?.path ?: s.cwd
-            Placed(hub, repo?.let { groupName(it.name, it.path) } ?: s.cwd.trimEnd('/').substringAfterLast('/'), path, macId, s.toTerm(macId, sessionId, asksBySession[sessionId], accountNames))
+            Placed(
+                project = s.repo?.hub ?: s.cwd.substringBefore(WORKTREES).trimEnd('/'),
+                macId = macId,
+                term = s.toTerm(macId, sessionId, asksBySession[sessionId], accountNames).copy(computer = computerName(macId)),
+            )
         }
     }
     val named = { term: HomeTerm ->
@@ -219,44 +248,63 @@ fun Board.toHome(
         }
         term.copy(title = names["t:" + term.key] ?: term.title, state = state)
     }
-    val groups = placed.groupBy { "${it.hub}/${it.group}" }.map { (key, list) ->
+    val groups = placed.groupBy { groupKey(it.macId, it.project) }.map { (key, list) ->
         val first = list.first()
-        val agents = list.map { named(it.term) }.sortedBy { it.since ?: Long.MAX_VALUE }
+        val agents = list.map { named(it.term) }.sortedWith(compareBy({ it.repo?.lowercase().orEmpty() }, { it.since ?: Long.MAX_VALUE }))
+        val path = opened[first.project]?.takeIf { first.macId == hereMacId } ?: agents.firstNotNullOfOrNull { it.folder }.orEmpty()
         HomeGroup(
             key = key,
-            project = first.hub,
-            name = names["g:$key"] ?: first.group,
-            path = first.path,
+            project = first.project,
+            name = names["p:" + first.project] ?: projectName(first.project),
+            path = path,
             macId = first.macId,
-            branch = list.firstNotNullOfOrNull { p -> p.term.branch.takeIf { p.term.cwd == null || p.term.cwd == p.path } } ?: list.firstNotNullOfOrNull { it.term.branch },
+            branch = agents.firstNotNullOfOrNull { it.branch },
             terms = agents.filter { it.key !in hidden } + shells[key].orEmpty().map(named),
             hiddenTerms = agents.filter { it.key in hidden },
+            isHere = hereMacId == null || first.macId == hereMacId,
         )
     }.toMutableList()
-    // A group with no agent: a project the owner opened here, with this window's shells or none.
-    (opened.keys + shells.keys).filter { key -> groups.none { it.key == key } }.distinct().forEach { key ->
+    // A project with no agent: one the owner opened here, with this window's shells or none.
+    val openedHere = opened.mapKeys { (project, _) -> groupKey(hereMacId, project) }
+    (openedHere.keys + shells.keys).filter { key -> groups.none { it.key == key } }.distinct().forEach { key ->
+        val project = key.substringAfter('/')
         val terms = shells[key].orEmpty()
-        val path = opened[key] ?: terms.firstOrNull()?.cwd.orEmpty()
-        groups += HomeGroup(key, key.substringBefore('/'), names["g:$key"] ?: key.substringAfter('/'), path, hereMacId, null, terms.map(named))
-    }
-    val projects = groups.groupBy { it.project }.map { (name, list) -> HomeProject(name, list.sortedBy { it.name.lowercase() }, names["p:$name"] ?: name) }
-        // Projects that need the owner, then those that work, then the rest; by name within. Opening or putting off what
-        // is finished moves no project.
-        .sortedWith(
-            compareBy<HomeProject> { p ->
-                p.terms.minOfOrNull { if (it.state == OtStateKind.Later || it.state == OtStateKind.Seen) OtStateKind.Done.ordinal else it.state.ordinal } ?: Int.MAX_VALUE
-            }.thenBy { it.name.lowercase() },
+        groups += HomeGroup(
+            key = key,
+            project = project,
+            name = names["p:$project"] ?: projectName(project),
+            path = openedHere[key] ?: terms.firstOrNull()?.cwd.orEmpty(),
+            macId = hereMacId,
+            branch = null,
+            terms = terms.map(named),
         )
+    }
+    val isMacOffline = { id: String -> if (id == hereMacId) !isConnected else macs[id]?.let { nowMs - it.lastSeenAt >= OFFLINE_AFTER.inWholeMilliseconds } ?: false }
+    val devices = (listOfNotNull(hereMacId) + macs.keys + groups.map { it.macId ?: HERE }).distinct().map { id ->
+        HomeDevice(
+            id = id,
+            name = macs[id]?.name ?: "This computer",
+            isHere = hereMacId == null || id == hereMacId,
+            isOffline = isMacOffline(id),
+            // Projects that need the owner, then those that work, then the rest; by name within. Opening or putting off
+            // what is finished moves no project.
+            groups = groups.filter { (it.macId ?: HERE) == id }.sortedWith(
+                compareBy<HomeGroup> { g ->
+                    g.terms.minOfOrNull { if (it.state == OtStateKind.Later || it.state == OtStateKind.Seen) OtStateKind.Done.ordinal else it.state.ordinal } ?: Int.MAX_VALUE
+                }.thenBy { it.name.lowercase() },
+            ),
+        )
+    }.sortedWith(compareBy({ !it.isHere }, { it.name.lowercase() }))
     // What waits on the owner waits whether its tab is open or not.
-    val terms = projects.flatMap { it.terms } + projects.flatMap { p -> p.groups.flatMap { it.hiddenTerms } }
-    val asks = terms.filter { it.state in setOf(OtStateKind.Perm, OtStateKind.Ask, OtStateKind.Fail) }.sortedBy { it.state.ordinal }
+    val terms = devices.flatMap { it.terms } + devices.flatMap { d -> d.groups.flatMap { it.hiddenTerms } }
+    val asks = terms.filter { it.state in setOf(OtStateKind.Perm, OtStateKind.Ask, OtStateKind.Fail) }.sortedWith(compareBy({ it.computer != null }, { it.state.ordinal }))
     val (putOff, rest) = terms.partition { it.state == OtStateKind.Later }
     val finished = rest.filter { t -> t.sessionId != null && t.state in setOf(OtStateKind.Done, OtStateKind.Seen) && lookKey(t) !in seen }
     val looks = finished.sortedByDescending { it.waitsSince }.map { it.toLook(OtStateKind.Term) } +
         putOff.sortedByDescending { it.waitsSince }.map { it.toLook(OtStateKind.Later) }
     val computers = macs.map { (id, mac) ->
         val load = loads[id]
-        val isOffline = if (id == hereMacId) !isConnected else nowMs - mac.lastSeenAt >= OFFLINE_AFTER.inWholeMilliseconds
+        val isOffline = isMacOffline(id)
         val slot = load?.slot ?: resources[id]?.build
         HomeComputer(
             id = id,
@@ -291,13 +339,14 @@ fun Board.toHome(
                 macId = macId,
                 sessionId = sessionId,
                 title = a.name ?: a.result?.lineSequence()?.firstOrNull()?.take(80) ?: "Claude",
-                where = a.repo?.let { "${it.hub} ${groupName(it.name, it.path)}" } ?: "",
+                where = a.repo?.let { "${it.hub} ${repoPart(it.name, it.path)}" } ?: "",
                 result = a.result,
                 closedAt = a.closed ?: a.opened ?: 0L,
+                project = a.repo?.hub,
             )
         }
     }.sortedByDescending { it.closedAt }
-    return HomeData(projects, asks, looks, computers, accounts, closed, hereMacId, accountsOn)
+    return HomeData(devices, asks, looks, computers, accounts, closed, hereMacId, accountsOn)
 }
 
 /**
@@ -343,7 +392,8 @@ private fun LiveSessionDto.toTerm(macId: String, sessionId: String, ask: Pair<St
         ask = ask,
         isMidTurn = kind in setOf(OtStateKind.Work, OtStateKind.Pending, OtStateKind.Perm, OtStateKind.Ask),
         tabName = tab?.name,
-        isGuest = tab?.group != null,
+        repo = repo?.let { repoPart(it.name, it.path) },
+        folder = repo?.path ?: cwd.substringBefore(WORKTREES),
     )
 }
 

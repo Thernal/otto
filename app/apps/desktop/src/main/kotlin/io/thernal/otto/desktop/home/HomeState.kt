@@ -11,8 +11,13 @@ import java.util.prefs.Preferences
 
 /** What the middle of the window shows. */
 sealed interface HomePage {
-    /** A group's terminals as tabs. */
+    /** A project's terminal, the one of its rows chosen. */
     data class Group(val key: String) : HomePage
+
+    /** A new agent being written ([HomeState.draft]). */
+    data object NewAgent : HomePage
+
+    data object Settings : HomePage
 
     /** Otto's own terminal. */
     data object Otto : HomePage
@@ -28,8 +33,6 @@ sealed interface HomePage {
 sealed interface MenuTarget {
     data class Group(val key: String) : MenuTarget
 
-    data class Project(val name: String) : MenuTarget
-
     data class Term(val key: String) : MenuTarget
 
     data class Look(val key: String) : MenuTarget
@@ -39,10 +42,11 @@ sealed interface MenuTarget {
 sealed interface HomeMenu {
     val at: IntOffset
 
-    /** The menu of [target]'s row in the column, or of its tab. */
-    data class Row(override val at: IntOffset, val target: MenuTarget, val isTab: Boolean = false) : HomeMenu
+    /** The menu of [target]'s row in the column. */
+    data class Row(override val at: IntOffset, val target: MenuTarget) : HomeMenu
 
-    data class NewAgent(override val at: IntOffset, val groupKey: String) : HomeMenu
+    /** The choices of [part] for the agent being written. */
+    data class Draft(override val at: IntOffset, val part: DraftPart) : HomeMenu
 
     data class OpenProject(override val at: IntOffset) : HomeMenu
 }
@@ -50,15 +54,37 @@ sealed interface HomeMenu {
 /** The terminals the owner asked to close, at least one an agent: the window asks whether to archive them too. */
 data class CloseAsk(val terms: List<HomeTerm>, val groupKey: String?)
 
-/** A name being written where it stands: [name] as [HomeState.names] keeps it, in its tab or in its row of the column. */
-data class HomeEdit(val name: String, val isTab: Boolean = false)
+/** A name being written where it stands, in its row: [name] as [HomeState.names] keeps it. */
+data class HomeEdit(val name: String)
+
+/** What is chosen for a new agent beside its task. */
+enum class DraftPart {
+    Project,
+    Account,
+    Place,
+}
+
+/**
+ * The agent being written: its [task], and the project it opens in — [project] on [macId], in the folder [path].
+ * [account] is `null` until the owner chooses
+ * one, and [isInWorktree] while the daemon decides.
+ */
+data class AgentDraft(
+    val task: String = "",
+    val macId: String? = null,
+    val project: String? = null,
+    val path: String? = null,
+    val account: String? = null,
+    val isInWorktree: Boolean? = null,
+    val isStarting: Boolean = false,
+)
 
 /** A word at the bottom of the window, with what Undo does. */
 data class HomeToast(val text: String, val undo: (() -> Unit)? = null, val id: Long = System.nanoTime())
 
 /**
- * The window's own state: the page, the chosen tab of each group, what is folded, what floats. What the owner arranged
- * (folds, the right column, what they said done) is kept between runs.
+ * The window's own state: the page, the chosen terminal of each project, what is folded, what floats. What the owner
+ * arranged (the projects opened, folds, the right column, what they said done) is kept between runs.
  */
 @Stable
 class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io/thernal/otto/home")) {
@@ -73,8 +99,13 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     /** Where the pointer last pressed, in the window's pixels: a right-button menu opens there. */
     var pointer: IntOffset = IntOffset.Zero
 
-    /** Where the New agent key and the Open a project key are: their menus open under them, from the keyboard too. */
-    var agentKeyAt: IntOffset = IntOffset.Zero
+    /** The agent being written: what was typed stays while the owner looks elsewhere. */
+    var draft by mutableStateOf(AgentDraft())
+
+    /** The agent just started, `macId/sessionId`: its terminal opens once the board has it. */
+    var awaited by mutableStateOf<String?>(null)
+
+    /** Where the Open a project key is: its menu opens under it, from the keyboard too. */
     var projectKeyAt: IntOffset = IntOffset.Zero
 
     var editing by mutableStateOf<HomeEdit?>(null)
@@ -84,6 +115,8 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     /** The archive's search was asked for from the keyboard and has not taken it yet. */
     var isFindAsked by mutableStateOf(false)
     val shells = mutableStateMapOf<String, List<HomeTerm>>()
+
+    /** The projects of this computer the owner opened, each with its folder; they stay until closed. */
     val opened = mutableStateMapOf<String, String>()
     var seen by mutableStateOf(prefs.lines("seen").toSet())
         private set
@@ -106,7 +139,7 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     val sectionShares = mutableStateMapOf<String, Float>()
 
     /**
-     * The owner's own names: `t:` a terminal's key, `g:` a group's, `p:` a project's. An agent's stays here only until
+     * The owner's own names: `t:` a terminal's key, `p:` a project's. An agent's stays here only until
      * the daemon has it ([HomeController.handNames]): every app shows it from there.
      */
     val names = mutableStateMapOf<String, String>()
@@ -115,12 +148,9 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     var hidden by mutableStateOf(prefs.lines("hidden").toSet())
         private set
 
-    /** Rows of the left column chosen together (`t:` a terminal, `l:` a look, `g:` a group), and where a Shift range starts. */
+    /** Rows of the left column chosen together (`t:` a terminal, `l:` a look, `g:` a project), and where a Shift range starts. */
     var picked by mutableStateOf<List<String>>(emptyList())
     var pickFrom: String? = null
-
-    /** Tabs of the group shown chosen together. */
-    var pickedTabs by mutableStateOf<Set<String>>(emptySet())
 
     /** Whether Shift or Command was held when the pointer last pressed. */
     var isShiftPress = false
@@ -137,10 +167,13 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
 
     init {
         prefs.get("sections", "waiting,projects").split(',').filter { it.isNotBlank() }.forEach { openSections[it] = true }
-        prefs.get("projects", "").split('\n').filter { it.isNotBlank() }.forEach { openProjects[it] = true }
+        prefs.get("projects", "").split('\n').filter { it.isNotBlank() }.forEach { openProjects[it.removePrefix("-")] = !it.startsWith('-') }
         prefs.get("shares", "").split(',').mapNotNull { pair ->
             pair.split('=').takeIf { it.size == 2 }?.let { (key, share) -> share.toFloatOrNull()?.let { key to it } }
         }.forEach { (key, share) -> sectionShares[key] = share }
+        prefs.lines("opened").mapNotNull { line ->
+            line.split('\t').takeIf { it.size == 2 }
+        }.forEach { (project, path) -> opened[project] = path }
         prefs.lines("names").mapNotNull { line ->
             line.split('\t').takeIf { it.size == 2 }
         }.forEach { (key, name) -> names[key] = name }
@@ -219,26 +252,6 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         }
     }
 
-    /** A tab's click: as [pick], for the tabs of the group shown. */
-    fun pickTab(key: String, order: List<String>, onAgain: () -> Unit = {}, open: () -> Unit) {
-        val from = pickFrom
-        when {
-            isCommandPress -> {
-                pickedTabs = if (key in pickedTabs) pickedTabs - key else pickedTabs + key
-                pickFrom = key
-            }
-            isShiftPress && from != null && from in order && key in order -> {
-                val (a, b) = order.indexOf(from) to order.indexOf(key)
-                pickedTabs = order.subList(minOf(a, b), maxOf(a, b) + 1).toSet()
-            }
-            else -> {
-                pickedTabs = emptySet()
-                pickFrom = key
-                if (isAgain(key)) onAgain() else open()
-            }
-        }
-    }
-
     private fun isAgain(key: String): Boolean {
         val now = System.currentTimeMillis()
         val last = lastClick
@@ -260,12 +273,35 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         prefs.put("sections", openSections.filterValues { it }.keys.joinToString(","))
     }
 
+    /** Opens [project] of this computer in the column, a terminal of it in [path]. */
+    fun openProject(project: String, path: String) {
+        opened[project] = path
+        prefs.putLines("opened", opened.entries.map { "${it.key}\t${it.value}" })
+    }
+
+    fun closeProject(project: String) {
+        if (opened.remove(project) == null) return
+        prefs.putLines("opened", opened.entries.map { "${it.key}\t${it.value}" })
+    }
+
+    /** Unfolds what [group]'s rows are under, so that the row of the terminal shown is in sight. */
+    fun reveal(group: HomeGroup) {
+        val keys = listOf(deviceFold(group.macId), group.key).filter { openProjects[it] != true }
+        if (keys.isEmpty()) return
+        keys.forEach { openProjects[it] = true }
+        prefs.put("projects", foldLines())
+    }
+
+    /** Whether the project or computer [name] is unfolded: as the owner left it, else as [isActive]. */
     fun isProjectOpen(name: String, isActive: Boolean): Boolean = openProjects[name] ?: isActive
 
     fun toggleProject(name: String, isActive: Boolean) {
         openProjects[name] = !isProjectOpen(name, isActive)
-        prefs.put("projects", openProjects.filterValues { it }.keys.joinToString("\n"))
+        prefs.put("projects", foldLines())
     }
+
+    /** A folded one is kept too, as `-key`: it must not unfold by itself for being active. */
+    private fun foldLines(): String = openProjects.entries.joinToString("\n") { (key, isOpen) -> if (isOpen) key else "-$key" }
 
     fun toggleStats() {
         isStatsShown = !isStatsShown
@@ -290,7 +326,18 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         prefs.putLines("later", later.toList().takeLast(MARKS_KEPT))
     }
 
-    /** A new shell in [group]'s folder, chosen. */
+    /** Opens the page of a new agent, in [group] when it is asked for from there; what was typed before stays. */
+    fun writeAgent(group: HomeGroup? = null) {
+        menu = null
+        if (group != null) {
+            val isSame = draft.project == group.project && draft.macId == group.macId
+            val path = group.terms.firstOrNull { it.key == tabOf[group.key] }?.folder ?: group.path
+            draft = draft.copy(macId = group.macId, project = group.project, path = path, account = draft.account.takeIf { isSame })
+        }
+        page = HomePage.NewAgent
+    }
+
+    /** A new shell in [group], in the folder of the terminal shown there, chosen. */
     fun newShell(group: HomeGroup): HomeTerm {
         shellCount++
         val term = HomeTerm(
@@ -299,16 +346,16 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
             state = io.thernal.otto.core.designsystem.components.ot.OtStateKind.Idle,
             now = "",
             kind = TermKind.Shell,
-            cwd = group.path,
-            branch = group.branch,
+            cwd = group.terms.firstOrNull { it.key == tabOf[group.key] }?.folder ?: group.path,
         )
         shells[group.key] = shells[group.key].orEmpty() + term
         tabOf[group.key] = term.key
         page = HomePage.Group(group.key)
+        reveal(group)
         return term
     }
 
-    /** A shell running [command] in [folder], in the group [groupKey], chosen. */
+    /** A shell running [command] in [folder], in the project [groupKey], chosen. */
     fun newRun(groupKey: String, title: String, folder: String, command: String): HomeTerm {
         shellCount++
         val term = HomeTerm(
@@ -345,3 +392,6 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         const val HALF = 0.5f
     }
 }
+
+/** What a computer's fold is kept by. */
+fun deviceFold(macId: String?): String = "m:" + (macId ?: HERE)

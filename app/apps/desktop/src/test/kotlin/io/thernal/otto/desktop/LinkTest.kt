@@ -1,10 +1,8 @@
 package io.thernal.otto.desktop
 
 import io.thernal.otto.core.daemon.Daemon
-import io.thernal.otto.core.designsystem.components.state.DsState
 import io.thernal.otto.desktop.board.BoardModel
 import io.thernal.otto.desktop.board.BoardState
-import io.thernal.otto.desktop.desk.toDesk
 import java.io.File
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
@@ -16,9 +14,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -27,7 +23,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.datetime.TimeZone
 
 class LinkTest {
     /** A fake daemon: each `subscribe` connection gets the lines [serve] writes for its request; no network anywhere. */
@@ -99,18 +94,13 @@ class LinkTest {
         val model = BoardModel(scope, Daemon(fake.socket))
         model.start()
         withTimeout(10_000) { model.state.first { it.isConnected && it.board.macs.isNotEmpty() } }
-        val zone = TimeZone.UTC
-        val before = model.state.value.toDesk(Instant.fromEpochMilliseconds(System.currentTimeMillis()), zone)
-        assertFalse(before.isOttoTyping)
         val sent = System.nanoTime()
         gate.put(Unit)
-        val row = withTimeout(1_000) {
+        withTimeout(1_000) {
             model.state.first { it.board.assistants.values.any { otto -> otto.state.name == "Working" } }
-                .toDesk(Instant.fromEpochMilliseconds(System.currentTimeMillis()), zone)
         }
         val tookMs = (System.nanoTime() - sent) / 1_000_000
         assertTrue(tookMs < 1_000, "took $tookMs ms")
-        assertEquals(DsState.Working, row.otto.state)
         scope.cancel()
     }
 

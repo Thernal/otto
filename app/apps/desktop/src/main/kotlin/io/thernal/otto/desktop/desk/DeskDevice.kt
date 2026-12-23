@@ -13,7 +13,7 @@ data class DeskDevice(
     val status: String,
     val isOnline: Boolean,
     val mark: String? = null,
-    /** A computer's test phone, as its third line: "Test phone: Pixel 7a", "No test phone connected". */
+    /** A computer's test phone, when one is connected: "Test phone: Pixel 7a". */
     val note: String? = null,
     val canRename: Boolean = false,
     val canRemove: Boolean = false,

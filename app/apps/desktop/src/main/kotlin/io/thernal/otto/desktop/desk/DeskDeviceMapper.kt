@@ -29,7 +29,7 @@ fun BoardState.toDeskDevices(now: Instant): List<DeskDevice> {
             isOnline = isOnline,
             mark = listOfNotNull("This computer".takeIf { isThis }, board.assistants[id]?.ottoMark())
                 .joinToString(" · ").ifEmpty { null },
-            note = mac.testPhone?.let { "Test phone: $it" } ?: "No test phone connected",
+            note = mac.testPhone?.let { "Test phone: $it" },
             canRename = isThis,
             canRemove = !isThis && !isOnline,
         )

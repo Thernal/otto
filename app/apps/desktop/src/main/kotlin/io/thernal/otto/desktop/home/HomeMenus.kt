@@ -17,6 +17,8 @@ import com.composables.icons.lucide.Bot
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Folder
+import com.composables.icons.lucide.FolderPlus
 import com.composables.icons.lucide.GitBranch
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.PanelTop
@@ -24,35 +26,44 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.RotateCcw
 import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Wand
 import com.composables.icons.lucide.X
+import io.thernal.otto.core.daemon.HostOs
 import io.thernal.otto.core.designsystem.components.ot.OtField
 import io.thernal.otto.core.designsystem.components.ot.OtMenu
 import io.thernal.otto.core.designsystem.components.ot.OtMenuEmpty
 import io.thernal.otto.core.designsystem.components.ot.OtMenuItem
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
+import java.awt.FileDialog
+import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.io.File
+import javax.swing.JFileChooser
 
-/** What floats over the window now: a row's menu, the new agent's, the project key's, a new name's field. */
+/** What floats over the window now: a row's menu, a choice for the agent being written, the project key's. */
 @Composable
 fun HomeMenus(data: HomeData, state: HomeState, controller: HomeController, terminals: TermHost, nowMs: Long) {
     val menu = state.menu ?: return
     val dismiss = { state.menu = null }
     when (menu) {
         is HomeMenu.Row -> OtMenu(menu.at, dismiss) { RowItems(menu.target, data, state, controller, terminals) }
-        is HomeMenu.NewAgent -> {
-            val group = data.group(menu.groupKey) ?: return dismiss()
-            OtMenu(menu.at, dismiss, isWide = true) { NewAgentItems(group, data, state, controller) }
+        is HomeMenu.Draft -> OtMenu(menu.at, dismiss, isWide = true) { DraftItems(menu.part, data, state, controller, nowMs) }
+        is HomeMenu.OpenProject -> OtMenu(menu.at, dismiss, isWide = true) {
+            ProjectItems(data, controller, nowMs) { project, path ->
+                state.menu = null
+                state.openProject(project, path)
+                state.page = HomePage.Group(groupKey(data.hereMacId, project))
+            }
         }
-        is HomeMenu.OpenProject -> OtMenu(menu.at, dismiss, isWide = true) { OpenProjectItems(data, state, controller, nowMs) }
     }
 }
 
-/** Writes another name for [name] (`t:`, `g:`, `p:`) where it stands, in its row or in its tab; or gives its own back. */
+/** Writes another name for [name] (`t:`, `p:`) where it stands, in its row; or gives its own back. */
 @Composable
-private fun NameItems(name: String, state: HomeState, isTab: Boolean = false, isNamed: Boolean = name in state.names) {
-    OtMenuItem("Rename", onClick = { state.menu = null; state.editing = HomeEdit(name, isTab) }, icon = Lucide.Pencil)
+private fun NameItems(name: String, state: HomeState, isNamed: Boolean = name in state.names) {
+    OtMenuItem("Rename", onClick = { state.menu = null; state.editing = HomeEdit(name) }, icon = Lucide.Pencil)
     if (isNamed) {
         OtMenuItem("Its own name", onClick = { state.menu = null; state.rename(name, "") }, icon = Lucide.RotateCcw)
     }
@@ -98,12 +109,10 @@ private fun LaterItem(terms: List<HomeTerm>, state: HomeState, end: String? = nu
 
 @Composable
 private fun RowItems(target: MenuTarget, data: HomeData, state: HomeState, controller: HomeController, terminals: TermHost) {
-    val at = state.menu?.at ?: return
     val rowKey = when (target) {
         is MenuTarget.Group -> "g:" + target.key
         is MenuTarget.Term -> "t:" + target.key
         is MenuTarget.Look -> "l:" + target.key
-        is MenuTarget.Project -> null
     }
     if (rowKey != null && rowKey in state.picked && state.picked.size > 1) {
         PickedItems(data, state, controller, terminals)
@@ -112,14 +121,12 @@ private fun RowItems(target: MenuTarget, data: HomeData, state: HomeState, contr
     when (target) {
         is MenuTarget.Group -> {
             val group = data.group(target.key) ?: return
-            OtMenuItem("New terminal", onClick = { state.menu = null; state.newShell(group) }, icon = Lucide.Plus)
-            OtMenuItem("New agent", onClick = { state.menu = HomeMenu.NewAgent(at, group.key) }, icon = Lucide.Bot)
-            // The row stands for the terminal that needs the owner most: what is put off is that one.
-            LaterItem(listOfNotNull(group.top), state)
-            NameItems("g:" + group.key, state)
+            if (group.isHere) OtMenuItem("New terminal", onClick = { state.menu = null; state.newShell(group) }, icon = Lucide.Plus)
+            OtMenuItem("New agent", onClick = { state.writeAgent(group) }, icon = Lucide.Bot)
+            NameItems("p:" + group.project, state)
             if (group.hiddenTerms.isNotEmpty()) {
                 OtMenuItem(
-                    "Open closed tabs",
+                    "Show hidden",
                     onClick = { state.menu = null; state.unhide(group.hiddenTerms.map { it.key }) },
                     icon = Lucide.PanelTop,
                     end = group.hiddenTerms.size.toString(),
@@ -127,49 +134,30 @@ private fun RowItems(target: MenuTarget, data: HomeData, state: HomeState, contr
             }
             if (group.terms.isNotEmpty()) {
                 OtMenuItem(
-                    "Close its tabs",
+                    "Hide its terminals",
                     onClick = { closeGroups(listOf(group), state, terminals) },
                     icon = Lucide.X,
                     isSeparated = true,
                     tooltip = "Its agents keep running",
                 )
+            } else if (group.isHere && group.project in state.opened) {
+                OtMenuItem("Close project", onClick = { closeGroups(listOf(group), state, terminals) }, icon = Lucide.X, isSeparated = true)
             }
             OtMenuItem(
                 "Archive",
-                onClick = { archiveAll(group.terms + group.hiddenTerms, state, terminals, controller, "${group.project} ${group.name}", group.key) },
+                onClick = { archiveAll(group.terms + group.hiddenTerms, state, terminals, controller, group) },
                 icon = Lucide.Archive,
                 isSeparated = group.terms.isEmpty(),
                 tooltip = "Ends its agents, keeps them in the archive",
             )
         }
-        is MenuTarget.Project -> {
-            val project = data.projects.firstOrNull { it.name == target.name } ?: return
-            NameItems("p:" + project.name, state)
-            OtMenuItem("Close its tabs", onClick = { closeGroups(project.groups, state, terminals) }, icon = Lucide.X, isSeparated = true)
-            OtMenuItem(
-                "Archive",
-                onClick = {
-                    val all = project.groups.flatMap { it.terms + it.hiddenTerms }
-                    archiveAll(all, state, terminals, controller, project.label, null, project.groups.map { it.key })
-                },
-                icon = Lucide.Archive,
-            )
-        }
         is MenuTarget.Term -> {
             val term = data.term(target.key) ?: return
             val group = data.groupOf(term.key)
-            if (target.key in state.pickedTabs && state.pickedTabs.size > 1 && group != null) {
-                val terms = group.terms.filter { it.key in state.pickedTabs }
-                LaterItem(terms, state)
-                OtMenuItem("Close ${terms.size} tabs", onClick = { requestClose(terms, group.key, state, terminals) }, icon = Lucide.X)
-                OtMenuItem("Archive ${terms.size}", onClick = { archiveTerms(terms, state, terminals, controller) }, icon = Lucide.Archive)
-                return
-            }
             LaterItem(listOf(term), state)
             NameItems(
                 "t:" + term.key,
                 state,
-                isTab = (state.menu as? HomeMenu.Row)?.isTab == true,
                 isNamed = term.tabName != null || "t:" + term.key in state.names,
             )
             if (term.kind == TermKind.Shell) {
@@ -180,7 +168,7 @@ private fun RowItems(target: MenuTarget, data: HomeData, state: HomeState, contr
                 }
                 MoveItems(term, data, state, controller)
                 OtMenuItem(
-                    "Close tab",
+                    "Hide",
                     onClick = { hideTabs(listOf(term), state, terminals) },
                     icon = Lucide.X,
                     isSeparated = true,
@@ -246,7 +234,7 @@ private fun PickedItems(data: HomeData, state: HomeState, controller: HomeContro
     val agents = terms.filter { it.kind != TermKind.Shell }
     if (terms.isNotEmpty()) {
         OtMenuItem(
-            "Close tabs",
+            "Hide",
             onClick = {
                 clear()
                 terms.filter { it.kind == TermKind.Shell }.forEach { shell ->
@@ -274,7 +262,7 @@ private fun PickedItems(data: HomeData, state: HomeState, controller: HomeContro
     }
 }
 
-/** Closes every tab of [groups]: the shells end, the agents run on with their tabs closed. */
+/** Closes [groups]: their shells end, their agents run on out of sight. */
 private fun closeGroups(groups: List<HomeGroup>, state: HomeState, terminals: TermHost) {
     val terms = groups.flatMap { it.terms }
     val (shells, agents) = terms.partition { it.kind == TermKind.Shell }
@@ -282,7 +270,7 @@ private fun closeGroups(groups: List<HomeGroup>, state: HomeState, terminals: Te
         terminals.close(shell.key)
         state.dropShell(shell.key)
     }
-    groups.forEach { state.opened.remove(it.key) }
+    groups.filter { it.isHere }.forEach { state.closeProject(it.project) }
     if (agents.isNotEmpty()) hideTabs(agents, state, terminals) else state.menu = null
     if ((state.page as? HomePage.Group)?.key in groups.map { it.key }) state.page = HomePage.Otto
 }
@@ -293,104 +281,132 @@ private fun copy(text: String, state: HomeState) {
     state.say("Copied")
 }
 
-/** Ends every terminal of [terms]; the agents go to the archive, the group or project leaves the column. */
-private fun archiveAll(
-    terms: List<HomeTerm>,
-    state: HomeState,
-    terminals: TermHost,
-    controller: HomeController,
-    name: String,
-    groupKey: String?,
-    groupKeys: List<String> = listOfNotNull(groupKey),
-) {
+/** Ends every terminal of [terms]; the agents go to the archive, the project [group] leaves the column. */
+private fun archiveAll(terms: List<HomeTerm>, state: HomeState, terminals: TermHost, controller: HomeController, group: HomeGroup) {
     archiveTerms(terms, state, terminals, controller)
-    groupKeys.forEach { key -> state.opened.remove(key) }
-    if ((state.page as? HomePage.Group)?.key in groupKeys) state.page = HomePage.Otto
-    state.say("$name is in the archive")
+    if (group.isHere) state.closeProject(group.project)
+    if (state.page == HomePage.Group(group.key)) state.page = HomePage.Otto
+    state.say("${group.name} is in the archive")
 }
 
+/** What [part] of the agent being written can be. */
 @Composable
-private fun NewAgentItems(group: HomeGroup, data: HomeData, state: HomeState, controller: HomeController) {
-    var task by remember { mutableStateOf("") }
-    var inWorktree by remember { mutableStateOf(true) }
-    val focus = remember { FocusRequester() }
-    val accounts = data.accounts
-    val first = accounts.firstOrNull { (it.fiveHours ?: 0) < HOT } ?: accounts.firstOrNull()
-    val start = { account: HomeAccount? ->
+private fun DraftItems(part: DraftPart, data: HomeData, state: HomeState, controller: HomeController, nowMs: Long) {
+    val draft = state.draft
+    val choose = { next: AgentDraft ->
         state.menu = null
-        controller.startAgent(group, task, account?.name, inWorktree)
+        state.draft = next
     }
-    OtField(
-        value = task,
-        onValue = { task = it },
-        placeholder = "Task",
-        focusRequester = focus,
-        onEnter = { start(first) },
-        modifier = Modifier.fillMaxWidth().padding(bottom = OtSpace.s4),
-    )
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    if (accounts.isEmpty()) {
-        OtMenuItem("Claude", onClick = { start(null) }, isCurrent = true)
+    when (part) {
+        DraftPart.Project -> ProjectItems(data, controller, nowMs, others = data.groups.filter { !it.isHere }, onOther = { group ->
+            choose(draft.copy(macId = group.macId, project = group.project, path = group.path, account = null))
+        }) { project, path -> choose(draft.copy(macId = data.hereMacId, project = project, path = path, account = null)) }
+        DraftPart.Account -> accountsFor(draft, data).forEach { account ->
+            OtMenuItem(
+                account.name,
+                onClick = { choose(draft.copy(account = account.name)) },
+                meta = account.maker,
+                end = account.fiveHours?.let { "$it%" },
+                isHot = maxOf(account.fiveHours ?: 0, account.week ?: 0) >= HOT,
+                isCurrent = account == chosenAccount(draft, data),
+            )
+        }
+        DraftPart.Place -> {
+            OtMenuItem(
+                "Automatic",
+                onClick = { choose(draft.copy(isInWorktree = null)) },
+                icon = Lucide.Wand,
+                isCurrent = draft.isInWorktree == null,
+                tooltip = "The checkout, or a new worktree when an agent works there already",
+            )
+            OtMenuItem("In a new worktree", onClick = { choose(draft.copy(isInWorktree = true)) }, icon = Lucide.GitBranch, isCurrent = draft.isInWorktree == true)
+            OtMenuItem("In the checkout", onClick = { choose(draft.copy(isInWorktree = false)) }, icon = Lucide.Folder, isCurrent = draft.isInWorktree == false)
+        }
     }
-    accounts.forEach { account ->
-        OtMenuItem(
-            account.maker,
-            onClick = { start(account) },
-            meta = account.name,
-            end = account.fiveHours?.let { "$it%" },
-            isHot = (account.fiveHours ?: 0) >= HOT,
-            isCurrent = account == first,
-        )
-    }
-    OtMenuItem(
-        if (inWorktree) "In a new worktree" else "In the checkout",
-        onClick = { inWorktree = !inWorktree },
-        icon = Lucide.GitBranch,
-        isSeparated = true,
-        tooltip = "Click to start it ${if (inWorktree) "in the checkout" else "in a new worktree"}",
-    )
 }
 
+/** The accounts [draft] can run on: those of its computer. */
+fun accountsFor(draft: AgentDraft, data: HomeData): List<HomeAccount> =
+    data.accountsOn[draft.macId ?: data.hereMacId]?.ifEmpty { null } ?: data.accounts
+
+/** The account [draft] runs on: the one chosen, else the first with room left, else the daemon's own choice. */
+fun chosenAccount(draft: AgentDraft, data: HomeData): HomeAccount? {
+    val accounts = accountsFor(draft, data)
+    return accounts.firstOrNull { it.name == draft.account } ?: accounts.firstOrNull { maxOf(it.fiveHours ?: 0, it.week ?: 0) < HOT }
+}
+
+/**
+ * The projects of this computer, found by [words]; [others], open on other computers, after them; and a folder of the
+ * owner's own, an empty one too: a project is a folder.
+ */
 @Composable
-private fun OpenProjectItems(data: HomeData, state: HomeState, controller: HomeController, nowMs: Long) {
+private fun ProjectItems(
+    data: HomeData,
+    controller: HomeController,
+    nowMs: Long,
+    others: List<HomeGroup> = emptyList(),
+    onOther: (HomeGroup) -> Unit = {},
+    onPick: (project: String, path: String) -> Unit,
+) {
     var words by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val lastAt = data.closed.groupBy { it.where }.mapValues { (_, c) -> c.maxOf { it.closedAt } }
+    val isFound = { text: String -> words.trim().split(' ').all { w -> text.contains(w, ignoreCase = true) } }
     val repos = controller.hubs
-        .map { repo -> repo to groupOfRepo(repo) }
-        .filter { (repo, _) -> words.isBlank() || words.trim().split(' ').all { w -> "${repo.hub} ${repo.name} ${repo.path}".contains(w, ignoreCase = true) } }
-        .sortedByDescending { (_, key) -> lastAt[key.replace('/', ' ')] ?: 0L }
+        .filter { repo -> isFound("${repo.hub} ${repo.name} ${repo.path}") }
+        .sortedByDescending { repo -> lastAt[whereOf(repo)] ?: 0L }
         .take(SHOWN)
-    val open = { repo: HubRepo, key: String ->
-        state.menu = null
-        if (data.group(key) == null) state.opened[key] = repo.path
-        state.page = HomePage.Group(key)
-    }
     OtField(
         value = words,
         onValue = { words = it },
-        placeholder = "Open a project",
+        placeholder = "Find a project",
         icon = Lucide.Search,
         focusRequester = focus,
-        onEnter = { repos.firstOrNull()?.let { (repo, key) -> open(repo, key) } },
+        onEnter = { repos.firstOrNull()?.let { repo -> onPick(repo.hub, repo.path) } },
         modifier = Modifier.fillMaxWidth().padding(bottom = OtSpace.s4),
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
-    if (repos.isEmpty()) OtMenuEmpty(if (controller.hubs.isEmpty()) "No project in the vault's hubs" else "Nothing found")
-    repos.forEachIndexed { index, (repo, key) ->
+    if (repos.isEmpty() && controller.hubs.isNotEmpty()) OtMenuEmpty("Nothing found")
+    repos.forEachIndexed { index, repo ->
         OtMenuItem(
-            key.substringBefore('/'),
-            onClick = { open(repo, key) },
-            meta = key.substringAfter('/'),
-            end = lastAt[key.replace('/', ' ')]?.let { agoOf(it, nowMs) },
+            repo.hub,
+            onClick = { onPick(repo.hub, repo.path) },
+            meta = repoPart(repo.name, repo.path).takeIf { it != repo.hub },
+            end = lastAt[whereOf(repo)]?.let { agoOf(it, nowMs) },
             isCurrent = index == 0,
         )
     }
+    others.filter { isFound("${it.name} ${it.path}") }.forEachIndexed { index, group ->
+        OtMenuItem(group.name, onClick = { onOther(group) }, meta = data.devices.firstOrNull { it.id == group.macId }?.name, isSeparated = index == 0)
+    }
+    OtMenuItem(
+        "Another folder…",
+        onClick = { chooseFolder()?.let { folder -> controller.projectOf(folder).let { (project, path) -> onPick(project, path) } } },
+        icon = Lucide.FolderPlus,
+        isSeparated = true,
+        tooltip = "Any folder, or a new one: it becomes a project here",
+    )
 }
 
-/** A hub repo's group key, as the column groups agents: `hub/name`. */
-private fun groupOfRepo(repo: HubRepo): String =
-    "${repo.hub}/${repo.name.substringAfter(" · ", "").ifBlank { repo.path.trimEnd('/').substringAfterLast('/') }}"
+/** Where [repo] is, as the archive writes it. */
+private fun whereOf(repo: HubRepo): String = "${repo.hub} ${repoPart(repo.name, repo.path)}"
 
+/** The system's folder dialog, which can make a new folder; `null` when the owner turned back. */
+private fun chooseFolder(): File? {
+    if (HostOs.current != HostOs.MacOs) {
+        val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
+        return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+    }
+    // AWT's dialog is macOS's own; this property makes it choose folders.
+    System.setProperty(MAC_FOLDERS, "true")
+    return try {
+        val dialog = FileDialog(null as Frame?, "Choose a folder", FileDialog.LOAD).apply { isVisible = true }
+        dialog.file?.let { File(dialog.directory, it) }
+    } finally {
+        System.setProperty(MAC_FOLDERS, "false")
+    }
+}
+
+private const val MAC_FOLDERS = "apple.awt.fileDialogForDirectories"
 private const val HOT = 85
 private const val SHOWN = 12

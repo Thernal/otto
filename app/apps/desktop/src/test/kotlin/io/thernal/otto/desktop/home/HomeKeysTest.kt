@@ -26,7 +26,7 @@ class HomeKeysTest {
     private val look = HomeLook(key = "look", kind = OtStateKind.Term, title = "finished", line = "", at = 1L, term = finished)
     private val app = group("app", listOf(asking, finished))
     private val mac = group("mac", listOf(working))
-    private val data = HomeData(projects = listOf(HomeProject("Otto", listOf(app, mac))), asks = listOf(asking), looks = listOf(look))
+    private val data = HomeData(devices = listOf(HomeDevice("m", "Home", isHere = true, isOffline = false, groups = listOf(app, mac))), asks = listOf(asking), looks = listOf(look))
     private val terminals = TermHost(colors = { error("no terminal here") }, onEnd = {}, canStart = false)
 
     @AfterTest
@@ -41,6 +41,7 @@ class HomeKeysTest {
         assertEquals(asking.key, state.tabOf[app.key])
         press("row-2")
         assertEquals(finished.key, state.tabOf[app.key])
+        // The two that wait, then the column's terminals: a row that is there twice has one key.
         press("row-4")
         assertEquals(HomePage.Group(mac.key), state.page)
     }
@@ -48,7 +49,7 @@ class HomeKeysTest {
     @Test
     fun `a folded section's rows have no key`() {
         state.openSections[SECTION_WAITING] = false
-        assertEquals(listOf("Otto app", "Otto mac"), entries().filter { it.id.startsWith("row-") }.map { it.label })
+        assertEquals(listOf("asking", "finished", "working"), entries().filter { it.id.startsWith("row-") }.map { it.label })
     }
 
     @Test
@@ -65,7 +66,7 @@ class HomeKeysTest {
     @Test
     fun `no two entries share a chord`() {
         press("row-1")
-        val chords = entries().mapNotNull { it.chord }
+        val chords = (entries() + windowEntries({}, {}, {})).mapNotNull { it.chord }
         assertEquals(chords.distinct(), chords)
     }
 
@@ -130,7 +131,7 @@ class HomeKeysTest {
     @Test
     fun `a name written is kept, an empty one gives the thing its own back`() {
         state.editing = HomeEdit("t:" + finished.key)
-        assertNull(renameOf("t:" + finished.key, state, isTab = true))
+        assertNull(renameOf("t:" + working.key, state))
         assertNotNull(renameOf("t:" + finished.key, state)).onDone("Mine")
         assertEquals("Mine", HomeState(prefs).names["t:" + finished.key])
         assertNull(state.editing)
@@ -148,7 +149,7 @@ class HomeKeysTest {
     private fun term(key: String, kind: OtStateKind) = HomeTerm(key = key, title = key, state = kind, now = "", kind = TermKind.Claude)
 
     private fun group(name: String, terms: List<HomeTerm>) =
-        HomeGroup(key = "Otto/$name", project = "Otto", name = name, path = "~/$name", macId = "m", branch = null, terms = terms)
+        HomeGroup(key = "m/$name", project = name, name = name, path = "~/$name", macId = "m", branch = null, terms = terms)
 
     private companion object {
         val source = Label()

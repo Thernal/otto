@@ -72,21 +72,46 @@ class HomeController(
         }
     }
 
-    /** Starts an agent in [group] on [task], with [account] when the owner chose one, in a worktree or the checkout. */
-    fun startAgent(group: HomeGroup, task: String, account: String?, inWorktree: Boolean) {
+    /**
+     * Starts the agent the owner wrote, on [account]. Its terminal is awaited; what was written stays when the daemon
+     * does not start it.
+     */
+    fun startAgent(draft: AgentDraft, account: String?) {
+        val path = draft.path ?: return
+        val project = draft.project ?: return
+        if (draft.isStarting) return
+        state.draft = draft.copy(isStarting = true)
         val args = buildMap {
-            group.macId?.let { put("macId", it) }
-            put("path", group.path)
-            put("where", if (inWorktree) "worktree" else "checkout")
+            draft.macId?.let { put("macId", it) }
+            put("path", path)
+            draft.isInWorktree?.let { put("where", if (it) "worktree" else "checkout") }
             account?.let { put("account", it) }
-            task.trim().takeIf { it.isNotEmpty() }?.let { put("message", it) }
+            draft.task.trim().takeIf { it.isNotEmpty() }?.let { put("message", it) }
         }
         scope.launch {
             when (val result = command("agentStart", args)) {
-                is CommandResult.Done -> state.say("Started in ${group.project} ${group.name}")
-                is CommandResult.Failed -> state.say("Not started: ${result.reason}")
+                is CommandResult.Done -> {
+                    val session = sessionIn(result.message)
+                    state.awaited = session?.let { "${draft.macId}/$it" }
+                    // Kept for the next: where it opens and how, not what it was asked.
+                    state.draft = draft.copy(task = "")
+                    state.say("Started in ${projectName(project)}")
+                    if (session == null && state.page == HomePage.NewAgent) state.page = HomePage.Otto
+                }
+                is CommandResult.Failed -> {
+                    state.draft = state.draft.copy(isStarting = false)
+                    state.say("Not started: ${result.reason}")
+                }
             }
         }
+    }
+
+    /** The project [folder] is, and its path as the daemon writes it: the hub that holds it, else the folder itself. */
+    fun projectOf(folder: File): Pair<String, String> {
+        val home = System.getProperty("user.home")
+        val path = folder.path.trimEnd('/').let { if (it == home || it.startsWith("$home/")) "~" + it.removePrefix(home) else it }
+        val hub = hubs.filter { path == it.path || path.startsWith(it.path + "/") }.maxByOrNull { it.path.length }
+        return (hub?.hub ?: path) to path
     }
 
     /** Closes [term]'s agent; the daemon archives it first. */
@@ -146,7 +171,7 @@ class HomeController(
         scope.launch {
             when (val result = command("switchAlias", mapOf("macId" to macId, "sessionId" to sessionId, "alias" to account))) {
                 is CommandResult.Done -> {
-                    movedTo(result.message)?.let { state.follow(term.key, "$macId/$it") }
+                    sessionIn(result.message)?.let { state.follow(term.key, "$macId/$it") }
                     state.say("${term.title} goes on in $account")
                 }
                 is CommandResult.Failed -> state.say("Not moved: ${result.reason}")
@@ -154,8 +179,8 @@ class HomeController(
         }
     }
 
-    /** The session that goes on, as the command's output names it. */
-    private fun movedTo(output: String?): String? = runCatching {
+    /** The session a command's output names. */
+    private fun sessionIn(output: String?): String? = runCatching {
         json.parseToJsonElement(output.orEmpty()).jsonObject["sessionId"]?.jsonPrimitive?.contentOrNull
     }.getOrNull()
 
@@ -186,6 +211,7 @@ class HomeController(
                 macId = macId,
                 sessionId = o["sessionId"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
                 title = o["name"]?.jsonPrimitive?.contentOrNull ?: result?.lineSequence()?.firstOrNull()?.take(80) ?: "Claude",
+                project = hub,
                 where = listOfNotNull(hub, repoName?.substringAfter(" · ", "")?.ifBlank { null }).joinToString(" "),
                 result = result,
                 closedAt = o["closed"]?.jsonPrimitive?.longOrNull ?: o["opened"]?.jsonPrimitive?.longOrNull ?: 0L,
@@ -209,10 +235,9 @@ class HomeController(
                 return@launch
             }
             val (configDir, folder) = found
-            val group = data.groups.firstOrNull { "${it.project} ${it.name}" == closed.where }
-                ?: data.groups.firstOrNull { it.path.expandHome() == folder }
-            val key = group?.key ?: closed.where.replaceFirst(' ', '/').ifBlank { "Archive/${closed.title}" }
-            if (group == null) state.opened[key] = folder
+            val project = closed.project ?: projectOf(File(folder)).first
+            val key = groupKey(data.hereMacId, project)
+            if (data.group(key) == null) state.openProject(project, folder)
             val claude = claudeCommand(File(configDir), File(System.getProperty("user.home")))
             state.newRun(key, closed.title, folder, "$claude --resume ${closed.sessionId}")
         }

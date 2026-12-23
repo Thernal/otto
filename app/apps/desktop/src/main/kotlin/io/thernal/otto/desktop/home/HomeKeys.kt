@@ -14,10 +14,11 @@ import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.GitBranch
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageSquare
+import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.PanelRight
 import com.composables.icons.lucide.PanelTop
 import com.composables.icons.lucide.Pencil
-import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.SquareTerminal
 import com.composables.icons.lucide.X
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
@@ -86,7 +87,7 @@ private fun fileEntries(
             menu = DeskMenu.File,
             run = { group?.let(state::newShell) },
             chord = HomeChords.NewTerminal,
-            isEnabled = group != null,
+            isEnabled = group?.isHere == true,
         ),
         DeskEntry(
             id = "new-agent",
@@ -94,9 +95,8 @@ private fun fileEntries(
             icon = Lucide.Bot,
             group = DeskGroup.Do,
             menu = DeskMenu.File,
-            run = { group?.let { state.menu = HomeMenu.NewAgent(at = state.agentKeyAt, groupKey = it.key) } },
+            run = { state.writeAgent(group) },
             chord = HomeChords.NewAgent,
-            isEnabled = group != null,
         ),
         DeskEntry(
             id = "open-project",
@@ -109,7 +109,7 @@ private fun fileEntries(
         ),
         DeskEntry(
             id = "close-tab",
-            label = "Close tab",
+            label = "Close terminal",
             icon = Lucide.X,
             group = DeskGroup.Do,
             menu = DeskMenu.File,
@@ -129,7 +129,7 @@ private fun fileEntries(
         ),
         DeskEntry(
             id = "closed-tabs",
-            label = "Open closed tabs",
+            label = "Show hidden terminals",
             icon = Lucide.PanelTop,
             group = DeskGroup.Do,
             menu = DeskMenu.File,
@@ -140,7 +140,7 @@ private fun fileEntries(
     )
 }
 
-/** What is done to the tab shown, and the way to the others. */
+/** What is done to the terminal shown, and the way to its project's others. */
 private fun tabEntries(
     group: HomeGroup?,
     shown: HomeTerm?,
@@ -193,17 +193,23 @@ private fun tabEntries(
         ),
         DeskEntry(
             id = "rename",
-            label = "Rename tab",
+            label = "Rename terminal",
             icon = Lucide.Pencil,
             group = DeskGroup.Do,
             menu = DeskMenu.Actions,
-            run = { shown?.let { state.editing = HomeEdit(name = "t:" + it.key, isTab = true) } },
+            run = {
+                if (group != null && shown != null) {
+                    // The name is written in its row, which may be folded away.
+                    state.reveal(group)
+                    state.editing = HomeEdit(name = "t:" + shown.key)
+                }
+            },
             chord = HomeChords.Rename,
             isEnabled = shown != null,
         ),
         DeskEntry(
             id = "next-tab",
-            label = "Next tab",
+            label = "Next terminal",
             icon = Lucide.ArrowRight,
             group = DeskGroup.GoTo,
             menu = DeskMenu.Go,
@@ -213,7 +219,7 @@ private fun tabEntries(
         ),
         DeskEntry(
             id = "previous-tab",
-            label = "Previous tab",
+            label = "Previous terminal",
             icon = Lucide.ArrowLeft,
             group = DeskGroup.GoTo,
             menu = DeskMenu.Go,
@@ -303,3 +309,39 @@ private fun viewEntries(
         ),
     )
 }
+
+/** What the application itself does, after the window's own: ⌘W closes a terminal, so the window takes Shift with it. */
+fun windowEntries(
+    onSettings: () -> Unit,
+    onMinimise: () -> Unit,
+    onClose: () -> Unit,
+): List<DeskEntry> = listOf(
+    DeskEntry(
+        id = "go-settings",
+        label = "Settings",
+        icon = Lucide.Settings,
+        group = DeskGroup.GoTo,
+        menu = DeskMenu.Go,
+        run = onSettings,
+        chord = HomeChords.Settings,
+        isSystemKey = true,
+    ),
+    DeskEntry(
+        id = "minimise",
+        label = "Minimise",
+        icon = Lucide.Minus,
+        group = DeskGroup.View,
+        menu = DeskMenu.Window,
+        run = onMinimise,
+        chord = HomeChords.Minimise,
+    ),
+    DeskEntry(
+        id = "close-window",
+        label = "Close the window",
+        icon = Lucide.X,
+        group = DeskGroup.View,
+        menu = DeskMenu.Window,
+        run = onClose,
+        chord = HomeChords.CloseWindow,
+    ),
+)

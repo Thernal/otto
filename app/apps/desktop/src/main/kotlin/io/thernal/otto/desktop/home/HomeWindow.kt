@@ -47,7 +47,8 @@ import kotlinx.coroutines.delay
 /**
  * The window: the left column, the page in the middle, the computers and accounts at the right. [boardState] is what
  * the daemon says; [command] runs a session command through it. [keys] is what a key does here, for the menu bar and the
- * tray, with the application's own [windowEntries] after the window's. [tabs] is what agents ask of its tabs.
+ * tray, with the application's own [windowEntries] after the window's. [tabs] is what agents ask of its terminals;
+ * [settings] is drawn as the Settings page.
  */
 @Composable
 fun HomeWindow(
@@ -60,6 +61,7 @@ fun HomeWindow(
     windowEntries: List<DeskEntry> = emptyList(),
     hold: CommandHold = remember { CommandHold() },
     tabs: WindowTabs? = null,
+    settings: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -100,6 +102,13 @@ fun HomeWindow(
     val shown by rememberUpdatedState(data)
     LaunchedEffect(tabs) {
         tabs?.orders?.collect { order -> tabs.onDone(order, takeOrder(order, shown, state, terminals, tabs.toFront)) }
+    }
+    // The agent just started: its terminal takes the page once the board has it, unless the owner went elsewhere.
+    LaunchedEffect(data, state.awaited) {
+        val term = data.term(state.awaited) ?: return@LaunchedEffect
+        val group = data.groupOf(term.key) ?: return@LaunchedEffect
+        state.awaited = null
+        if (state.page == HomePage.NewAgent || state.page == HomePage.Group(group.key)) openTerm(state, group, term)
     }
     val entries = homeEntries(data, state, terminals) + windowEntries
     SideEffect { keys.update(entries) }
@@ -143,8 +152,10 @@ fun HomeWindow(
                 when (val page = state.page) {
                     HomePage.Otto -> OttoPage(state, terminals)
                     HomePage.Trees -> TreesPage(controller, data, state)
+                    HomePage.NewAgent -> NewAgentPage(data, state, controller)
+                    HomePage.Settings -> settings()
                     is HomePage.Look -> data.looks.firstOrNull { it.key == page.key }?.let { LookPage(it, data, state) } ?: OttoPage(state, terminals)
-                    is HomePage.Group -> data.group(page.key)?.let { GroupPage(it, data, state, controller, terminals) } ?: OttoPage(state, terminals)
+                    is HomePage.Group -> data.group(page.key)?.let { GroupPage(it, data, state, terminals) } ?: OttoPage(state, terminals)
                 }
             }
             AnimatedVisibility(
@@ -201,9 +212,8 @@ private fun WindowKeys(state: HomeState, keys: HomeKeys, hold: CommandHold) {
             if (event.id == KeyEvent.KEY_TYPED) return@KeyEventDispatcher isTaken
             if (event.id != KeyEvent.KEY_PRESSED) return@KeyEventDispatcher false
             isTaken = false
-            if (event.keyCode == KeyEvent.VK_ESCAPE && (state.picked.isNotEmpty() || state.pickedTabs.isNotEmpty()) && state.menu == null) {
+            if (event.keyCode == KeyEvent.VK_ESCAPE && state.picked.isNotEmpty() && state.menu == null) {
                 state.picked = emptyList()
-                state.pickedTabs = emptySet()
                 return@KeyEventDispatcher false
             }
             if (state.isBusyWithKeys) return@KeyEventDispatcher false

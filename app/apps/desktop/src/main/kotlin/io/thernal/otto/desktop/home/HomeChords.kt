@@ -26,6 +26,8 @@ object HomeChords {
     val Find = letter(Key.F, isShift = true)
     val Trees = letter(Key.G, isShift = true)
     val Otto = DeskChord(Key.Zero)
+    val Settings = DeskChord(Key.Comma)
+    val Minimise = letter(Key.M)
     val NextTab = tabStep(Key.DirectionRight)
     val PreviousTab = tabStep(Key.DirectionLeft)
     private val digits = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
@@ -33,7 +35,7 @@ object HomeChords {
     /** ⌘1 to ⌘9: the first rows of the left column, as they stand. */
     val Rows = digits.map { DeskChord(it) }
 
-    /** ⌃1 to ⌃9: the tabs of the group shown. */
+    /** ⌃1 to ⌃9: the terminals of the project shown. */
     val Tabs = digits.map { DeskChord(it, isControl = true) }
 
     private fun letter(

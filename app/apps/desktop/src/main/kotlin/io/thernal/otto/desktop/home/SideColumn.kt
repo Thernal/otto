@@ -1,12 +1,17 @@
 package io.thernal.otto.desktop.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +19,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -22,10 +28,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Bot
 import com.composables.icons.lucide.GitBranch
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Settings
 import io.thernal.otto.core.designsystem.components.ot.OtChevron
 import io.thernal.otto.core.designsystem.components.ot.OtField
 import io.thernal.otto.core.designsystem.components.ot.OtFieldSize
@@ -46,7 +55,8 @@ import kotlinx.datetime.TimeZone
 
 /**
  * The left column: Otto, then Waiting, Projects and Archive as sections that fold, the open ones sharing the height
- * as the owner dragged it; Worktrees one line at the bottom. Rows are picked together with Command or Shift.
+ * as the owner dragged it; Worktrees and Settings a line each at the bottom. Projects is a tree: a computer (when there are several),
+ * its projects, a project's terminals. Rows are picked together with Command or Shift.
  */
 @Composable
 fun SideColumn(
@@ -72,13 +82,13 @@ fun SideColumn(
             isSelected = state.page == HomePage.Otto,
             modifier = Modifier.padding(horizontal = OtSpace.s8).otKeyHint(HomeChords.Otto.label(), OtKeyHintPlace.End),
         )
-        val groups = shownProjects(data, state)
-        val order = waitingRows(data) + projectRows(groups, data, state)
+        val devices = shownDevices(data, state)
+        val order = waitingRows(data) + projectRows(devices, state)
         val keys = rowsShown(data, state).zip(HomeChords.Rows) { row, chord -> row to chord.label() }.toMap()
         SectionStack(
             sections = listOf(
                 StackSection(SECTION_WAITING, state.isOpen(SECTION_WAITING), { WaitingHead(data, state) }, { WaitingBody(data, state, nowMs, order, keys) }),
-                StackSection(SECTION_PROJECTS, state.isOpen(SECTION_PROJECTS), { ProjectsHead(groups, state) }, { ProjectsBody(groups, data, state, order, keys) }),
+                StackSection(SECTION_PROJECTS, state.isOpen(SECTION_PROJECTS), { ProjectsHead(devices, state) }, { ProjectsBody(devices, state, order, keys) }),
                 StackSection(SECTION_ARCHIVE, state.isOpen(SECTION_ARCHIVE), { ArchiveHead(state) }, { ArchiveBody(data, state, controller, nowMs) }),
             ),
             shares = state.sectionShares,
@@ -87,39 +97,59 @@ fun SideColumn(
             modifier = Modifier.weight(1f).padding(top = OtSpace.s8),
         )
         val canGo = controller.trees.orEmpty().filter { it.canGo }.sumOf { it.bytes }
-        Box(Modifier.otTopRule(colors.border01).padding(start = OtSpace.s8, end = OtSpace.s8, top = OtSpace.s6, bottom = OtSpace.s8)) {
+        Column(Modifier.otTopRule(colors.border01).padding(start = OtSpace.s8, end = OtSpace.s8, top = OtSpace.s6, bottom = OtSpace.s8)) {
             OtRow(
                 title = "Worktrees",
                 onClick = { state.page = HomePage.Trees },
                 lead = { OtIcon(Lucide.GitBranch) },
                 isSelected = state.page == HomePage.Trees,
                 modifier = Modifier.otKeyHint(HomeChords.Trees.label(), OtKeyHintPlace.End),
-                end = if (canGo > 0) {
-                    { BasicText(sizeOf(canGo), style = OtTheme.type.small.copy(color = colors.content05, fontFeatureSettings = "tnum")) }
-                } else {
-                    null
-                },
+                time = if (canGo > 0) sizeOf(canGo) else null,
+            )
+            OtRow(
+                title = "Settings",
+                onClick = { state.page = HomePage.Settings },
+                lead = { OtIcon(Lucide.Settings) },
+                isSelected = state.page == HomePage.Settings,
+                modifier = Modifier.otKeyHint(HomeChords.Settings.label(), OtKeyHintPlace.End),
             )
         }
     }
 }
 
-/** The projects as the column shows them: a group whose every tab the owner closed is left out, unless it is shown. */
-private fun shownProjects(data: HomeData, state: HomeState): List<HomeProject> =
-    data.projects.map { project ->
-        project.copy(groups = project.groups.filter { g -> g.terms.isNotEmpty() || g.key in state.opened || state.page == HomePage.Group(g.key) })
-    }.filter { it.groups.isNotEmpty() }
+/** The projects as the column shows them: one whose every row the owner closed is left out, unless it is shown. */
+private fun shownDevices(data: HomeData, state: HomeState): List<HomeDevice> = data.devices.map { device ->
+    device.copy(
+        groups = device.groups.filter { g ->
+            g.terms.isNotEmpty() || (g.isHere && g.project in state.opened) || state.page == HomePage.Group(g.key)
+        },
+    )
+}
 
 private fun waitingRows(data: HomeData): List<String> = data.asks.map { "t:" + it.key } + data.looks.map { "l:" + it.key }
 
-private fun projectRows(projects: List<HomeProject>, data: HomeData, state: HomeState): List<String> =
-    projects.filter { state.isProjectOpen(it.name, isActive(it, data)) }.flatMap { p -> p.groups.map { "g:" + it.key } }
+/** The terminals of what is unfolded, and the projects that have none. */
+private fun projectRows(devices: List<HomeDevice>, state: HomeState): List<String> =
+    devices.filter { devices.size == 1 || isUnfolded(it, state) }.flatMap { device ->
+        device.groups.flatMap { group ->
+            when {
+                group.terms.isEmpty() -> listOf("g:" + group.key)
+                isUnfolded(group, device, state) -> group.terms.map { "t:" + it.key }
+                else -> emptyList()
+            }
+        }
+    }
+
+/** Another computer stays folded until the owner opens it: its work is not this one's. */
+private fun isUnfolded(device: HomeDevice, state: HomeState): Boolean = state.isProjectOpen(deviceFold(device.id), device.isHere)
+
+private fun isUnfolded(group: HomeGroup, device: HomeDevice, state: HomeState): Boolean = state.isProjectOpen(group.key, isActive(group, device))
 
 /** The rows the column's open sections hold, from its top: the first nine have a key each. */
 fun rowsShown(data: HomeData, state: HomeState): List<String> {
     val waiting = if (state.isOpen(SECTION_WAITING)) waitingRows(data) else emptyList()
-    val projects = if (state.isOpen(SECTION_PROJECTS)) projectRows(shownProjects(data, state), data, state) else emptyList()
-    return waiting + projects
+    val projects = if (state.isOpen(SECTION_PROJECTS)) projectRows(shownDevices(data, state), state) else emptyList()
+    return (waiting + projects).distinct()
 }
 
 /** What the column calls [row]. */
@@ -128,19 +158,15 @@ fun rowName(row: String, data: HomeData): String {
     return when (row.substringBefore(':')) {
         "t" -> data.term(key)?.title
         "l" -> data.looks.firstOrNull { it.key == key }?.title
-        else -> data.group(key)?.let { "${it.project} ${it.name}" }
+        else -> data.group(key)?.let { it.name }
     }.orEmpty()
 }
 
-private val newStates = setOf(OtStateKind.Perm, OtStateKind.Ask, OtStateKind.Fail, OtStateKind.Done)
-
-/** Opens [row]: the terminal that asks, what waits for a look, or a group's page. */
+/** Opens [row]: a terminal, what waits for a look, or the page of a project with no terminal. */
 fun openRow(row: String, data: HomeData, state: HomeState) {
     val key = row.substringAfter(':')
     val kind = row.substringBefore(':')
     if (kind == "g") {
-        // What the row speaks of, when it is new; else the tab it was left on.
-        data.group(key)?.top?.takeIf { it.state in newStates }?.let { state.tabOf[key] = it.key }
         state.page = HomePage.Group(key)
         return
     }
@@ -152,9 +178,9 @@ fun openRow(row: String, data: HomeData, state: HomeState) {
     }
 }
 
-/** The field in the place of the name [name] while the owner writes another, in a row ([isTab] false) or a tab. */
-fun renameOf(name: String, state: HomeState, isTab: Boolean = false): OtRename? {
-    if (state.editing != HomeEdit(name, isTab)) return null
+/** The field in the place of the name [name] while the owner writes another. */
+fun renameOf(name: String, state: HomeState): OtRename? {
+    if (state.editing != HomeEdit(name)) return null
     return OtRename(
         onDone = { typed ->
             state.editing = null
@@ -164,8 +190,8 @@ fun renameOf(name: String, state: HomeState, isTab: Boolean = false): OtRename? 
     )
 }
 
-private fun isActive(project: HomeProject, data: HomeData): Boolean =
-    project.terms.any { it.state.ordinal <= OtStateKind.Pending.ordinal } || data.projects.size <= OPEN_ALL_UNDER
+private fun isActive(group: HomeGroup, device: HomeDevice): Boolean =
+    group.terms.any { it.state.ordinal <= OtStateKind.Pending.ordinal } || device.groups.size <= OPEN_ALL_UNDER
 
 /** A row's place in the window, so its menu opens where the pointer is. */
 @Composable
@@ -204,7 +230,7 @@ private fun WaitingBody(data: HomeData, state: HomeState, nowMs: Long, order: Li
             val key = "t:" + term.key
             OtRow(
                 title = term.title,
-                line = term.now,
+                line = listOfNotNull(term.computer, term.now.ifBlank { null }).joinToString(" · "),
                 onClick = { state.pick(key, order, onAgain = { state.editing = HomeEdit(key) }) { openRow(key, data, state) } },
                 rename = renameOf(key, state),
                 lead = { OtState(term.state) },
@@ -222,7 +248,7 @@ private fun WaitingBody(data: HomeData, state: HomeState, nowMs: Long, order: Li
             val key = "l:" + look.key
             OtRow(
                 title = look.title,
-                line = look.line,
+                line = listOfNotNull(term?.computer, look.line.ifBlank { null }).joinToString(" · "),
                 time = agoOf(look.at, nowMs),
                 onClick = {
                     state.pick(key, order, onAgain = { if (term != null) state.editing = HomeEdit("t:" + term.key) }) {
@@ -243,9 +269,9 @@ private fun WaitingBody(data: HomeData, state: HomeState, nowMs: Long, order: Li
 }
 
 @Composable
-private fun ProjectsHead(projects: List<HomeProject>, state: HomeState) {
+private fun ProjectsHead(devices: List<HomeDevice>, state: HomeState) {
     val plus = rememberAnchor()
-    val top = OtStateKind.top(projects.flatMap { p -> p.terms.map { it.state } }.filter { it != OtStateKind.Idle })
+    val top = OtStateKind.top(devices.flatMap { d -> d.terms.map { it.state } }.filter { it != OtStateKind.Idle })
     OtSectionHead(
         title = "Projects",
         isOpen = state.isOpen(SECTION_PROJECTS),
@@ -267,51 +293,114 @@ private fun ProjectsHead(projects: List<HomeProject>, state: HomeState) {
 }
 
 @Composable
-private fun ProjectsBody(projects: List<HomeProject>, data: HomeData, state: HomeState, order: List<String>, keys: Map<String, String>) {
-    if (projects.isEmpty()) {
+private fun ProjectsBody(devices: List<HomeDevice>, state: HomeState, order: List<String>, keys: Map<String, String>) {
+    val isHeaded = devices.size > 1
+    if (!isHeaded && devices.all { it.groups.isEmpty() }) {
         Nil("No project open")
         return
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = OtSpace.s8)) {
-        projects.forEach { project ->
-            val isActive = isActive(project, data)
-            val isProjectOpen = state.isProjectOpen(project.name, isActive)
-            item(key = "p:" + project.name) {
-                val anchor = rememberAnchor()
-                val projectTop = OtStateKind.top(project.terms.map { it.state }.filter { it != OtStateKind.Idle })
-                OtRow(
-                    title = project.label,
-                    onClick = { state.toggleProject(project.name, isActive) },
-                    rename = renameOf("p:" + project.name, state),
-                    lead = { OtChevron(isProjectOpen) },
-                    isMedium = true,
-                    end = if (!isProjectOpen && projectTop != null) ({ OtState(projectTop, label = summaryOf(project.terms)) }) else null,
-                    isMarked = (state.menu as? HomeMenu.Row)?.target == MenuTarget.Project(project.name),
-                    onMenu = { local -> state.menu = HomeMenu.Row(anchor.at(local), MenuTarget.Project(project.name)) },
-                    modifier = Modifier.animateItem().anchor(anchor).padding(top = OtSpace.s2),
-                )
+        devices.forEach { device ->
+            if (isHeaded) {
+                item(key = deviceFold(device.id)) { DeviceRow(device, state, Modifier.animateItem()) }
             }
-            if (isProjectOpen) {
-                items(project.groups, key = { "g:" + it.key }) { group ->
-                    val anchor = rememberAnchor()
-                    val top1 = group.top
-                    val key = "g:" + group.key
-                    OtRow(
-                        title = group.name,
-                        line = top1?.let { it.now.ifBlank { it.title } } ?: if (group.hiddenTerms.isEmpty()) "No terminal" else "${group.hiddenTerms.size} closed tabs",
-                        onClick = { state.pick(key, order, onAgain = { state.editing = HomeEdit(key) }) { openRow(key, data, state) } },
-                        rename = renameOf(key, state),
-                        lead = { OtState(top1?.state ?: OtStateKind.Idle) },
-                        isSelected = state.page == HomePage.Group(group.key),
-                        isPicked = key in state.picked,
-                        isMarked = (state.menu as? HomeMenu.Row)?.target == MenuTarget.Group(group.key),
-                        onMenu = { local -> state.menu = HomeMenu.Row(anchor.at(local), MenuTarget.Group(group.key)) },
-                        modifier = Modifier.animateItem().anchor(anchor).padding(start = OtSpace.s12).otKeyHint(keys[key], OtKeyHintPlace.End),
-                    )
+            if (isHeaded && !isUnfolded(device, state)) return@forEach
+            val indent = if (isHeaded) OtSpace.s12 else 0.dp
+            device.groups.forEach { group ->
+                val isOpen = isUnfolded(group, device, state)
+                item(key = "g:" + group.key) {
+                    ProjectRow(group, isOpen, state, order, keys["g:" + group.key], Modifier.animateItem().padding(start = indent, top = OtSpace.s2))
+                }
+                if (isOpen) {
+                    items(group.terms, key = { "in:" + it.key }) { term ->
+                        TermRow(term, group, state, order, keys["t:" + term.key], Modifier.animateItem().padding(start = indent + OtSpace.s12))
+                    }
                 }
             }
         }
     }
+}
+
+/** A computer over its projects. */
+@Composable
+private fun DeviceRow(device: HomeDevice, state: HomeState, modifier: Modifier) {
+    val isOpen = isUnfolded(device, state)
+    OtRow(
+        title = device.name,
+        onClick = { state.toggleProject(deviceFold(device.id), device.isHere) },
+        lead = { OtChevron(isOpen) },
+        time = if (device.isOffline) "offline" else null,
+        isMedium = true,
+        isStale = device.isOffline,
+        end = foldedState(device.terms, isOpen),
+        modifier = modifier.padding(top = OtSpace.s4),
+    )
+}
+
+/** A project over its terminals; under the pointer, the keys that open a terminal or an agent in it. */
+@Composable
+private fun ProjectRow(group: HomeGroup, isOpen: Boolean, state: HomeState, order: List<String>, hint: String?, modifier: Modifier) {
+    val anchor = rememberAnchor()
+    val key = "g:" + group.key
+    val hover = remember { MutableInteractionSource() }
+    val isHovered by hover.collectIsHoveredAsState()
+    OtRow(
+        title = group.name,
+        line = when {
+            group.terms.isNotEmpty() -> null
+            group.hiddenTerms.isEmpty() -> "No terminal"
+            else -> "${group.hiddenTerms.size} hidden"
+        },
+        onClick = {
+            state.pick(key, order, onAgain = { state.editing = HomeEdit("p:" + group.project) }) {
+                if (group.terms.isEmpty()) state.page = HomePage.Group(group.key) else state.toggleProject(group.key, isOpen)
+            }
+        },
+        rename = renameOf("p:" + group.project, state),
+        lead = { OtChevron(isOpen && group.terms.isNotEmpty()) },
+        isMedium = true,
+        isSelected = group.terms.isEmpty() && state.page == HomePage.Group(group.key),
+        isPicked = key in state.picked,
+        isMarked = (state.menu as? HomeMenu.Row)?.target == MenuTarget.Group(group.key),
+        end = if (isHovered) {
+            {
+                if (group.isHere) {
+                    OtIconButton(Lucide.Plus, "New terminal", onClick = { state.newShell(group) }, modifier = Modifier.size(ROW_KEY))
+                }
+                OtIconButton(Lucide.Bot, "New agent", onClick = { state.writeAgent(group) }, modifier = Modifier.size(ROW_KEY))
+            }
+        } else {
+            foldedState(group.terms, isOpen)
+        },
+        onMenu = { local -> state.menu = HomeMenu.Row(anchor.at(local), MenuTarget.Group(group.key)) },
+        modifier = modifier.hoverable(hover).anchor(anchor).otKeyHint(hint, OtKeyHintPlace.End),
+    )
+}
+
+/** A terminal of a project, with its repo's name when the project's terminals work in several. */
+@Composable
+private fun TermRow(term: HomeTerm, group: HomeGroup, state: HomeState, order: List<String>, hint: String?, modifier: Modifier) {
+    val anchor = rememberAnchor()
+    val key = "t:" + term.key
+    OtRow(
+        title = term.title,
+        time = term.repo.takeIf { group.hasRepos },
+        onClick = { state.pick(key, order, onAgain = { state.editing = HomeEdit(key) }) { openTerm(state, group, term) } },
+        rename = renameOf(key, state),
+        lead = { OtState(term.state) },
+        isSelected = isShowing(state, group, term),
+        isPicked = key in state.picked,
+        isMarked = (state.menu as? HomeMenu.Row)?.target == MenuTarget.Term(term.key),
+        tooltip = term.now.ifBlank { null },
+        onMenu = { local -> state.menu = HomeMenu.Row(anchor.at(local), MenuTarget.Term(term.key)) },
+        modifier = modifier.anchor(anchor).otKeyHint(hint, OtKeyHintPlace.End),
+    )
+}
+
+/** What a folded row says of the terminals under it: the state that needs the owner most. */
+private fun foldedState(terms: List<HomeTerm>, isOpen: Boolean): (@Composable RowScope.() -> Unit)? {
+    val top = OtStateKind.top(terms.map { it.state }.filter { it != OtStateKind.Idle })
+    return if (isOpen || top == null) null else ({ OtState(top, label = summaryOf(terms)) })
 }
 
 @Composable
@@ -382,11 +471,12 @@ private fun Nil(text: String) {
     BasicText(text, style = OtTheme.type.body.copy(color = OtTheme.colors.content05), modifier = Modifier.padding(horizontal = OtSpace.s8, vertical = OtSpace.s4))
 }
 
-/** Opens [term] in its [group]: the group's page, that tab (opened again when the owner had closed it). */
+/** Opens [term] in its [group], its row in sight (brought back when the owner had closed it). */
 fun openTerm(state: HomeState, group: HomeGroup, term: HomeTerm) {
     state.unhide(listOf(term.key))
     state.tabOf[group.key] = term.key
     state.page = HomePage.Group(group.key)
+    state.reveal(group)
 }
 
 private fun isShowing(state: HomeState, group: HomeGroup?, term: HomeTerm): Boolean =
@@ -413,3 +503,4 @@ const val SECTION_PROJECTS = "projects"
 const val SECTION_ARCHIVE = "archive"
 private const val OPEN_ALL_UNDER = 3
 private const val ARCHIVE_SHOWN = 200
+private val ROW_KEY = 20.dp

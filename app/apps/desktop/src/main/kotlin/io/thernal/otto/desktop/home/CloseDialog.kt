@@ -30,14 +30,14 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.overlay.api.presentation.dialog.OverlayDialog
 
 /**
- * Asks what closing [ask]'s agents means: their tabs closed, the agents running on (Enter), or the agents ended and
+ * Asks what closing [ask]'s agents means: their rows hidden, the agents running on (Enter), or the agents ended and
  * archived. Esc or a press outside keeps everything as it was. overlay-kit's dialog, in the window's own tree.
  */
 @Composable
 fun CloseDialog(ask: CloseAsk, onCloseTabs: () -> Unit, onArchive: () -> Unit, onCancel: () -> Unit) {
     val colors = OtTheme.colors
     val agents = ask.terms.filter { it.kind != TermKind.Shell }
-    val title = if (ask.terms.size == 1) "Close “${ask.terms.single().title}”?" else "Close ${ask.terms.size} tabs?"
+    val title = if (ask.terms.size == 1) "Close “${ask.terms.single().title}”?" else "Close ${ask.terms.size} terminals?"
     val what = if (agents.size == 1) "The agent" else "The ${agents.size} agents"
     val focus = remember { FocusRequester() }
     OverlayDialog(isVisible = true, onDismissRequest = onCancel, style = otDialogStyle()) {
@@ -59,8 +59,8 @@ fun CloseDialog(ask: CloseAsk, onCloseTabs: () -> Unit, onArchive: () -> Unit, o
         ) {
             BasicText(title, style = OtTheme.type.lead.copy(color = colors.content01))
             BasicText(
-                "$what keep${if (agents.size == 1) "s" else ""} running when only the tab closes: it comes back when it " +
-                    "asks for you, or from the group's menu. Archive ends it and keeps it in the archive.",
+                "$what keep${if (agents.size == 1) "s" else ""} running when only hidden: " +
+                    "Waiting shows when it asks for you, and its project's menu brings it back. Archive ends it and keeps it in the archive.",
                 style = OtTheme.type.body.copy(color = colors.content03),
             )
             Row(
@@ -71,7 +71,7 @@ fun CloseDialog(ask: CloseAsk, onCloseTabs: () -> Unit, onArchive: () -> Unit, o
                 OtButton("Cancel", onClick = onCancel, emphasis = OtEmphasis.Ghost)
                 Spacer(Modifier.weight(1f))
                 OtButton("Archive", onClick = onArchive, emphasis = OtEmphasis.Secondary, tooltip = "Ends the agent, keeps it in the archive")
-                OtButton("Close tab", onClick = onCloseTabs, emphasis = OtEmphasis.Primary, tooltip = "Enter")
+                OtButton("Hide", onClick = onCloseTabs, emphasis = OtEmphasis.Primary, tooltip = "Enter")
             }
         }
     }

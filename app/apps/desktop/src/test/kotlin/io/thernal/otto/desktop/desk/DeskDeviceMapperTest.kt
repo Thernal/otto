@@ -50,7 +50,7 @@ class DeskDeviceMapperTest {
     }
 
     @Test
-    fun `a computer says its test phone, or that none is connected`() {
+    fun `a computer says its test phone when one is connected`() {
         val withPhone = state.copy(
             board = state.board.copy(
                 macs = state.board.macs + ("m3" to state.board.macs.getValue("m3").copy(testPhone = "Pixel 7a")),
@@ -58,8 +58,7 @@ class DeskDeviceMapperTest {
         )
         val devices = withPhone.toDeskDevices(now).associateBy { it.name }
         assertEquals("Test phone: Pixel 7a", devices.getValue("Brave Lynx").note)
-        assertEquals("No test phone connected", devices.getValue("Quiet Heron").note)
-        assertEquals("No test phone connected", devices.getValue("Amber Fox").note)
+        assertEquals(null, devices.getValue("Quiet Heron").note)
         assertEquals(null, devices.getValue("Kitchen phone").note)
     }
 
@@ -86,8 +85,7 @@ class DeskDeviceMapperTest {
 
     @Test
     fun `no text of the settings says Mac`() {
-        val rows = deskAboutSection(DeskState()).rows.flatMap { listOf(it.title, it.text) }
-        val devices = state.toDeskDevices(now).flatMap { listOfNotNull(it.detail, it.status, it.mark) }
-        assertTrue((rows + devices).none { Regex("\\bMac\\b").containsMatchIn(it) })
+        val devices = state.toDeskDevices(now).flatMap { listOfNotNull(it.detail, it.status, it.mark, it.note) }
+        assertTrue(devices.none { Regex("\\bMac\\b").containsMatchIn(it) })
     }
 }

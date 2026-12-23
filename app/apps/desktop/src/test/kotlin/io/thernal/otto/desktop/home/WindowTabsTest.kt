@@ -71,22 +71,13 @@ class WindowTabsTest {
     }
 
     @Test
-    fun `a tab put in another group is shown there and does not make it busy`() {
-        val moved = session().copy(state = LiveState.Working, tab = AgentTabDto(group = AgentRepoDto("Atlas", "Atlas · server", "~/Atlas/server")))
-        val group = home(moved).groups.single()
-        assertEquals(Triple("Atlas", "server", "~/Atlas/server"), Triple(group.project, group.name, group.path))
-        assertEquals(false, group.isBusy)
-        assertEquals(true, home(session().copy(state = LiveState.Working)).groups.single().isBusy)
-    }
-
-    @Test
     fun `an agent brings a tab to the front and closes it, and hears why not`() {
         var fronts = 0
         val take = { action: TabOrder.Action, id: String ->
             takeOrder(TabOrder(1, action, "mac", id), home(session()), state, terminals) { fronts++ }
         }
         assertNull(take(TabOrder.Action.Focus, "one"))
-        assertEquals(Triple(HomePage.Group("Otto/app"), "mac/one", 1), Triple(state.page, state.tabOf["Otto/app"], fronts))
+        assertEquals(Triple(HomePage.Group("mac/Otto"), "mac/one", 1), Triple(state.page, state.tabOf["mac/Otto"], fronts))
         assertNull(take(TabOrder.Action.Close, "one"))
         assertEquals(setOf("mac/one"), state.hidden)
         assertEquals("its tab is closed already", take(TabOrder.Action.Close, "one"))

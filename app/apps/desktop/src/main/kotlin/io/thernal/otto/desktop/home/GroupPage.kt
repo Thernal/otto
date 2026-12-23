@@ -41,8 +41,6 @@ import io.thernal.otto.core.designsystem.components.ot.OtEmphasis
 import io.thernal.otto.core.designsystem.components.ot.OtIconButton
 import io.thernal.otto.core.designsystem.components.ot.OtState
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
-import io.thernal.otto.core.designsystem.components.ot.OtTab
-import io.thernal.otto.core.designsystem.components.ot.OtTabs
 import io.thernal.otto.core.designsystem.components.ot.OtText
 import io.thernal.otto.core.designsystem.components.ot.otBottomRule
 import io.thernal.otto.core.designsystem.components.ot.otKeyHint
@@ -63,7 +61,7 @@ fun StatsKey(state: HomeState) {
     )
 }
 
-/** The tab of [group] shown: the one chosen, else the one that needs the owner most. */
+/** The terminal of [group] shown: the one chosen, else the one that needs the owner most. */
 fun shownTab(group: HomeGroup, state: HomeState): HomeTerm? = group.terms.firstOrNull { it.key == state.tabOf[group.key] } ?: group.top
 
 /** The terminal at the right of the one shown, when two stand side by side. */
@@ -81,22 +79,21 @@ fun toggleSplit(group: HomeGroup, state: HomeState) {
 }
 
 /**
- * A group's page: its terminals as tabs, a new terminal and a new agent beside them, the branch, Done when the shown
- * terminal waits for a look, side by side when there are two; under it the chosen terminal, plain.
+ * A project's page: the terminal chosen in the column, plain, under a bar with its name, Later and Done when they mean
+ * something, and the keys that open another; two stand side by side when asked.
  */
 @Composable
 fun GroupPage(
     group: HomeGroup,
     data: HomeData,
     state: HomeState,
-    controller: HomeController,
     terminals: TermHost,
     modifier: Modifier = Modifier,
 ) {
     val current = shownTab(group, state)
     val second = secondTab(group, state)
     val look = current?.let { t -> data.looks.firstOrNull { it.term?.key == t.key } }
-    // The tab shown stays the one shown when another comes to need the owner more.
+    // The terminal shown stays the one shown when another comes to need the owner more.
     LaunchedEffect(group.key, current?.key) {
         if (current != null) state.tabOf[group.key] = current.key
     }
@@ -104,53 +101,20 @@ fun GroupPage(
     Column(modifier.fillMaxSize()) {
         OtBar {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                val order = group.terms.map { it.key }
-                OtTabs(
-                    tabs = group.terms.map { OtTab(it.key, it.title, it.state) },
-                    selected = current?.key,
-                    onSelect = { key ->
-                        state.pickTab(key, order, onAgain = { state.editing = HomeEdit("t:$key", isTab = true) }) { state.tabOf[group.key] = key }
-                    },
-                    keysOf = { index -> HomeChords.Tabs.getOrNull(index)?.label() },
-                    renamed = state.editing?.takeIf { it.isTab }?.name?.removePrefix("t:"),
-                    rename = state.editing?.let { renameOf(it.name, state, isTab = true) },
-                    onClose = { key -> requestClose(tabsToClose(key, group, state), group.key, state, terminals) },
-                    onMenu = { key, _ -> state.menu = HomeMenu.Row(state.pointer, MenuTarget.Term(key), isTab = true) },
-                    marked = ((state.menu as? HomeMenu.Row)?.target as? MenuTarget.Term)?.key,
-                    picked = state.pickedTabs,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                OtIconButton(
-                    Lucide.Plus,
-                    "New terminal",
-                    onClick = { state.newShell(group) },
-                    tooltip = HomeChords.NewTerminal.after("New terminal"),
-                    modifier = Modifier.otKeyHint(HomeChords.NewTerminal.label()),
-                )
-                Box(
-                    Modifier.onGloballyPositioned {
-                        val at = it.positionInWindow()
-                        state.agentKeyAt = IntOffset(at.x.toInt(), at.y.toInt() + it.size.height)
-                    },
-                ) {
-                    OtIconButton(
-                        Lucide.Bot,
-                        "New agent",
-                        onClick = { state.menu = HomeMenu.NewAgent(state.agentKeyAt, group.key) },
-                        isOn = state.menu is HomeMenu.NewAgent,
-                        tooltip = HomeChords.NewAgent.after("New agent"),
-                        modifier = Modifier.otKeyHint(HomeChords.NewAgent.label()),
-                    )
+                if (current != null) {
+                    Box(Modifier.padding(start = OtSpace.s8)) { OtState(current.state) }
                 }
+                OtBarTitle(current?.title ?: group.name, Modifier.weight(1f, fill = false))
+                val where = listOfNotNull(current?.computer, group.name.takeIf { current != null }, current?.repo?.takeIf { group.hasRepos })
+                if (where.isNotEmpty()) OtBarMeta(where.joinToString(" · "), isMono = false)
             }
             (current?.branch ?: group.branch)?.let { OtBarMeta(it, Modifier.widthIn(max = BRANCH_MAX)) }
             if (group.hiddenTerms.isNotEmpty()) {
-                val count = group.hiddenTerms.size
                 OtButton(
-                    if (count == 1) "1 closed tab" else "$count closed tabs",
+                    "${group.hiddenTerms.size} hidden",
                     onClick = { state.unhide(group.hiddenTerms.map { it.key }) },
                     emphasis = OtEmphasis.Ghost,
-                    tooltip = HomeChords.ClosedTabs.after("Open again: " + group.hiddenTerms.joinToString { it.title }),
+                    tooltip = HomeChords.ClosedTabs.after("Show again: " + group.hiddenTerms.joinToString { it.title }),
                     modifier = Modifier.otKeyHint(HomeChords.ClosedTabs.label()),
                 )
             }
@@ -184,16 +148,28 @@ fun GroupPage(
                     modifier = Modifier.otKeyHint(HomeChords.SideBySide.label()),
                 )
             }
+            if (group.isHere) {
+                OtIconButton(
+                    Lucide.Plus,
+                    "New terminal",
+                    onClick = { state.newShell(group) },
+                    tooltip = HomeChords.NewTerminal.after("New terminal"),
+                    modifier = Modifier.otKeyHint(HomeChords.NewTerminal.label()),
+                )
+            }
+            OtIconButton(
+                Lucide.Bot,
+                "New agent",
+                onClick = { state.writeAgent(group) },
+                tooltip = HomeChords.NewAgent.after("New agent"),
+                modifier = Modifier.otKeyHint(HomeChords.NewAgent.label()),
+            )
             StatsKey(state)
         }
         if (current == null) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(OtSpace.s8, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                OtButton("New terminal", onClick = { state.newShell(group) }, emphasis = OtEmphasis.Primary)
-                OtButton(
-                    "New agent",
-                    onClick = { state.menu = HomeMenu.NewAgent(state.agentKeyAt, group.key) },
-                    emphasis = OtEmphasis.Secondary,
-                )
+                OtButton("New agent", onClick = { state.writeAgent(group) }, emphasis = OtEmphasis.Primary)
+                if (group.isHere) OtButton("New terminal", onClick = { state.newShell(group) }, emphasis = OtEmphasis.Secondary)
             }
             return@Column
         }
@@ -224,7 +200,7 @@ fun GroupPage(
                         terminals,
                         Modifier.weight(1f).fillMaxWidth(),
                         isFocused = index == 0 && state.editing == null,
-                        isHere = term.macId == null || data.hereMacId == null || term.macId == data.hereMacId,
+                        isHere = group.isHere,
                     )
                 }
             }
@@ -277,10 +253,10 @@ private fun specOf(term: HomeTerm, group: HomeGroup): TermSpec? = when (term.kin
     else -> term.sessionId?.let(PaneBook::paneOf)?.let { (socket, pane) -> TermSpec.Pane(term.title, socket, pane) }
 }
 
-/** The tabs a close of [key] means: the tabs picked together when it is one of them, else [key]'s alone. */
+/** The terminals a close of [key] means: those of [group] picked together when it is one of them, else [key]'s alone. */
 fun tabsToClose(key: String, group: HomeGroup, state: HomeState): List<HomeTerm> {
-    val keys = if (key in state.pickedTabs) state.pickedTabs else setOf(key)
-    return group.terms.filter { it.key in keys }
+    if ("t:$key" !in state.picked) return group.terms.filter { it.key == key }
+    return group.terms.filter { "t:" + it.key in state.picked }
 }
 
 /** Asks to close [terms]: the shells close at once; when agents are among them, the window asks whether to archive them. */
@@ -291,20 +267,20 @@ fun requestClose(terms: List<HomeTerm>, groupKey: String?, state: HomeState, ter
         terminals.close(shell.key)
         state.dropShell(shell.key)
     }
-    state.pickedTabs = emptySet()
+    state.picked = emptyList()
     if (agents.isNotEmpty()) state.closeAsk = CloseAsk(agents, groupKey)
 }
 
-/** Closes the tabs of [terms]' agents, which run on: a tab comes back when its agent asks, or from its group. */
+/** Takes the rows of [terms]' agents out of the column; they run on, and come back from their project. */
 fun hideTabs(terms: List<HomeTerm>, state: HomeState, terminals: TermHost) {
     state.menu = null
     state.closeAsk = null
     terms.forEach { terminals.close(it.key) }
     val keys = terms.map { it.key }
     state.hide(keys)
-    state.pickedTabs = emptySet()
+    state.picked = emptyList()
     state.say(
-        if (terms.size == 1) "Tab closed: ${terms.single().title} keeps running" else "${terms.size} tabs closed: the agents keep running",
+        if (terms.size == 1) "Hidden: ${terms.single().title} keeps running" else "${terms.size} hidden: the agents keep running",
         undo = { state.unhide(keys) },
     )
 }
@@ -313,7 +289,7 @@ fun hideTabs(terms: List<HomeTerm>, state: HomeState, terminals: TermHost) {
 fun archiveTerms(terms: List<HomeTerm>, state: HomeState, terminals: TermHost, controller: HomeController?) {
     state.menu = null
     state.closeAsk = null
-    state.pickedTabs = emptySet()
+    state.picked = emptyList()
     terms.forEach { term ->
         terminals.close(term.key)
         if (term.kind == TermKind.Shell) state.dropShell(term.key) else controller?.closeAgent(term)
