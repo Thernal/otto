@@ -3,9 +3,12 @@
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt;
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::process::Command;
+use tokio::time::Instant;
 
 /// What a pane shows once the session in it has exited.
 const SHELLS: [&str; 4] = ["zsh", "bash", "sh", "fish"];
@@ -99,11 +102,21 @@ pub struct View {
 }
 
 
-/// So many turns of the wheel go to a program at once, and this long apart: Claude Code moves one line a turn, but takes
-/// more of them in one read for a quick hand and goes further (measured 2026-12-23: 3 moved 3 lines, 5 moved 6, 10 moved
-/// 19).
-const TURNS_AT_ONCE: i32 = 3;
-const TURNS_APART: Duration = Duration::from_millis(8);
+/// Turns of the wheel go to a program this far apart, also those of two commands: Claude Code moves one line a turn, but
+/// takes closer ones, or many in one read, for a quick hand and goes ever further (measured 2026-12-24: 3 turns every
+/// 60 ms moved 3 lines at first and 20 after a second; 24 turns one by one, 30 ms apart, moved 24, two by two 27).
+const TURNS_APART: Duration = Duration::from_millis(30);
+/// With more than this left it is a quick hand: how far it goes matters more than where exactly it stops.
+const FAR: i32 = 20;
+
+/// When the wheel last turned in each pane, by its server's socket and its id.
+static TURNED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
+
+/// How many turns go at once of the `left` ones.
+fn turns_of(left: i32) -> i32 {
+    let most = if left.abs() > FAR { 3 } else { 2 };
+    left.clamp(-most, most)
+}
 
 /// `steps` turns of the wheel (negative: up) at the middle of a pane, as its program reads them: in SGR's encoding, or
 /// in X10's, the button and the place as characters past 32.
@@ -497,12 +510,10 @@ impl Pane {
         if any == 1 || button == 1 || standard == 1 {
             let mut left = steps;
             while left != 0 {
-                let turns = left.clamp(-TURNS_AT_ONCE, TURNS_AT_ONCE);
+                let turns = turns_of(left);
+                tokio::time::sleep_until(self.next_turn()).await;
                 self.tmux(&["send-keys", "-t", &self.id, "-l", &wheel(turns, sgr == 1, cols, rows)]).await?;
                 left -= turns;
-                if left != 0 {
-                    tokio::time::sleep(TURNS_APART).await;
-                }
             }
         } else if full == 1 {
             let count = steps.unsigned_abs().to_string();
@@ -512,6 +523,16 @@ impl Pane {
             return Ok(Some(history));
         }
         Ok(None)
+    }
+
+    /// When the wheel may turn here again; that turn is taken.
+    fn next_turn(&self) -> Instant {
+        let now = Instant::now();
+        let mut turned = TURNED.lock().unwrap_or_else(PoisonError::into_inner);
+        turned.retain(|_, at| *at + TURNS_APART > now);
+        let next = turned.get(&format!("{} {}", self.socket, self.id)).map_or(now, |at| *at + TURNS_APART);
+        turned.insert(format!("{} {}", self.socket, self.id), next);
+        next
     }
 
     async fn shown(&self) -> Shown {
@@ -1097,6 +1118,20 @@ mod tests {
             Part::Key("PPage"),
             Part::Text("\u{1b}"),
         ]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_wheel_never_turns_sooner_than_a_program_takes_line_by_line() {
+        let pane = |id: &str| Pane { socket: "/tmp/a-socket".into(), id: id.into() };
+        let start = Instant::now();
+        // Of one command or of two.
+        let turns: Vec<_> = (0..3).map(|_| pane("%7").next_turn() - start).collect();
+        assert_eq!(turns, [Duration::ZERO, TURNS_APART, TURNS_APART * 2]);
+        assert_eq!(pane("%8").next_turn(), start);
+        tokio::time::sleep(TURNS_APART * 4).await;
+        assert_eq!(pane("%7").next_turn(), Instant::now());
+
+        assert_eq!([1, -1, 5, -20, 21, -50].map(turns_of), [1, -1, 2, -2, 3, -3]);
     }
 
     #[test]
