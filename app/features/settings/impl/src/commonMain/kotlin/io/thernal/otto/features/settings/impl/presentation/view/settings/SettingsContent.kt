@@ -11,27 +11,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import otto.features.settings.impl.generated.resources.Res
-import otto.features.settings.impl.generated.resources.settings_sign_out
-import otto.features.settings.impl.generated.resources.settings_title
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
-import io.thernal.otto.core.designsystem.components.appbar.DsAppBar
+import io.thernal.otto.core.designsystem.components.ot.OtAppBar
+import io.thernal.otto.core.designsystem.components.ot.OtIcon
+import io.thernal.otto.core.designsystem.components.ot.OtRow
 import io.thernal.otto.core.designsystem.components.page.DsPage
-import io.thernal.otto.core.designsystem.components.settingrow.DsSettingRow
-import io.thernal.otto.core.designsystem.components.text.DsText
+import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
-import io.thernal.otto.core.designsystem.foundation.theme.DsTheme
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.AppearanceSection
+import io.thernal.otto.features.settings.impl.presentation.view.settings.components.Ask
+import io.thernal.otto.features.settings.impl.presentation.view.settings.components.AskDialog
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.DevicesSection
-import io.thernal.otto.features.settings.impl.presentation.view.settings.components.RemoveDialog
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.RenameDialog
-import io.thernal.otto.features.settings.impl.presentation.view.settings.components.SoundSection
 import io.thernal.otto.features.settings.impl.presentation.view.settings.contract.SettingsIntent
 import io.thernal.otto.features.settings.impl.presentation.view.settings.contract.SettingsState
 import org.jetbrains.compose.resources.stringResource
+import otto.features.settings.impl.generated.resources.Res
+import otto.features.settings.impl.generated.resources.settings_remove
+import otto.features.settings.impl.generated.resources.settings_remove_text
+import otto.features.settings.impl.generated.resources.settings_remove_title
+import otto.features.settings.impl.generated.resources.settings_sign_out
+import otto.features.settings.impl.generated.resources.settings_sign_out_text
+import otto.features.settings.impl.generated.resources.settings_sign_out_title
+import otto.features.settings.impl.generated.resources.settings_title
 
-/** The three things Settings keeps — Appearance, Sound, Devices — and, under them, signing out of this phone. */
+/** How the phone looks, the owner's computers and phones, and signing out. */
 @Composable
 internal fun SettingsContent(
     state: State<SettingsState>,
@@ -39,49 +44,28 @@ internal fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val screen = state.value
-    val space = DsTheme.space
-
     DsPage(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize()) {
-            DsAppBar {
-                DsText(
-                    text = stringResource(Res.string.settings_title),
-                    modifier = Modifier.weight(1f),
-                    style = DsTheme.typography.heading,
-                )
-            }
+            OtAppBar(title = stringResource(Res.string.settings_title))
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = space.gutter, vertical = space.space8),
-                verticalArrangement = Arrangement.spacedBy(space.space24),
+                    .padding(horizontal = OtSpace.s8, vertical = OtSpace.s8),
+                verticalArrangement = Arrangement.spacedBy(OtSpace.s24),
             ) {
-                AppearanceSection(
-                    theme = screen.theme,
-                    isHueOpen = screen.isHueOpen,
-                    onMode = { mode -> onIntent(SettingsIntent.SetMode(mode)) },
-                    onAccent = { hue -> onIntent(SettingsIntent.SetAccent(hue)) },
-                    onHue = { hue -> onIntent(SettingsIntent.SetHue(hue)) },
-                    onCustom = { onIntent(SettingsIntent.OpenHue) },
-                )
-                SoundSection(
-                    sound = screen.sound,
-                    onInput = { input -> onIntent(SettingsIntent.SetInput(input)) },
-                    onLanguage = { tag -> onIntent(SettingsIntent.SetLanguage(tag)) },
-                    onVoice = { voice -> onIntent(SettingsIntent.SetVoice(voice)) },
-                )
+                AppearanceSection(mode = screen.theme.mode, onMode = { mode -> onIntent(SettingsIntent.SetMode(mode)) })
                 DevicesSection(
                     devices = screen.devices,
                     onRename = { id -> onIntent(SettingsIntent.StartRename(id)) },
                     onRemove = { id -> onIntent(SettingsIntent.AskRemove(id)) },
                     onAdd = { onIntent(SettingsIntent.AddDevice) },
                 )
-                DsSettingRow(
-                    icon = Lucide.LogOut,
+                OtRow(
                     title = stringResource(Res.string.settings_sign_out),
-                    onClick = { onIntent(SettingsIntent.SignOut) },
+                    onClick = { onIntent(SettingsIntent.AskSignOut) },
+                    lead = { OtIcon(icon = Lucide.LogOut) },
                 )
             }
         }
@@ -92,18 +76,35 @@ internal fun SettingsContent(
         onSave = { onIntent(SettingsIntent.SubmitName) },
         onCancel = { onIntent(SettingsIntent.CancelRename) },
     )
-    RemoveDialog(
-        name = screen.removal?.device?.name,
+    val removed = screen.removal?.device?.name
+    AskDialog(
+        ask = removed?.let { name ->
+            Ask(
+                title = stringResource(Res.string.settings_remove_title, name),
+                text = stringResource(Res.string.settings_remove_text),
+                action = stringResource(Res.string.settings_remove),
+            )
+        },
         onConfirm = { onIntent(SettingsIntent.ConfirmRemove) },
         onDismiss = { onIntent(SettingsIntent.CancelRemove) },
+    )
+    AskDialog(
+        ask = if (screen.isLeaving) {
+            Ask(
+                title = stringResource(Res.string.settings_sign_out_title),
+                text = stringResource(Res.string.settings_sign_out_text),
+                action = stringResource(Res.string.settings_sign_out),
+            )
+        } else {
+            null
+        },
+        onConfirm = { onIntent(SettingsIntent.SignOut) },
+        onDismiss = { onIntent(SettingsIntent.CancelSignOut) },
     )
 }
 
 @DsPreview
 @Composable
 private fun Preview() {
-    SettingsContent(
-        state = rememberUpdatedState(SettingsState()),
-        onIntent = {},
-    )
+    SettingsContent(state = rememberUpdatedState(SettingsState()), onIntent = {})
 }

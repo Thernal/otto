@@ -5,6 +5,7 @@ import io.thernal.otto.core.firebase.database.api.data.DatabaseException
 import io.thernal.otto.core.protocol.AgentMoveOutputDto
 import io.thernal.otto.core.protocol.AgentStartOutputDto
 import io.thernal.otto.core.protocol.ArchiveSearchDto
+import io.thernal.otto.core.protocol.FoldersListDto
 import io.thernal.otto.core.protocol.HubsListDto
 import io.thernal.otto.core.protocol.ProtocolJson
 import io.thernal.otto.features.commands.api.domain.model.CommandName
@@ -20,6 +21,7 @@ import io.thernal.otto.features.sessions.api.domain.model.MachineEvent
 import io.thernal.otto.features.sessions.api.domain.model.MachineLoad
 import io.thernal.otto.features.sessions.api.domain.model.MachineResources
 import io.thernal.otto.features.sessions.impl.data.mapper.toAccountLimits
+import io.thernal.otto.features.sessions.impl.data.mapper.toAgentFolders
 import io.thernal.otto.features.sessions.impl.data.mapper.toAgentHub
 import io.thernal.otto.features.sessions.impl.data.mapper.toAgentScreen
 import io.thernal.otto.features.sessions.impl.data.mapper.toArchivedAgent
@@ -35,6 +37,7 @@ import io.thernal.otto.features.sessions.impl.data.mapper.toStartedAgent
 import io.thernal.otto.features.sessions.impl.data.model.HistoryDto
 import io.thernal.otto.features.sessions.impl.data.source.HistoryLocalDataSource
 import io.thernal.otto.features.sessions.impl.data.source.SessionRemoteDataSource
+import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.Agreement
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
@@ -50,6 +53,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 
+@Suppress("TooManyFunctions") // The repository's own functions, each one of its interface.
 class SessionRepositoryImpl(
     private val sessionRemoteDataSource: SessionRemoteDataSource,
     private val commandSharedRepository: CommandSharedRepository,
@@ -256,6 +260,19 @@ class SessionRepositoryImpl(
                 .map { repo -> repo.toAgentHub() }
         } catch (unreadable: SerializationException) {
             throw Failure(message = "The computer's list of repos is unreadable", cause = unreadable)
+        }
+    }
+
+    override suspend fun folders(
+        macId: String,
+        path: String?,
+    ): AgentFolders {
+        val args = path?.let { folder -> mapOf("path" to folder) }.orEmpty()
+        val output = commandSharedRepository.run(macId = macId, name = CommandName.FoldersList, args = args).toOutput()
+        return try {
+            ProtocolJson.decodeFromString(deserializer = FoldersListDto.serializer(), string = output).toAgentFolders()
+        } catch (unreadable: SerializationException) {
+            throw Failure(message = "The computer's list of folders is unreadable", cause = unreadable)
         }
     }
 

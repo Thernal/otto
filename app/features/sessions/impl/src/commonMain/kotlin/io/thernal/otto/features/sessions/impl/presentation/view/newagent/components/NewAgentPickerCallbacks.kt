@@ -6,5 +6,6 @@ import androidx.compose.runtime.Immutable
 internal data class NewAgentPickerCallbacks(
     val onChoose: (Int) -> Unit,
     val onBranch: (String) -> Unit,
+    val onBrowse: () -> Unit,
     val onDismiss: () -> Unit,
 )

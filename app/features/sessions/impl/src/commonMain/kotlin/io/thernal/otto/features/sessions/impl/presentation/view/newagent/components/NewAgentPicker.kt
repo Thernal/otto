@@ -1,34 +1,21 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.newagent.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import otto.features.sessions.impl.generated.resources.Res
-import otto.features.sessions.impl.generated.resources.new_agent_account
-import otto.features.sessions.impl.generated.resources.new_agent_branch
-import otto.features.sessions.impl.generated.resources.new_agent_branch_name
-import otto.features.sessions.impl.generated.resources.new_agent_checkout
-import otto.features.sessions.impl.generated.resources.new_agent_cloned_first
-import otto.features.sessions.impl.generated.resources.new_agent_computer
-import otto.features.sessions.impl.generated.resources.new_agent_model
-import otto.features.sessions.impl.generated.resources.new_agent_not_online
-import otto.features.sessions.impl.generated.resources.new_agent_online
-import otto.features.sessions.impl.generated.resources.new_agent_permission
-import otto.features.sessions.impl.generated.resources.new_agent_picker_close
-import otto.features.sessions.impl.generated.resources.new_agent_place_auto
-import otto.features.sessions.impl.generated.resources.new_agent_place_auto_text
-import otto.features.sessions.impl.generated.resources.new_agent_repo
-import otto.features.sessions.impl.generated.resources.new_agent_worktree
-import otto.features.sessions.impl.generated.resources.new_agent_worktree_text
+import com.composables.icons.lucide.FolderPlus
+import com.composables.icons.lucide.Lucide
 import io.thernal.otto.core.designsystem.components.choices.DsChoice
 import io.thernal.otto.core.designsystem.components.choices.DsChoices
 import io.thernal.otto.core.designsystem.components.choices.DsChoicesCallbacks
 import io.thernal.otto.core.designsystem.components.field.DsTextField
 import io.thernal.otto.core.designsystem.components.field.DsTextFieldKind
+import io.thernal.otto.core.designsystem.components.ot.OtButton
 import io.thernal.otto.core.designsystem.foundation.theme.DsTheme
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartPermissionMode
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartPlace
@@ -39,6 +26,24 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.new_agent_account
+import otto.features.sessions.impl.generated.resources.new_agent_branch
+import otto.features.sessions.impl.generated.resources.new_agent_branch_name
+import otto.features.sessions.impl.generated.resources.new_agent_checkout
+import otto.features.sessions.impl.generated.resources.new_agent_cloned_first
+import otto.features.sessions.impl.generated.resources.new_agent_computer
+import otto.features.sessions.impl.generated.resources.new_agent_model
+import otto.features.sessions.impl.generated.resources.new_agent_not_online
+import otto.features.sessions.impl.generated.resources.new_agent_online
+import otto.features.sessions.impl.generated.resources.new_agent_other_folder
+import otto.features.sessions.impl.generated.resources.new_agent_permission
+import otto.features.sessions.impl.generated.resources.new_agent_picker_close
+import otto.features.sessions.impl.generated.resources.new_agent_place_auto
+import otto.features.sessions.impl.generated.resources.new_agent_place_auto_text
+import otto.features.sessions.impl.generated.resources.new_agent_repo
+import otto.features.sessions.impl.generated.resources.new_agent_worktree
+import otto.features.sessions.impl.generated.resources.new_agent_worktree_text
 
 /** An option's choices, rising above the keys; the branch's take a name of one's own too. */
 @Composable
@@ -59,6 +64,14 @@ internal fun NewAgentPicker(
             callbacks = DsChoicesCallbacks(onSelect = callbacks.onChoose, onEscape = callbacks.onDismiss),
             escapeLabel = stringResource(Res.string.new_agent_picker_close),
         )
+        if (picker.option == NewAgentOption.Repo) {
+            OtButton(
+                label = stringResource(Res.string.new_agent_other_folder),
+                onClick = callbacks.onBrowse,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = DsTheme.space.gutter),
+                icon = Lucide.FolderPlus,
+            )
+        }
         if (picker.option == NewAgentOption.Branch) {
             val branch = remember(state) { derivedStateOf { state.value?.branch.orEmpty() } }
             DsTextField(

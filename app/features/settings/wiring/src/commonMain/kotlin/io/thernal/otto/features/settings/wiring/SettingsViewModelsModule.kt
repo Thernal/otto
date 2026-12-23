@@ -8,7 +8,6 @@ import dev.zacsweers.metro.IntoMap
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.thernal.otto.core.presentation.api.store.StoreFactory
-import io.thernal.otto.core.storage.api.data.SoundPreferences
 import io.thernal.otto.core.storage.api.data.ThemePreferences
 import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
 import io.thernal.otto.features.settings.impl.domain.repository.DeviceRepository
@@ -24,14 +23,12 @@ interface SettingsViewModelsModule {
         fun provideSettingsViewModel(
             storeFactory: StoreFactory,
             themePreferences: ThemePreferences,
-            soundPreferences: SoundPreferences,
             deviceRepository: DeviceRepository,
             authSharedRepository: AuthSharedRepository,
         ): ViewModel {
             return SettingsViewModel(
                 storeFactory = storeFactory,
                 themePreferences = themePreferences,
-                soundPreferences = soundPreferences,
                 deviceRepository = deviceRepository,
                 authSharedRepository = authSharedRepository,
             )

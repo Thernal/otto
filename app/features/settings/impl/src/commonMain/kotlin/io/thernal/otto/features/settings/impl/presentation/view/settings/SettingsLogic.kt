@@ -1,13 +1,5 @@
 package io.thernal.otto.features.settings.impl.presentation.view.settings
 
-import otto.features.settings.impl.generated.resources.Res
-import otto.features.settings.impl.generated.resources.settings_add_desktop_done
-import otto.features.settings.impl.generated.resources.settings_add_desktop_failed
-import otto.features.settings.impl.generated.resources.settings_add_desktop_invalid
-import otto.features.settings.impl.generated.resources.settings_add_desktop_stale
-import otto.features.settings.impl.generated.resources.settings_name_invalid
-import otto.features.settings.impl.generated.resources.settings_remove_failed
-import otto.features.settings.impl.generated.resources.settings_rename_failed
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.presentation.api.logic.Logic
 import io.thernal.otto.core.presentation.api.store.scope.StoreScope
@@ -16,7 +8,6 @@ import io.thernal.otto.core.presentation.api.store.scope.observe
 import io.thernal.otto.core.presentation.api.store.scope.setState
 import io.thernal.otto.core.presentation.api.string.ui
 import io.thernal.otto.core.protocol.DeviceNames
-import io.thernal.otto.core.storage.api.data.SoundPreferences
 import io.thernal.otto.core.storage.api.data.ThemePreferences
 import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
 import io.thernal.otto.features.settings.impl.domain.model.DesktopLink
@@ -31,22 +22,29 @@ import io.thernal.otto.features.settings.impl.presentation.view.settings.contrac
 import io.thernal.otto.features.settings.impl.presentation.view.settings.mapper.toDeviceItem
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.DeviceItem
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.RenameDraft
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
+import otto.features.settings.impl.generated.resources.Res
+import otto.features.settings.impl.generated.resources.settings_add_desktop_done
+import otto.features.settings.impl.generated.resources.settings_add_desktop_failed
+import otto.features.settings.impl.generated.resources.settings_add_desktop_invalid
+import otto.features.settings.impl.generated.resources.settings_add_desktop_stale
+import otto.features.settings.impl.generated.resources.settings_name_invalid
+import otto.features.settings.impl.generated.resources.settings_remove_failed
+import otto.features.settings.impl.generated.resources.settings_rename_failed
 
 /**
- * Appearance and Sound are stored on this phone and read back as they change; Devices are the owner's computers and
+ * Appearance is stored on this phone and read back as it changes; Devices are the owner's computers and
  * phones as the database has them, their ages moving with [ticks]. A name over the limit is refused in the field.
  */
 internal class SettingsLogic(
     private val themePreferences: ThemePreferences,
-    private val soundPreferences: SoundPreferences,
     private val deviceRepository: DeviceRepository,
     private val authSharedRepository: AuthSharedRepository,
     private val clock: Clock = Clock.System,
@@ -56,7 +54,6 @@ internal class SettingsLogic(
 
     override fun Scope.onStart() {
         observe(themePreferences.observe()) { theme -> setState { copy(theme = theme) } }
-        observe(soundPreferences.observe()) { sound -> setState { copy(sound = sound) } }
         observe(combine(deviceRepository.devices(), ticks, ::Pair)) { (devices, now) ->
             setState { copy(devices = devices.map { device -> device.toDeviceItem(now = now) }.toImmutableList()) }
         }
@@ -65,24 +62,6 @@ internal class SettingsLogic(
     override fun Scope.onIntent(intent: SettingsIntent) {
         when (intent) {
             is SettingsIntent.SetMode -> launch { themePreferences.setMode(intent.mode) }
-
-            is SettingsIntent.SetAccent -> {
-                setState { copy(isHueOpen = false) }
-                launch { themePreferences.setAccentHue(intent.hue) }
-            }
-
-            is SettingsIntent.SetHue -> {
-                setState { copy(isHueOpen = true) }
-                launch { themePreferences.setAccentHue(intent.hue) }
-            }
-
-            SettingsIntent.OpenHue -> setState { copy(isHueOpen = true) }
-
-            is SettingsIntent.SetInput -> launch { soundPreferences.setInput(intent.input) }
-
-            is SettingsIntent.SetLanguage -> launch { soundPreferences.setLanguage(intent.tag) }
-
-            is SettingsIntent.SetVoice -> launch { soundPreferences.setVoice(intent.voice) }
 
             is SettingsIntent.StartRename -> startRename(deviceId = intent.deviceId)
 
@@ -106,7 +85,14 @@ internal class SettingsLogic(
 
             is SettingsIntent.AddDesktop -> addDesktop(link = intent.link)
 
-            SettingsIntent.SignOut -> launch { val _ = safeCall { authSharedRepository.signOut() } }
+            SettingsIntent.AskSignOut -> setState { copy(isLeaving = true) }
+
+            SettingsIntent.CancelSignOut -> setState { copy(isLeaving = false) }
+
+            SettingsIntent.SignOut -> {
+                setState { copy(isLeaving = false) }
+                launch { val _ = safeCall { authSharedRepository.signOut() } }
+            }
         }
     }
 

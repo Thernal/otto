@@ -9,25 +9,31 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import io.thernal.otto.core.designsystem.components.ot.OtAppBar
 import io.thernal.otto.core.designsystem.components.page.DsPage
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
-import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentBar
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentInput
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentOptions
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentPicker
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentPickerCallbacks
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentStart
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentThread
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentState
-import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toBarState
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.NewAgentFoldersContent
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toDraft
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toFoldersState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toInputState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toNewsState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toOptionsState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toPickerState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.preview.NewAgentStatePreviewProvider
+import org.jetbrains.compose.resources.stringResource
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.new_agent_title
 
-/** A new agent is a new chat: Otto's word, the options above the input, and the input with Start. */
+/** A new agent: what it is to do, and under it where and how it works, and Start. */
 @Composable
 internal fun NewAgentContent(
     state: State<NewAgentState>,
@@ -35,33 +41,47 @@ internal fun NewAgentContent(
     callbacks: NewAgentCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    val folders = state.toFoldersState()
     DsPage(modifier = modifier) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            NewAgentBar(state = state.toBarState(), onBack = callbacks.onBack)
-            NewAgentThread(
-                state = state.toNewsState(),
-                onRetry = { onIntent(NewAgentIntent.Retry) },
-                modifier = Modifier.weight(1f),
+        if (folders.value.isOpen) {
+            NewAgentFoldersContent(
+                state = folders,
+                onIntent = { intent -> onIntent(NewAgentIntent.Folders(intent = intent)) },
             )
-            NewAgentPicker(
-                state = state.toPickerState(),
-                callbacks = NewAgentPickerCallbacks(
-                    onChoose = { index -> onIntent(NewAgentIntent.Choose(index)) },
-                    onBranch = { name -> onIntent(NewAgentIntent.Branch(name)) },
-                    onDismiss = { onIntent(NewAgentIntent.Dismiss) },
-                ),
-            )
-            NewAgentOptions(
-                state = state.toOptionsState(),
-                onOpen = { option -> onIntent(NewAgentIntent.Open(option)) },
-            )
-            NewAgentInput(
-                state = state.toInputState(),
-                onDraft = { text -> onIntent(NewAgentIntent.Draft(text)) },
-                onStart = { onIntent(NewAgentIntent.Start) },
-                modifier = Modifier.imePadding().navigationBarsPadding(),
-            )
+        } else {
+            NewAgentForm(state = state, onIntent = onIntent, callbacks = callbacks)
         }
+    }
+}
+
+@Composable
+private fun NewAgentForm(
+    state: State<NewAgentState>,
+    onIntent: (NewAgentIntent) -> Unit,
+    callbacks: NewAgentCallbacks,
+) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+        OtAppBar(title = stringResource(Res.string.new_agent_title), onBack = callbacks.onBack)
+        NewAgentThread(state = state.toNewsState(), onRetry = { onIntent(NewAgentIntent.Retry) })
+        NewAgentInput(
+            draft = state.toDraft(),
+            onDraft = { text -> onIntent(NewAgentIntent.Draft(text)) },
+            modifier = Modifier.weight(1f),
+        )
+        NewAgentPicker(
+            state = state.toPickerState(),
+            callbacks = NewAgentPickerCallbacks(
+                onChoose = { index -> onIntent(NewAgentIntent.Choose(index)) },
+                onBranch = { name -> onIntent(NewAgentIntent.Branch(name)) },
+                onBrowse = { onIntent(NewAgentIntent.Browse) },
+                onDismiss = { onIntent(NewAgentIntent.Dismiss) },
+            ),
+        )
+        NewAgentOptions(
+            state = state.toOptionsState(),
+            onOpen = { option -> onIntent(NewAgentIntent.Open(option)) },
+        )
+        NewAgentStart(state = state.toInputState(), onStart = { onIntent(NewAgentIntent.Start) })
     }
 }
 

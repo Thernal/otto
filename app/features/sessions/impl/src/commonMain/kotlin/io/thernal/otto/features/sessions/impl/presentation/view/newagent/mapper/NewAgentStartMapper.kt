@@ -8,6 +8,7 @@ internal fun NewAgentState.toAgentStart(): AgentStart {
     return AgentStart(
         repo = repo?.name,
         path = path.takeIf { repo == null },
+        isNew = isNew && repo == null,
         model = model,
         permissionMode = permissionMode,
         place = place,

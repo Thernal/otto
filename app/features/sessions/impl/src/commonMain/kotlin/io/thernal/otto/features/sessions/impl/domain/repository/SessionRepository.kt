@@ -4,6 +4,7 @@ import io.thernal.otto.features.sessions.api.domain.model.AgentHub
 import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
 import io.thernal.otto.features.sessions.api.domain.model.ArchivedAgent
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
+import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.Agreement
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
@@ -48,6 +49,12 @@ interface SessionRepository : SessionSharedRepository {
 
     /** The repos of the vault's hubs on that computer. */
     suspend fun hubs(macId: String): List<AgentHub>
+
+    /** The folders in the one at [path] of that computer; its home folder's when `null`. */
+    suspend fun folders(
+        macId: String,
+        path: String?,
+    ): AgentFolders
 
     /** Opens an agent on that computer. Throws with the computer's reason when it did not. */
     suspend fun startAgent(

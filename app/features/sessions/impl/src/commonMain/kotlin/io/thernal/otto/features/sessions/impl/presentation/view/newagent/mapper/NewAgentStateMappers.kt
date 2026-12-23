@@ -3,19 +3,14 @@ package io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import io.thernal.otto.core.presentation.api.compose.state.select
-import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentBarState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentInputState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentOptionsState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentPickerState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentState
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.contract.NewAgentFoldersState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentNews
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-
-@Composable
-internal fun State<NewAgentState>.toBarState(): State<NewAgentBarState> {
-    return select { screen -> NewAgentBarState(folder = screen.toFolderName(), model = screen.model) }
-}
 
 @Composable
 internal fun State<NewAgentState>.toNewsState(): State<ImmutableList<NewAgentNews>> {
@@ -54,8 +49,18 @@ internal fun State<NewAgentState>.toOptionsState(): State<NewAgentOptionsState> 
 }
 
 @Composable
+internal fun State<NewAgentState>.toDraft(): State<String> {
+    return select { screen -> screen.draft }
+}
+
+@Composable
+internal fun State<NewAgentState>.toFoldersState(): State<NewAgentFoldersState> {
+    return select { screen -> screen.folders }
+}
+
+@Composable
 internal fun State<NewAgentState>.toInputState(): State<NewAgentInputState> {
     return select { screen ->
-        NewAgentInputState(draft = screen.draft, canStart = screen.canStart, isStarting = screen.isStarting)
+        NewAgentInputState(canStart = screen.canStart, isStarting = screen.isStarting)
     }
 }

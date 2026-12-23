@@ -1,9 +1,8 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.newagent
 
-import otto.features.sessions.impl.generated.resources.Res
-import otto.features.sessions.impl.generated.resources.sessions_not_sent
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.presentation.api.logic.Logic
+import io.thernal.otto.core.presentation.api.logic.slice.Slice
 import io.thernal.otto.core.presentation.api.store.scope.StoreScope
 import io.thernal.otto.core.presentation.api.store.scope.launch
 import io.thernal.otto.core.presentation.api.store.scope.observe
@@ -24,6 +23,9 @@ import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepositor
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentEffect
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentState
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.NewAgentFoldersLogic
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.contract.NewAgentFoldersEffect
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.contract.NewAgentFoldersIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toAgentStart
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toChoiceValues
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toRepos
@@ -37,6 +39,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
  * A new agent's chat: its computer — the one named, else the first online — the repos that computer offers, the
@@ -53,11 +57,23 @@ internal class NewAgentLogic(
 ) : Logic<NewAgentState, NewAgentIntent, NewAgentEffect> {
     private typealias Scope = StoreScope<NewAgentState, NewAgentEffect>
 
+    private val folders = Slice(
+        logic = NewAgentFoldersLogic(sessionRepository = sessionRepository),
+        get = NewAgentState::folders,
+        set = { folders -> copy(folders = folders) },
+        onEffect = { effect: NewAgentFoldersEffect ->
+            when (effect) {
+                is NewAgentFoldersEffect.Chosen -> settle(path = effect.path, isNew = effect.isNew)
+            }
+        },
+    )
+
     private var sessions: List<LiveSession> = emptyList()
     private var loads: List<MachineLoad> = emptyList()
     private var reading: String? = null
 
     override fun Scope.onStart() {
+        folders.attach(this)
         val kept = draftRepository.draft(DRAFT_KEY)
         if (kept.isNotEmpty() && state.draft.isEmpty()) {
             setState { copy(draft = kept) }
@@ -116,6 +132,13 @@ internal class NewAgentLogic(
 
             is NewAgentIntent.Choose -> pick(intent.index)
 
+            NewAgentIntent.Browse -> state.macId?.let { macId ->
+                setState { copy(picker = null) }
+                folders.postIntent(NewAgentFoldersIntent.Open(macId = macId))
+            }
+
+            is NewAgentIntent.Folders -> folders.postIntent(intent.intent)
+
             NewAgentIntent.Dismiss -> setState { copy(picker = null) }
 
             NewAgentIntent.Retry -> {
@@ -143,16 +166,7 @@ internal class NewAgentLogic(
                 choose(value)
             }
 
-            NewAgentOption.Repo -> setState {
-                // The branch and the account belong to the repo they were chosen for.
-                copy(
-                    repo = toRepos().firstOrNull { repo -> repo.path == value },
-                    path = null,
-                    branch = "",
-                    place = AgentStartPlace.Auto,
-                    account = null,
-                )
-            }
+            NewAgentOption.Repo -> settle(path = value, isNew = false)
 
             NewAgentOption.Model -> setState { copy(model = AgentStartModel.valueOf(value)) }
 
@@ -174,6 +188,25 @@ internal class NewAgentLogic(
         }
     }
 
+    /** The agent works at [path]: a hub's repo when one is there. */
+    private fun Scope.settle(
+        path: String,
+        isNew: Boolean,
+    ) {
+        setState {
+            val known = toRepos().firstOrNull { repo -> repo.path == path }
+            // The branch and the account belong to the repo they were chosen for.
+            copy(
+                repo = known,
+                path = path.takeIf { known == null },
+                isNew = isNew && known == null,
+                branch = "",
+                place = AgentStartPlace.Auto,
+                account = null,
+            )
+        }
+    }
+
     private fun Scope.keep(mode: AgentStartPermissionMode) {
         setState { copy(permissionMode = mode) }
         launch { permissionModeRepository.setPermissionMode(mode) }
@@ -188,6 +221,7 @@ internal class NewAgentLogic(
                 repos = NewAgentRepos.Loading,
                 repo = null,
                 path = this@NewAgentLogic.path.takeIf { isFirst },
+                isNew = false,
                 // As the folder, a branch the route names is the first computer's alone.
                 branch = if (isFirst) {
                     branch

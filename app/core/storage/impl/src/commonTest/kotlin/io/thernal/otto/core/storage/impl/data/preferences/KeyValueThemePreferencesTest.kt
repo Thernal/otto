@@ -12,14 +12,13 @@ class KeyValueThemePreferencesTest {
     private val preferences = KeyValueThemePreferences(FakeKeyValueStore())
 
     @Test
-    fun `nothing stored gives system mode and the yellow signal`() = runTest {
-        assertEquals(ThemeSettings(mode = ThemeMode.System, accentHue = 96), preferences.observe().first())
+    fun `nothing stored gives system mode`() = runTest {
+        assertEquals(ThemeSettings(mode = ThemeMode.System), preferences.observe().first())
     }
 
     @Test
-    fun `a choice is kept and a hue wraps into 0 to 359`() = runTest {
+    fun `a choice is kept`() = runTest {
         preferences.setMode(ThemeMode.Dark)
-        preferences.setAccentHue(-30)
-        assertEquals(ThemeSettings(mode = ThemeMode.Dark, accentHue = 330), preferences.observe().first())
+        assertEquals(ThemeSettings(mode = ThemeMode.Dark), preferences.observe().first())
     }
 }

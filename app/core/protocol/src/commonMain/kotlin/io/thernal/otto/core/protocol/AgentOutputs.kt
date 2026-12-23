@@ -38,6 +38,24 @@ data class HubRepoDto(
     val account: String? = null,
 )
 
+/** `foldersList`: the folders in [path], by name; [parent] is absent at the top. */
+@Serializable
+data class FoldersListDto(
+    val path: String,
+    val parent: String? = null,
+    val folders: List<FolderDto>,
+    @SerialName("cut")
+    val isCut: Boolean? = null,
+)
+
+/** A folder in one listed; [isRepo] is `true` for a git checkout. */
+@Serializable
+data class FolderDto(
+    val name: String,
+    @SerialName("repo")
+    val isRepo: Boolean? = null,
+)
+
 /** `archiveSearch`, newest first. */
 @Serializable
 data class ArchiveSearchDto(

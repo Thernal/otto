@@ -31,5 +31,7 @@ internal fun NewAgentState.toNews(): List<NewAgentNews> {
     } else {
         null
     }
-    return listOfNotNull(ofRepos, ofLoad)
+    // A folder of its own needs no list of repos.
+    val ofFolder = path?.takeIf { isNew }?.let { made -> NewAgentNews.NewProject(path = made) }
+    return listOfNotNull(ofFolder ?: ofRepos, ofLoad)
 }

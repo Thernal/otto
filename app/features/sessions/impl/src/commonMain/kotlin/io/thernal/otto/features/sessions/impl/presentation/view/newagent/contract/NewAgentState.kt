@@ -6,6 +6,7 @@ import io.thernal.otto.features.sessions.api.domain.model.MachineLoad
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartModel
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartPermissionMode
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartPlace
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.contract.NewAgentFoldersState
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentComputer
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentOption
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentRepos
@@ -15,7 +16,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 
 /**
- * A new agent before it opens. Its folder is the chosen [repo], else [path]. [account] is `null` while it is the
+ * A new agent before it opens. Its folder is the chosen [repo], else [path], made first when it [isNew];
+ * [folders] is the look for one. [account] is `null` while it is the
  * repo's own. [picker] is the option whose choices stand above the input; [workingIn] are the repo paths that have an
  * agent on the chosen computer already.
  */
@@ -26,6 +28,7 @@ data class NewAgentState(
     val repos: NewAgentRepos = NewAgentRepos.Loading,
     val repo: AgentHub? = null,
     val path: String? = null,
+    val isNew: Boolean = false,
     val model: AgentStartModel = AgentStartModel.Opus,
     val permissionMode: AgentStartPermissionMode = AgentStartPermissionMode.Default,
     val place: AgentStartPlace = AgentStartPlace.Auto,
@@ -37,6 +40,7 @@ data class NewAgentState(
     val load: MachineLoad? = null,
     val isStarting: Boolean = false,
     val isCloning: Boolean = false,
+    val folders: NewAgentFoldersState = NewAgentFoldersState(),
 ) {
     val computer: NewAgentComputer?
         get() = computers.firstOrNull { computer -> computer.id == macId }

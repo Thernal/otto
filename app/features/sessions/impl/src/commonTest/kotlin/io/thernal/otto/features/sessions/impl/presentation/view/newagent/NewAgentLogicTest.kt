@@ -5,16 +5,20 @@ import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.thernal.otto.core.domain.failure.Failure
+import io.thernal.otto.core.presentation.api.string.ui
 import io.thernal.otto.core.storage.testing.FakeKeyValueStore
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.sessions.api.domain.model.AgentHub
 import io.thernal.otto.features.sessions.api.domain.model.Mac
 import io.thernal.otto.features.sessions.impl.data.repository.DraftRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.PermissionModeRepositoryImpl
+import io.thernal.otto.features.sessions.impl.domain.model.AgentFolder
+import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartModel
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartPermissionMode
@@ -24,6 +28,7 @@ import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepositor
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentEffect
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentState
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.contract.NewAgentFoldersIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentOption
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentRepos
 import kotlin.test.Test
@@ -146,6 +151,60 @@ class NewAgentLogicTest {
     }
 
     @Test
+    fun `a new project is made in the folder looked up`() = runTest {
+        everySuspend { sessionRepository.folders(macId = "on", path = null) } returns HOME
+        everySuspend { sessionRepository.folders(macId = "on", path = "~/code") } returns CODE
+        storeTest(NewAgentState(), logic()) {
+            subscribe()
+            send(NewAgentIntent.Browse)
+            skipAll()
+            assertEquals(HOME, state.folders.folders)
+
+            send(NewAgentIntent.Folders(NewAgentFoldersIntent.Enter(name = "code")))
+            send(NewAgentIntent.Folders(NewAgentFoldersIntent.Name(text = "../x")))
+            skipAll()
+            assertEquals(false, state.folders.canCreate)
+            send(NewAgentIntent.Folders(NewAgentFoldersIntent.Name(text = " atlas ")))
+            send(NewAgentIntent.Folders(NewAgentFoldersIntent.Create))
+            skipAll()
+            assertEquals(false, state.folders.isOpen)
+            assertEquals("~/code/atlas", state.path)
+
+            send(NewAgentIntent.Confirmed)
+            skipAll()
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            sessionRepository.startAgent(
+                macId = "on",
+                start = matches { start -> start.isNew && start.path == "~/code/atlas" && start.repo == null },
+            )
+        }
+    }
+
+    @Test
+    fun `a folder that is a hub's repo is that repo and one not read says why`() = runTest {
+        everySuspend {
+            sessionRepository.folders(
+                macId = "on",
+                path = null,
+            )
+        } throws Failure(message = "No such command")
+        storeTest(NewAgentState(), logic()) {
+            subscribe()
+            send(NewAgentIntent.Browse)
+            skipAll()
+            assertEquals("No such command".ui(), state.folders.reason)
+
+            everySuspend { sessionRepository.folders(macId = "on", path = null) } returns HOME.copy(path = RECIPES.path)
+            send(NewAgentIntent.Folders(NewAgentFoldersIntent.Retry))
+            send(NewAgentIntent.Folders(NewAgentFoldersIntent.Choose))
+            skipAll()
+            assertEquals(RECIPES, state.repo)
+            assertEquals(null, state.path)
+        }
+    }
+
+    @Test
     fun `a repo to be cloned stays on the screen and cannot start twice`() = runTest {
         everySuspend { sessionRepository.startAgent(any(), any()) } returns
             StartedAgent(sessionId = null, isCloning = true)
@@ -261,3 +320,11 @@ private val RECIPES = APP.copy(
     path = "~/Desktop/Projects/Recipes",
     isPresent = false,
 )
+
+private val HOME = AgentFolders(
+    path = "~",
+    parent = null,
+    folders = listOf(AgentFolder(name = "code", isRepo = false)),
+    isCut = false,
+)
+private val CODE = AgentFolders(path = "~/code", parent = "~", folders = emptyList(), isCut = false)

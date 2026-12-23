@@ -9,7 +9,7 @@
     <string name="asks_own_answer">Other</string>
     <string name="asks_own_answer_label">Your own answer</string>
     <string name="asks_closed">Already answered at the computer, or expired.</string>
-    <string name="asks_agents_channel">Agents\' notes</string>
+    <string name="asks_agents_channel">Agents’ notes</string>
     <string name="asks_quiet_channel">Done and ready</string>
     <string name="asks_open">Open</string>
     <string name="asks_start_again">Start again</string>

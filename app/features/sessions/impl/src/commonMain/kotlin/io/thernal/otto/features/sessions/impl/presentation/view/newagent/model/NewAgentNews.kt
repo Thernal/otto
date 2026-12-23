@@ -24,6 +24,11 @@ sealed interface NewAgentNews {
         val path: String,
     ) : NewAgentNews
 
+    /** The folder is made as the agent starts: a new project. */
+    data class NewProject(
+        val path: String,
+    ) : NewAgentNews
+
     data class Cloning(
         val folder: String,
     ) : NewAgentNews

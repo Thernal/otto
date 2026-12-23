@@ -112,7 +112,7 @@ class SessionsShotTest {
 
     @Test
     fun `a new agent, the archive and the load`() {
-        NewAgentStatePreviewProvider().values.take(SAMPLES).forEachIndexed { index, state ->
+        NewAgentStatePreviewProvider().values.toList().forEachIndexed { index, state ->
             shots.shoot("newagent-$index") {
                 NewAgentContent(
                     state = rememberUpdatedState(state),

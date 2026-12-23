@@ -1,12 +1,5 @@
 package io.thernal.otto.features.settings.impl.presentation.view.settings
 
-import otto.features.settings.impl.generated.resources.Res
-import otto.features.settings.impl.generated.resources.settings_add_desktop_done
-import otto.features.settings.impl.generated.resources.settings_add_desktop_failed
-import otto.features.settings.impl.generated.resources.settings_add_desktop_invalid
-import otto.features.settings.impl.generated.resources.settings_add_desktop_stale
-import otto.features.settings.impl.generated.resources.settings_name_invalid
-import otto.features.settings.impl.generated.resources.settings_remove_failed
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.every
@@ -17,9 +10,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.thernal.otto.core.domain.failure.Failure
 import io.thernal.otto.core.presentation.api.string.ui
-import io.thernal.otto.core.storage.api.data.SoundInput
-import io.thernal.otto.core.storage.api.data.SoundPreferences
-import io.thernal.otto.core.storage.api.data.SoundSettings
 import io.thernal.otto.core.storage.api.data.ThemeMode
 import io.thernal.otto.core.storage.api.data.ThemePreferences
 import io.thernal.otto.core.storage.api.data.ThemeSettings
@@ -37,13 +27,20 @@ import io.thernal.otto.features.settings.impl.presentation.view.settings.mapper.
 import io.thernal.otto.features.settings.impl.presentation.view.settings.mapper.toDeviceItem
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.DeviceSeen
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.RenameDraft
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import otto.features.settings.impl.generated.resources.Res
+import otto.features.settings.impl.generated.resources.settings_add_desktop_done
+import otto.features.settings.impl.generated.resources.settings_add_desktop_failed
+import otto.features.settings.impl.generated.resources.settings_add_desktop_invalid
+import otto.features.settings.impl.generated.resources.settings_add_desktop_stale
+import otto.features.settings.impl.generated.resources.settings_name_invalid
+import otto.features.settings.impl.generated.resources.settings_remove_failed
 
 class SettingsLogicTest {
     private val now = Instant.fromEpochMilliseconds(NOW)
@@ -55,13 +52,6 @@ class SettingsLogicTest {
     private val theme = mock<ThemePreferences> {
         every { observe() } returns flowOf(ThemeSettings())
         everySuspend { setMode(any()) } returns Unit
-        everySuspend { setAccentHue(any()) } returns Unit
-    }
-    private val sound = mock<SoundPreferences> {
-        every { observe() } returns flowOf(SoundSettings())
-        everySuspend { setInput(any()) } returns Unit
-        everySuspend { setLanguage(any()) } returns Unit
-        everySuspend { setVoice(any()) } returns Unit
     }
     private val devices = mock<DeviceRepository> {
         every { devices() } returns flowOf(listOf(computer, onlineComputer, phone, otherPhone))
@@ -92,7 +82,6 @@ class SettingsLogicTest {
     private fun logic(): SettingsLogic {
         return SettingsLogic(
             themePreferences = theme,
-            soundPreferences = sound,
             deviceRepository = devices,
             authSharedRepository = auth,
             clock = object : Clock {
@@ -115,28 +104,17 @@ class SettingsLogicTest {
         storeTest(SettingsState(), logic()) {
             skipAll()
             assertEquals(ThemeSettings(), state.theme)
-            assertEquals(SoundSettings(), state.sound)
             assertEquals(listOf("m1", "m2", "p1", "p2"), state.devices.map { it.device.id })
             assertEquals(DeviceSeen.Online, state.devices.first { it.device.id == "m2" }.seen)
         }
     }
 
     @Test
-    fun `each choice goes to its store`() = runTest {
+    fun `the theme chosen goes to its store`() = runTest {
         storeTest(loaded(), logic(), start = false) {
-            send(
-                SettingsIntent.SetMode(ThemeMode.Dark),
-                SettingsIntent.SetAccent(255),
-                SettingsIntent.SetInput(SoundInput.Recording),
-                SettingsIntent.SetLanguage("en-US"),
-                SettingsIntent.SetVoice("az-AZ-BanuNeural"),
-            )
+            send(SettingsIntent.SetMode(ThemeMode.Dark))
         }
         verifySuspend { theme.setMode(ThemeMode.Dark) }
-        verifySuspend { theme.setAccentHue(255) }
-        verifySuspend { sound.setInput(SoundInput.Recording) }
-        verifySuspend { sound.setLanguage("en-US") }
-        verifySuspend { sound.setVoice("az-AZ-BanuNeural") }
     }
 
     @Test
@@ -237,8 +215,14 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun `signing out goes through the auth repository`() = runTest {
-        storeTest(loaded(), logic(), start = false) { send(SettingsIntent.SignOut) }
+    fun `signing out is asked first then goes through the auth repository`() = runTest {
+        storeTest(loaded(), logic(), start = false) {
+            send(SettingsIntent.AskSignOut)
+            expectState { copy(isLeaving = true) }
+            verifySuspend(VerifyMode.not) { auth.signOut() }
+            send(SettingsIntent.SignOut)
+            expectState { copy(isLeaving = false) }
+        }
         verifySuspend { auth.signOut() }
     }
 

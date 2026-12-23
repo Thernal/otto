@@ -12,6 +12,9 @@ internal fun AgentStart.toArgs(): Map<String, String> {
             put("repo", repo)
         } else if (path != null) {
             put("path", path)
+            if (isNew) {
+                put("create", "true")
+            }
         }
         put("model", model.toArg())
         permissionMode.toArg()?.let { mode -> put("permissionMode", mode) }

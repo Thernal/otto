@@ -3,38 +3,11 @@
     <string name="settings_title">Settings</string>
 
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_colour">Colour</string>
-    <string name="settings_colour_custom">Custom</string>
-    <string name="settings_colour_hue">Hue</string>
-    <string name="settings_colour_yellow">Yellow</string>
-    <string name="settings_colour_orange">Orange</string>
-    <string name="settings_colour_red">Red</string>
-    <string name="settings_colour_pink">Pink</string>
-    <string name="settings_colour_violet">Violet</string>
-    <string name="settings_colour_blue">Blue</string>
-    <string name="settings_colour_teal">Teal</string>
-    <string name="settings_colour_green">Green</string>
-
-    <string name="settings_sound">Sound</string>
-    <string name="settings_sound_input">Input</string>
-    <string name="settings_sound_input_dictation">Dictate here</string>
-    <string name="settings_sound_input_recording">Record and write down on a computer</string>
-    <string name="settings_sound_language">Language</string>
-    <string name="settings_sound_voice">Reading aloud: voice</string>
-    <string name="settings_voice_default">The computer’s own</string>
-    <string name="settings_voice_babek">Babək</string>
-    <string name="settings_voice_banu">Banu</string>
-    <string name="settings_language_az">Azərbaycan</string>
-    <string name="settings_language_en">English</string>
-    <string name="settings_language_tr">Türkçe</string>
-    <string name="settings_language_ru">Русский</string>
 
     <string name="settings_devices">Devices</string>
-    <string name="settings_devices_empty">No computer or phone is paired yet.</string>
     <string name="settings_device_this_phone">This phone</string>
     <string name="settings_device_otto_here">Otto runs here</string>
     <string name="settings_device_local_otto">Local Otto: %1$s</string>
@@ -44,7 +17,6 @@
     <string name="settings_local_otto_waiting">waiting at its terminal</string>
     <string name="settings_local_otto_stopped">stopped</string>
     <string name="settings_device_test_phone">Test phone: %1$s</string>
-    <string name="settings_device_no_test_phone">No test phone connected</string>
     <string name="settings_device_online">Online</string>
     <string name="settings_device_minutes">%1$d min ago</string>
     <string name="settings_device_hours">%1$d h ago</string>
@@ -77,4 +49,6 @@
     <string name="settings_add_desktop_failed">The desktop was not added.</string>
 
     <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_title">Sign out?</string>
+    <string name="settings_sign_out_text">This phone has to be paired again to come back.</string>
 </resources>
