@@ -12,10 +12,14 @@ import com.jediterm.terminal.ProcessTtyConnector
 import com.jediterm.terminal.TerminalColor
 import com.jediterm.terminal.TextStyle
 import com.jediterm.terminal.emulator.ColorPalette
+import com.jediterm.terminal.model.StyleState
+import com.jediterm.terminal.model.TerminalTextBuffer
 import com.jediterm.terminal.ui.JediTermWidget
+import com.jediterm.terminal.ui.TerminalPanel
 import com.jediterm.terminal.ui.TerminalWidget
 import com.jediterm.terminal.ui.TerminalWidgetListener
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider
+import com.jediterm.terminal.ui.settings.SettingsProvider
 import com.pty4j.PtyProcess
 import com.pty4j.PtyProcessBuilder
 import com.pty4j.WinSize
@@ -24,10 +28,13 @@ import java.awt.Dimension
 import java.awt.Font
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.awt.event.MouseWheelEvent
 import java.io.File
 import java.nio.charset.StandardCharsets
 import javax.swing.JScrollBar
 import javax.swing.SwingUtilities
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -217,6 +224,31 @@ private class OttoTermWidget(settings: DefaultSettingsProvider) : JediTermWidget
         isVisible = false
         preferredSize = Dimension(0, 0)
     }
+
+    override fun createTerminalPanel(settings: SettingsProvider, style: StyleState, buffer: TerminalTextBuffer): TerminalPanel =
+        OttoTermPanel(settings, buffer, style)
+}
+
+/** JediTerm's panel, its text under a trackpad's fingers going as far as they do ([TrackpadLines]). */
+private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuffer, style: StyleState) :
+    TerminalPanel(settings, buffer, style) {
+    private val trackpad = TrackpadLines()
+
+    override fun processMouseWheelEvent(event: MouseWheelEvent) {
+        val lines = if (event.isShiftDown) null else trackpad.lines(event.preciseWheelRotation, event.wheelRotation, event.`when`, myCharSize.height)
+        if (lines == null) {
+            super.processMouseWheelEvent(event)
+            return
+        }
+        // One each: a program in the terminal is told of one turn for an event, however far it went.
+        repeat(abs(lines)) { super.processMouseWheelEvent(event.oneLine(lines.sign)) }
+        event.consume()
+    }
+
+    private fun MouseWheelEvent.oneLine(way: Int) = MouseWheelEvent(
+        component, id, `when`, modifiersEx, x, y, xOnScreen, yOnScreen, clickCount, isPopupTrigger,
+        MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, way, way.toDouble(),
+    )
 }
 
 /**
