@@ -1,10 +1,6 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.newagent.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.icons.lucide.Cpu
@@ -12,14 +8,8 @@ import com.composables.icons.lucide.Folder
 import com.composables.icons.lucide.GitBranch
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
-import io.thernal.otto.core.designsystem.components.button.DsButton
-import io.thernal.otto.core.designsystem.components.button.DsButtonEmphasis
-import io.thernal.otto.core.designsystem.components.button.DsButtonSize
-import io.thernal.otto.core.designsystem.components.button.emphasis.secondary
-import io.thernal.otto.core.designsystem.components.button.size.small
-import io.thernal.otto.core.designsystem.components.say.DsSay
-import io.thernal.otto.core.designsystem.components.say.DsSayCallbacks
-import io.thernal.otto.core.designsystem.components.text.DsText
+import io.thernal.otto.core.designsystem.components.ot.OtButton
+import io.thernal.otto.core.designsystem.components.ot.OtGroupRow
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.core.presentation.api.string.resolve
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentNews
@@ -39,34 +29,25 @@ import otto.features.sessions.impl.generated.resources.new_agent_reading
 import otto.features.sessions.impl.generated.resources.new_agent_retry
 import otto.features.sessions.impl.generated.resources.new_agent_unread
 
+/** One thing the computer says about this start, with a way to ask again when it did not answer. */
 @Composable
 internal fun NewAgentSay(
     news: NewAgentNews,
+    isFirst: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var isOpen by rememberSaveable(news) { mutableStateOf(true) }
-    val description = news.toDescription()
-
-    DsSay(
+    OtGroupRow(
         title = news.toTitle(),
-        isOpen = isOpen,
-        callbacks = DsSayCallbacks(onToggle = { isOpen = !isOpen }),
-        modifier = modifier,
         icon = news.toIcon(),
-        keys = if (news is NewAgentNews.Unread) {
-            {
-                DsButton(onClick = onRetry, emphasis = DsButtonEmphasis.secondary, size = DsButtonSize.small) {
-                    DsText(text = stringResource(Res.string.new_agent_retry))
-                }
-            }
+        onClick = null,
+        modifier = modifier,
+        line = news.toDescription(),
+        isFirst = isFirst,
+        end = if (news is NewAgentNews.Unread) {
+            { OtButton(label = stringResource(Res.string.new_agent_retry), onClick = onRetry) }
         } else {
             null
-        },
-        description = if (description == null) {
-            null
-        } else {
-            { DsText(text = description) }
         },
     )
 }
@@ -120,6 +101,7 @@ private fun NewAgentNews.toIcon(): ImageVector {
 private fun Preview() {
     NewAgentSay(
         news = NewAgentNews.NotCloned(remote = "github.com/Thernal/recipes", path = "~/Desktop/Projects/Recipes"),
+        isFirst = true,
         onRetry = {},
     )
 }

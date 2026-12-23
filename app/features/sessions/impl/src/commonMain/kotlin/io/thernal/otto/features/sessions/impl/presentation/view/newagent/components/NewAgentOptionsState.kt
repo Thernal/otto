@@ -2,12 +2,10 @@ package io.thernal.otto.features.sessions.impl.presentation.view.newagent.compon
 
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartModel
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStartPermissionMode
-import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentOption
-import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The options as they stand: [computer] is `null` with one computer only, [account] while the computer's default
- * one is taken. [slash] are the "/" menu's, shown instead of an open picker.
+ * one is taken.
  */
 internal data class NewAgentOptionsState(
     val computer: String?,
@@ -17,5 +15,4 @@ internal data class NewAgentOptionsState(
     val branch: String,
     val isInWorktree: Boolean,
     val account: String?,
-    val slash: ImmutableList<NewAgentOption>,
 )

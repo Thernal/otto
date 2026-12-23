@@ -20,25 +20,13 @@ import kotlin.test.assertTrue
 /** A swipe over a terminal, on its picture: what the owner's eye follows while its computer is still far away. */
 class OtTerminalSwipeTest {
     private var frame by mutableStateOf(screen(first = 100))
+    private var isScrolling by mutableStateOf(false)
     private val told = mutableListOf<Int>()
     private var time = 0L
 
     @Test
     fun `the text goes with the finger and stays there when its frame comes`() {
-        val scene = ImageComposeScene(width = WIDTH, height = HEIGHT, density = Density(1f)) {
-            OtThemeProvider(isDark = true, device = OtDevice.Phone) {
-                OtTerminalScreen(
-                    frame = frame,
-                    textSize = OT_TERMINAL_TEXT,
-                    isFocused = false,
-                    onSize = { _, _ -> },
-                    onScroll = { lines -> told += lines },
-                    onTap = {},
-                    onTextSize = {},
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+        val scene = terminal()
         try {
             val before = scene.picture()
             val height = before.lineHeight()
@@ -71,6 +59,53 @@ class OtTerminalSwipeTest {
             assertTrue(back.isDrawn(line = MOVING - 1, height = height), "the lines it came back over are blank")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun `the text stays where the finger left it until its frame comes, and goes back when none does`() {
+        val scene = terminal()
+        try {
+            val before = scene.picture()
+            val height = before.lineHeight()
+            scene.touch(PointerEventType.Press, y = START)
+            var y = START
+            while (told.sum() > -SWIPED) {
+                y += 2f
+                scene.touch(PointerEventType.Move, y = y)
+                scene.picture(looks = 1)
+            }
+            // It rests there first, so that it does not fly on.
+            scene.picture(looks = 20)
+            scene.touch(PointerEventType.Release, y = y)
+            isScrolling = true
+            val by = scene.picture(looks = 2).movedFrom(before)
+            // Two seconds: a slow network.
+            assertEquals(by, scene.picture(looks = 125).movedFrom(before), "the text went back before its frame came")
+
+            isScrolling = false
+            assertEquals(0, scene.picture(looks = 80).movedFrom(before), "nothing came, and the text stayed away")
+            assertTrue(by >= SWIPED * height)
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun terminal(): ImageComposeScene {
+        return ImageComposeScene(width = WIDTH, height = HEIGHT, density = Density(1f)) {
+            OtThemeProvider(isDark = true, device = OtDevice.Phone) {
+                OtTerminalScreen(
+                    frame = frame,
+                    textSize = OT_TERMINAL_TEXT,
+                    isFocused = false,
+                    isScrolling = isScrolling,
+                    onSize = { _, _ -> },
+                    onScroll = { lines -> told += lines },
+                    onTap = {},
+                    onTextSize = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 

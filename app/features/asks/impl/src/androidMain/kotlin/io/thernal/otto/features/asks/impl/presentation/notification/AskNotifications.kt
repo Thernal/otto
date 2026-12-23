@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -188,7 +189,7 @@ class AskNotifications(
     ): Notification {
         ensureChannel(context = context, channel = NoticeChannel.NeedsYou)
         return NotificationCompat.Builder(context, NoticeChannel.NeedsYou.id())
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(context.markIcon())
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -224,7 +225,7 @@ class AskNotifications(
             return
         }
         val closed = NotificationCompat.Builder(context, NoticeChannel.NeedsYou.id())
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(context.markIcon())
             .setContentText(getString(Res.string.asks_closed))
             .setTimeoutAfter(CLOSED_SHOWN_FOR.inWholeMilliseconds)
             .setSilent(true)
@@ -255,7 +256,7 @@ class AskNotifications(
         }
         ensureChannel(context = context, channel = notice.channel)
         val builder = NotificationCompat.Builder(context, notice.channel.id())
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(context.markIcon())
             .setContentTitle(push.title)
             .setContentText(push.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(push.openedOut()))
@@ -572,3 +573,11 @@ private fun PushMessage.toPushDto(): PushDto? {
         null
     }
 }
+
+/** The mark the app names in its manifest for the status bar: the app's own icon is a blot at that size. */
+private fun Context.markIcon(): Int {
+    val named = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData?.getInt(MARK_KEY)
+    return named?.takeIf { icon -> icon != 0 } ?: applicationInfo.icon
+}
+
+private const val MARK_KEY = "com.google.firebase.messaging.default_notification_icon"

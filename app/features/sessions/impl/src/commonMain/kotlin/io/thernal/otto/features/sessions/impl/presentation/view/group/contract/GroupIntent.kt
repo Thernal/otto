@@ -10,6 +10,12 @@ sealed interface GroupIntent {
         val sessionId: String,
     ) : GroupIntent
 
+    /** The agent [sessionId] is called [name] everywhere; blank: by its own title again. */
+    data class Rename(
+        val sessionId: String,
+        val name: String,
+    ) : GroupIntent
+
     data class Press(
         val key: GroupKey,
     ) : GroupIntent

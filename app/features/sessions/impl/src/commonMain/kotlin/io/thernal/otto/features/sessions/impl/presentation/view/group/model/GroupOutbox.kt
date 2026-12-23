@@ -40,6 +40,9 @@ internal class GroupOutbox {
     /** Whether nothing is on its way. */
     val isLanded: Boolean get() = flying.isEmpty()
 
+    /** Whether a scroll waits or is on its way. */
+    val isScrolling: Boolean get() = (waiting + flying).any { item -> item is Item.Scroll }
+
     fun add(item: Item) {
         val joined = waiting.lastOrNull()?.joinedBy(item)
         if (joined == null) {

@@ -10,6 +10,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import io.thernal.otto.core.presentation.api.store.StoreFactory
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
+import io.thernal.otto.features.home.impl.domain.repository.NameRepository
 import io.thernal.otto.features.home.impl.presentation.view.home.HomeViewModel
 import io.thernal.otto.features.home.impl.presentation.view.numbers.NumbersViewModel
 import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsViewModel
@@ -49,12 +50,14 @@ interface HomeViewModelsModule {
             sessionSharedRepository: SessionSharedRepository,
             waitingMarkRepository: WaitingMarkRepository,
             homeRepository: HomeRepository,
+            nameRepository: NameRepository,
         ): ViewModel {
             return ProjectsViewModel(
                 storeFactory = storeFactory,
                 sessionSharedRepository = sessionSharedRepository,
                 waitingMarkRepository = waitingMarkRepository,
                 homeRepository = homeRepository,
+                nameRepository = nameRepository,
             )
         }
 
@@ -67,6 +70,7 @@ interface HomeViewModelsModule {
             sessionSharedRepository: SessionSharedRepository,
             waitingMarkRepository: WaitingMarkRepository,
             ottoSharedRepository: OttoSharedRepository,
+            nameRepository: NameRepository,
         ): ViewModel {
             return WaitingViewModel(
                 storeFactory = storeFactory,
@@ -74,6 +78,7 @@ interface HomeViewModelsModule {
                 sessionSharedRepository = sessionSharedRepository,
                 waitingMarkRepository = waitingMarkRepository,
                 ottoSharedRepository = ottoSharedRepository,
+                nameRepository = nameRepository,
             )
         }
 

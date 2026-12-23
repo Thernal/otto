@@ -18,7 +18,7 @@ import kotlinx.collections.immutable.persistentSetOf
 /**
  * A new agent before it opens. Its folder is the chosen [repo], else [path], made first when it [isNew];
  * [folders] is the look for one. [account] is `null` while it is the
- * repo's own. [picker] is the option whose choices stand above the input; [workingIn] are the repo paths that have an
+ * repo's own. [picker] is the option whose choices are shown; [workingIn] are the repo paths that have an
  * agent on the chosen computer already.
  */
 @Immutable

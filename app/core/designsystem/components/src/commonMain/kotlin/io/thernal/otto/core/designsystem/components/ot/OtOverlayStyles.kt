@@ -1,8 +1,12 @@
 package io.thernal.otto.core.designsystem.components.ot
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
@@ -58,6 +62,11 @@ fun otDialogStyle(): DialogStyle {
     )
 }
 
+/** A dialog on the phone: clear of the screen's edges, and above the open keyboard. */
+fun Modifier.otDialogPlace(): Modifier {
+    return this.imePadding().padding(horizontal = OtSpace.s16).widthIn(max = DialogMost)
+}
+
 /** A menu on the phone: a sheet from the bottom, its corners a step rounder than a card's. */
 @Composable
 fun otSheetStyle(): BottomSheetStyle {
@@ -95,3 +104,5 @@ fun otTooltipStyle(): TooltipStyle {
 private const val MENU_MS = 120
 private const val MENU_SCALE = 0.98f
 private const val DIALOG_SCALE = 0.96f
+
+private val DialogMost = 420.dp

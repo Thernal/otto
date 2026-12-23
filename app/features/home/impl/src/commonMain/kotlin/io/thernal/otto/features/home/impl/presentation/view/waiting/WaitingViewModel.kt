@@ -5,6 +5,7 @@ import io.thernal.otto.core.presentation.api.store.StoreFactory
 import io.thernal.otto.core.presentation.api.store.StoreOwner
 import io.thernal.otto.core.presentation.api.store.store
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
+import io.thernal.otto.features.home.impl.domain.repository.NameRepository
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
@@ -17,6 +18,7 @@ class WaitingViewModel(
     sessionSharedRepository: SessionSharedRepository,
     waitingMarkRepository: WaitingMarkRepository,
     ottoSharedRepository: OttoSharedRepository,
+    nameRepository: NameRepository,
 ) : ViewModel(),
     StoreOwner<WaitingState, WaitingIntent, Nothing> {
     override val store = store(
@@ -27,6 +29,7 @@ class WaitingViewModel(
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             ottoSharedRepository = ottoSharedRepository,
+            nameRepository = nameRepository,
         ),
     )
 }

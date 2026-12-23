@@ -29,7 +29,6 @@ import io.thernal.otto.features.sessions.impl.presentation.view.newagent.folder.
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toAgentStart
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toChoiceValues
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toRepos
-import io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper.toSlashOptions
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentComputer
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentOption
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentRepos
@@ -119,16 +118,7 @@ internal class NewAgentLogic(
                 )
             }
 
-            is NewAgentIntent.Open -> setState {
-                copy(
-                    picker = intent.option.takeIf { option -> option != picker },
-                    draft = if (toSlashOptions().isEmpty()) {
-                        draft
-                    } else {
-                        ""
-                    },
-                )
-            }
+            is NewAgentIntent.Open -> setState { copy(picker = intent.option) }
 
             is NewAgentIntent.Choose -> pick(intent.index)
 

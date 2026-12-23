@@ -22,6 +22,7 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.features.home.impl.presentation.components.QuietLine
+import io.thernal.otto.features.home.impl.presentation.components.RenameDialog
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingAgentRow
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingAskCard
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingFileRow
@@ -52,9 +53,23 @@ internal fun WaitingContent(
     modifier: Modifier = Modifier,
 ) {
     var menuKey by remember { mutableStateOf<String?>(null) }
+    var renamed by remember { mutableStateOf<Pair<String, String>?>(null) }
     val rows = WaitingRows(onIntent = onIntent, callbacks = callbacks, onMenu = { key -> menuKey = key })
 
-    WaitingMenuOf(state = state.value, key = menuKey, rows = rows, onDismiss = { menuKey = null })
+    WaitingMenuOf(
+        state = state.value,
+        key = menuKey,
+        rows = rows,
+        onRename = { key, name -> renamed = key to name },
+        onDismiss = { menuKey = null },
+    )
+    renamed?.let { (key, name) ->
+        RenameDialog(
+            name = name,
+            onSave = { next -> onIntent(WaitingIntent.Name(key = key, name = next)) },
+            onDismiss = { renamed = null },
+        )
+    }
     Column(modifier = modifier.fillMaxSize().background(OtTheme.colors.background02)) {
         OtAppBar(title = stringResource(Res.string.home_tab_waiting))
         LazyColumn(
@@ -153,6 +168,7 @@ private fun WaitingMenuOf(
     state: WaitingState,
     key: String?,
     rows: WaitingRows,
+    onRename: (key: String, name: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val row = (state.needs + state.finished + state.later).firstOrNull { row -> row.key == key }
@@ -173,6 +189,7 @@ private fun WaitingMenuOf(
         },
         onDone = { row?.let(rows::done) },
         onLater = { isLater -> key?.let { rows.onIntent(WaitingIntent.Later(key = it, isLater = isLater)) } },
+        onRename = { key?.let { onRename(it, menu.title) } },
         onDismiss = onDismiss,
     )
 }

@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.group_not_renamed
 import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
@@ -105,6 +106,9 @@ internal class GroupLogic(
 
     /** Lines were scrolled and wait a moment for the next ones. */
     private var isScrolling = false
+
+    /** Goes up with every scroll and every answer to one: the last one's frame is waited for. */
+    private var scrolls = 0
 
     /** Told already that what is on its way did not get there. */
     private var isFailureTold = false
@@ -177,6 +181,8 @@ internal class GroupLogic(
                     )
                 }
             }
+
+            is GroupIntent.Rename -> rename(sessionId = intent.sessionId, name = intent.name)
 
             is GroupIntent.Press -> type(text = intent.key.sent)
 
@@ -299,6 +305,8 @@ internal class GroupLogic(
             outbox.add(GroupOutbox.Item.Scroll(sessionId = sessionId, steps = next))
             left -= next
         }
+        scrolls++
+        setState { copy(isScrolling = true) }
         // The text is under the finger already: its lines go together a few at a time, not each in a send of its own.
         if (!isScrolling) {
             isScrolling = true
@@ -329,6 +337,9 @@ internal class GroupLogic(
             launch {
                 val done = send(item)
                 outbox.landed(item)
+                if (item is GroupOutbox.Item.Scroll) {
+                    awaitScrolled()
+                }
                 if (done != null) {
                     sent(item = item, at = done.at)
                 } else {
@@ -338,6 +349,17 @@ internal class GroupLogic(
                     isFailureTold = false
                 }
                 sendOut()
+            }
+        }
+    }
+
+    /** Its computer scrolled, or could not: a frame that shows it comes now, or there was nothing more that way. */
+    private fun Scope.awaitScrolled() {
+        val known = ++scrolls
+        launch {
+            delay(ScrollShowsWithin)
+            if (known == scrolls && !outbox.isScrolling) {
+                setState { copy(isScrolling = false) }
             }
         }
     }
@@ -360,6 +382,9 @@ internal class GroupLogic(
     private fun Scope.failed() {
         outbox.clear()
         showTyped()
+        if (!outbox.isScrolling) {
+            setState { copy(isScrolling = false) }
+        }
         if (!isFailureTold) {
             isFailureTold = true
             emit(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
@@ -381,6 +406,26 @@ internal class GroupLogic(
         }
             .getOrNull()
         return outcome as? CommandOutcome.Done
+    }
+
+    /** Its tab has the new name once its computer says so. */
+    private fun Scope.rename(
+        sessionId: String,
+        name: String,
+    ) {
+        launch {
+            val outcome = safeCall {
+                commandSharedRepository.run(
+                    macId = place.macId,
+                    name = CommandName.AgentRename,
+                    args = mapOf(SESSION_ID to sessionId, NAME to name),
+                )
+            }
+                .getOrNull()
+            if (outcome !is CommandOutcome.Done) {
+                emit(GroupEffect.Failed(reason = Res.string.group_not_renamed.ui()))
+            }
+        }
     }
 
     private fun Scope.answer(reply: GroupReply) {
@@ -438,6 +483,9 @@ internal class GroupLogic(
 /** What is scrolled within this goes in one send. */
 private val ScrollsEvery = 60.milliseconds
 
+/** The frame with the scrolled lines is here within this after its computer's answer, or none will be. */
+private val ScrollShowsWithin = 700.milliseconds
+
 /** A watch is repeated this often; the computer stops writing 20 seconds after the last. */
 private val WatchEvery = 10.seconds
 
@@ -448,5 +496,6 @@ private const val TEXT = "text"
 private const val STEPS = "steps"
 private const val COLS = "cols"
 private const val ROWS = "rows"
+private const val NAME = "name"
 private const val VIA = "via"
 private const val VIA_PHONE = "phone"

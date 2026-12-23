@@ -9,6 +9,7 @@ kotlin {
             dependencies {
                 implementation(projects.features.home.api)
                 implementation(projects.features.asks.api)
+                implementation(projects.features.commands.api)
                 implementation(projects.features.otto.api)
                 implementation(projects.features.sessions.api)
                 implementation(projects.features.settings.api)
@@ -41,6 +42,7 @@ kotlin {
                 implementation(projects.core.testing)
                 implementation(projects.core.storage.testing)
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.kotlinx.serialization.json)
             }
         }
     }

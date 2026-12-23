@@ -15,7 +15,10 @@ import io.thernal.otto.features.home.impl.presentation.view.numbers.contract.Num
 import io.thernal.otto.features.home.impl.presentation.view.numbers.model.NumbersGroup
 import io.thernal.otto.features.home.impl.presentation.view.numbers.model.NumbersMeter
 import io.thernal.otto.features.home.impl.presentation.view.numbers.model.NumbersMeterName
+import io.thernal.otto.features.home.impl.presentation.components.RenameDialog
 import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsContent
+import io.thernal.otto.features.home.impl.presentation.view.projects.components.ProjectsHeld
+import io.thernal.otto.features.home.impl.presentation.view.projects.components.ProjectsMenu
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsCallbacks
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
 import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectItem
@@ -47,6 +50,23 @@ class PlacesShotTest {
         shots.shoot("projects-one") {
             Place(HomeTab.Projects) {
                 Projects(ProjectsSample.copy(devices = persistentListOf(ProjectsSample.devices.first())))
+            }
+        }
+        shots.shoot("projects-menu") {
+            Place(HomeTab.Projects) {
+                Projects(ProjectsSample)
+                ProjectsMenu(
+                    held = ProjectsHeld.Project(project = HomeProjects.first()),
+                    onIntent = {},
+                    callbacks = ProjectsCallbacks(onProject = {}, onArchive = {}, onNewAgent = {}),
+                    onLeave = {},
+                )
+            }
+        }
+        shots.shoot("rename", keyboard = 300) {
+            Place(HomeTab.Projects) {
+                Projects(ProjectsSample)
+                RenameDialog(name = "lantern", onSave = {}, onDismiss = {})
             }
         }
         shots.shoot("projects-empty") { Place(HomeTab.Projects) { Projects(ProjectsState(isLoaded = true)) } }
@@ -155,9 +175,9 @@ private fun row(
 }
 
 private val HomeProjects = persistentListOf(
-    ProjectItem("home", "Otto", "Otto", OtStateKind.Perm, "Run cargo test archive?", terminals = 3),
-    ProjectItem("home", "Artoo", "Artoo", OtStateKind.Done, "Replies open their thread", terminals = 1),
-    ProjectItem("home", "~/code/lantern", "lantern", OtStateKind.Idle, "", terminals = 2),
+    ProjectItem("home", "Otto", "Otto", "~/code/otto", OtStateKind.Perm, "Run cargo test archive?", terminals = 3),
+    ProjectItem("home", "Artoo", "Artoo", "~/code/artoo", OtStateKind.Done, "Replies open their thread", terminals = 1),
+    ProjectItem("home", "~/code/lantern", "lantern", "~/code/lantern", OtStateKind.Idle, "", terminals = 2),
 )
 
 private val ProjectsSample = ProjectsState(

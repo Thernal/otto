@@ -6,12 +6,14 @@ import com.composables.icons.lucide.Bookmark
 import com.composables.icons.lucide.BookmarkX
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.SquareTerminal
 import io.thernal.otto.core.designsystem.components.ot.OtMenu
 import io.thernal.otto.core.designsystem.components.ot.OtMenuItem
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import org.jetbrains.compose.resources.stringResource
 import otto.features.home.impl.generated.resources.Res
+import otto.features.home.impl.generated.resources.rename
 import otto.features.home.impl.generated.resources.waiting_done
 import otto.features.home.impl.generated.resources.waiting_open
 import otto.features.home.impl.generated.resources.waiting_put_off
@@ -31,6 +33,7 @@ internal fun WaitingMenu(
     onOpen: () -> Unit,
     onDone: () -> Unit,
     onLater: (Boolean) -> Unit,
+    onRename: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val closing = { act: () -> Unit ->
@@ -67,6 +70,11 @@ internal fun WaitingMenu(
                 Lucide.Bookmark
             },
         )
+        OtMenuItem(
+            label = stringResource(Res.string.rename),
+            onClick = closing(onRename),
+            icon = Lucide.Pencil,
+        )
     }
 }
 
@@ -78,6 +86,7 @@ private fun Preview() {
         onOpen = {},
         onDone = {},
         onLater = {},
+        onRename = {},
         onDismiss = {},
     )
 }

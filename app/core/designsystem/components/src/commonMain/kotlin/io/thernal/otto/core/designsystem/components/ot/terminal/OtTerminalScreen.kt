@@ -42,8 +42,9 @@ import kotlin.math.roundToInt
  * A terminal that runs elsewhere, drawn cell by cell as its program drew it. The room it has is told in cells
  * ([onSize]), the keyboard's height left out, so that its program is not drawn anew each time the keyboard comes; while
  * it is up, the part around the cursor shows. A swipe moves the text at once and tells by how many lines ([onScroll],
- * negative toward older ones), two fingers change the text's size
- * ([onTextSize]), a tap is [onTap], a long press selects. [typed]: what was typed and is not in the frame yet.
+ * negative toward older ones); it stays there while a frame that shows it may come ([isScrolling]). Two fingers change
+ * the text's size ([onTextSize]), a tap is [onTap], a long press selects. [typed]: what was typed and is not in the
+ * frame yet.
  */
 @Composable
 fun OtTerminalScreen(
@@ -56,10 +57,11 @@ fun OtTerminalScreen(
     onTextSize: (Float) -> Unit,
     modifier: Modifier = Modifier,
     typed: OtTerminalTyped = OtTerminalTyped(),
+    isScrolling: Boolean = false,
 ) {
     val colors = OtTheme.colors
     val own = OtTerminalColors(ground = colors.background01, cursor = colors.content01, typed = colors.content03)
-    val wheel = rememberTerminalWheel(onScroll = onScroll)
+    val wheel = rememberTerminalWheel(isScrolling = isScrolling, onScroll = onScroll)
     val drawing = rememberTerminalDrawing(frame = frame, typed = typed, colors = colors, onMoved = wheel::moved)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnTextSize by rememberUpdatedState(onTextSize)

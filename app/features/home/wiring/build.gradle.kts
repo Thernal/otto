@@ -13,6 +13,7 @@ kotlin {
                 implementation(projects.features.otto.api)
                 implementation(projects.features.sessions.api)
                 implementation(projects.features.asks.api)
+                implementation(projects.features.commands.api)
                 implementation(projects.core.storage.api)
                 implementation(projects.core.presentation.api)
                 implementation(projects.core.navigation.api)

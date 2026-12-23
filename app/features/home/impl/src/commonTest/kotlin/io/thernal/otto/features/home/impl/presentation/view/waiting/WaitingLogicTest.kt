@@ -5,6 +5,7 @@ import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.asks.api.domain.model.AskKind
 import io.thernal.otto.features.asks.api.domain.model.AskOption
 import io.thernal.otto.features.home.impl.FakeAskSharedRepository
+import io.thernal.otto.features.home.impl.FakeNameRepository
 import io.thernal.otto.features.home.impl.FakeOttoSharedRepository
 import io.thernal.otto.features.home.impl.FakeSessionSharedRepository
 import io.thernal.otto.features.home.impl.FakeWaitingMarkRepository
@@ -28,6 +29,7 @@ class WaitingLogicTest {
     private val sessionSharedRepository = FakeSessionSharedRepository()
     private val waitingMarkRepository = FakeWaitingMarkRepository()
     private val ottoSharedRepository = FakeOttoSharedRepository()
+    private val nameRepository = FakeNameRepository()
 
     private fun logic(): WaitingLogic {
         return WaitingLogic(
@@ -35,6 +37,7 @@ class WaitingLogicTest {
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             ottoSharedRepository = ottoSharedRepository,
+            nameRepository = nameRepository,
             ticks = flowOf(NOW),
         )
     }
@@ -110,6 +113,21 @@ class WaitingLogicTest {
             advance(1)
             skipAll()
             assertEquals(listOf("mac|new"), state.finished.map { row -> row.key })
+        }
+    }
+
+    @Test
+    fun `a name given to an agent goes to its computer`() = runTest {
+        sessionSharedRepository.sessions.value = listOf(
+            session(id = "a", state = SessionState.Done, finishedAt = ago(minutes = 1)),
+        )
+
+        storeTest(WaitingState(), logic()) {
+            skipAll()
+            send(WaitingIntent.Name(key = "mac|a", name = "Search"), WaitingIntent.Name(key = "mac|gone", name = "No"))
+            skipAll()
+
+            assertEquals(listOf("mac|a" to "Search"), nameRepository.named.toList())
         }
     }
 

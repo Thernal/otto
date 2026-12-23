@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
 import io.thernal.otto.core.designsystem.components.ot.OtAppBar
-import io.thernal.otto.core.designsystem.components.ot.OtIcon
-import io.thernal.otto.core.designsystem.components.ot.OtRow
+import io.thernal.otto.core.designsystem.components.ot.OtGroup
+import io.thernal.otto.core.designsystem.components.ot.OtGroupRow
 import io.thernal.otto.core.designsystem.components.page.DsPage
 import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
@@ -52,7 +52,7 @@ internal fun SettingsContent(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = OtSpace.s8, vertical = OtSpace.s8),
+                    .padding(start = OtSpace.s12, end = OtSpace.s12, top = OtSpace.s8, bottom = OtSpace.s24),
                 verticalArrangement = Arrangement.spacedBy(OtSpace.s24),
             ) {
                 AppearanceSection(mode = screen.theme.mode, onMode = { mode -> onIntent(SettingsIntent.SetMode(mode)) })
@@ -62,11 +62,15 @@ internal fun SettingsContent(
                     onRemove = { id -> onIntent(SettingsIntent.AskRemove(id)) },
                     onAdd = { onIntent(SettingsIntent.AddDevice) },
                 )
-                OtRow(
-                    title = stringResource(Res.string.settings_sign_out),
-                    onClick = { onIntent(SettingsIntent.AskSignOut) },
-                    lead = { OtIcon(icon = Lucide.LogOut) },
-                )
+                OtGroup {
+                    OtGroupRow(
+                        title = stringResource(Res.string.settings_sign_out),
+                        icon = Lucide.LogOut,
+                        onClick = { onIntent(SettingsIntent.AskSignOut) },
+                        isFirst = true,
+                        isDanger = true,
+                    )
+                }
             }
         }
     }

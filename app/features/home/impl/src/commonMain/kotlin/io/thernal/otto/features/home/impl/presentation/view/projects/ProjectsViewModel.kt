@@ -5,6 +5,7 @@ import io.thernal.otto.core.presentation.api.store.StoreFactory
 import io.thernal.otto.core.presentation.api.store.StoreOwner
 import io.thernal.otto.core.presentation.api.store.store
 import io.thernal.otto.features.home.impl.domain.repository.HomeRepository
+import io.thernal.otto.features.home.impl.domain.repository.NameRepository
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsIntent
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
@@ -15,6 +16,7 @@ class ProjectsViewModel(
     sessionSharedRepository: SessionSharedRepository,
     waitingMarkRepository: WaitingMarkRepository,
     homeRepository: HomeRepository,
+    nameRepository: NameRepository,
 ) : ViewModel(),
     StoreOwner<ProjectsState, ProjectsIntent, Nothing> {
     override val store = store(
@@ -24,6 +26,7 @@ class ProjectsViewModel(
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             homeRepository = homeRepository,
+            nameRepository = nameRepository,
         ),
     )
 }

@@ -38,16 +38,6 @@ internal fun NewAgentState.toRepos(): List<AgentHub> {
     return (repos as? NewAgentRepos.Loaded)?.repos.orEmpty()
 }
 
-/** The "/" menu's options for the draft: those it begins, none once it is more than a command's start. */
-internal fun NewAgentState.toSlashOptions(): List<NewAgentOption> {
-    if (!draft.startsWith("/")) {
-        return emptyList()
-    }
-    return NewAgentOption.entries.filter { option ->
-        option.command.startsWith(draft) && (option != NewAgentOption.Computer || computers.size > 1)
-    }
-}
-
 /** Whether it will work in a worktree of its own: as chosen, else when the repo has an agent already. */
 internal fun NewAgentState.isInWorktree(): Boolean {
     return when (place) {

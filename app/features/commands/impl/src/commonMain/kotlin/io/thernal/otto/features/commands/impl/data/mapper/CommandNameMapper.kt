@@ -34,6 +34,7 @@ internal fun CommandName.toWireName(): String {
         CommandName.AskAnswer -> "askAnswer"
         CommandName.AgentClear -> "agentClear"
         CommandName.AgentClose -> "agentClose"
+        CommandName.AgentRename -> "agentRename"
         CommandName.AgentKeys -> "agentKeys"
         CommandName.AgentInput -> "agentInput"
         CommandName.AgentAttach -> "agentAttach"

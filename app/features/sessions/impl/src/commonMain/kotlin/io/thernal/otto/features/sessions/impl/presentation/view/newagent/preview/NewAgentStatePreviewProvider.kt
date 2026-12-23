@@ -33,7 +33,7 @@ internal class NewAgentStatePreviewProvider : PreviewParameterProvider<NewAgentS
 
     override val values = sequenceOf(
         start,
-        start.copy(draft = "/"),
+        start.copy(draft = "Make the archive open without a network"),
         start.copy(picker = NewAgentOption.Repo),
         start.copy(folders = FOLDERS),
         start.copy(picker = NewAgentOption.Branch),

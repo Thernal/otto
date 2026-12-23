@@ -28,7 +28,9 @@ internal fun ProjectsView(onArchive: () -> Unit) {
                 )
             },
             onArchive = onArchive,
-            onNewAgent = { navigator.push(NewAgentSharedRoute()) },
+            onNewAgent = { project ->
+                navigator.push(NewAgentSharedRoute(macId = project?.macId, path = project?.folder))
+            },
         ),
     )
 }

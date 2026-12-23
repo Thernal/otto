@@ -1,20 +1,24 @@
 package io.thernal.otto.features.settings.impl.presentation.view.settings.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import io.thernal.otto.core.designsystem.components.button.DsButton
-import io.thernal.otto.core.designsystem.components.button.DsButtonEmphasis
-import io.thernal.otto.core.designsystem.components.button.emphasis.quiet
-import io.thernal.otto.core.designsystem.components.text.DsText
+import io.thernal.otto.core.designsystem.components.ot.OtAction
+import io.thernal.otto.core.designsystem.components.ot.OtActions
+import io.thernal.otto.core.designsystem.components.ot.OtEmphasis
+import io.thernal.otto.core.designsystem.components.ot.otDialogPlace
+import io.thernal.otto.core.designsystem.components.ot.otDialogStyle
+import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
+import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
+import io.thernal.otto.core.designsystem.foundation.ot.OtType
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
-import io.thernal.otto.core.designsystem.foundation.theme.DsTheme
 import io.thernal.otto.core.designsystem.overlay.api.presentation.dialog.OverlayDialog
 import org.jetbrains.compose.resources.stringResource
 import otto.features.settings.impl.generated.resources.Res
@@ -40,23 +44,35 @@ internal fun AskDialog(
         last.value = ask
     }
     val shown = last.value
-    OverlayDialog(isVisible = ask != null, onDismissRequest = onDismiss) {
-        DsText(text = shown?.title.orEmpty(), style = DsTheme.typography.title)
-        DsText(
-            text = shown?.text.orEmpty(),
-            style = DsTheme.typography.body,
-            color = DsTheme.colors.content02,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(space = DsTheme.space.space8, alignment = Alignment.End),
+    OverlayDialog(
+        isVisible = ask != null,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.otDialogPlace(),
+        style = otDialogStyle(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(OtSpace.s16),
+            verticalArrangement = Arrangement.spacedBy(OtSpace.s12),
         ) {
-            DsButton(onClick = onDismiss, emphasis = DsButtonEmphasis.quiet) {
-                DsText(text = stringResource(Res.string.settings_cancel))
-            }
-            DsButton(onClick = onConfirm) {
-                DsText(text = shown?.action.orEmpty())
-            }
+            BasicText(
+                text = shown?.title.orEmpty(),
+                style = OtTheme.type.read.copy(color = OtTheme.colors.content01, fontWeight = OtType.Semibold),
+            )
+            BasicText(
+                text = shown?.text.orEmpty(),
+                style = OtTheme.type.body.copy(color = OtTheme.colors.content04),
+            )
+            OtActions(
+                actions = listOf(
+                    OtAction(
+                        label = stringResource(Res.string.settings_cancel),
+                        emphasis = OtEmphasis.Secondary,
+                        onClick = onDismiss,
+                    ),
+                    OtAction(label = shown?.action.orEmpty(), emphasis = OtEmphasis.Primary, onClick = onConfirm),
+                ),
+                modifier = Modifier.padding(top = OtSpace.s4),
+            )
         }
     }
 }

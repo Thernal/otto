@@ -14,8 +14,9 @@ import kotlinx.collections.immutable.persistentListOf
  * The project's agents as tabs, the one [selected] shown, which works in [folder]; one without a terminal of Otto's
  * ([hasTerminal]) has its chat alone. The one shown: its terminal as its computer last drew it ([frame], none until
  * the first; [isStale] while it is an earlier look's; [isUnreached] when its computer does not answer), what was typed
- * to it and is not in the frame yet ([typed]), and the answers to what it asks ([askId]). [isCtrl] and [isAlt] are held
- * for the next character; [attach] is a photo or a file on its way into a terminal.
+ * to it and is not in the frame yet ([typed]), whether a frame may still show what was scrolled ([isScrolling]), and the
+ * answers to what it asks ([askId]). [isCtrl] and [isAlt] are held for the next character; [attach] is a photo or a file
+ * on its way into a terminal.
  */
 @Immutable
 data class GroupState(
@@ -28,6 +29,7 @@ data class GroupState(
     val isStale: Boolean = false,
     val isUnreached: Boolean = false,
     val typed: OtTerminalTyped = OtTerminalTyped(),
+    val isScrolling: Boolean = false,
     val textSize: Float = OT_TERMINAL_TEXT,
     val isCtrl: Boolean = false,
     val isAlt: Boolean = false,

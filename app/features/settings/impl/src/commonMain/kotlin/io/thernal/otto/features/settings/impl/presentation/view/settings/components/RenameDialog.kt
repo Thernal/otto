@@ -1,32 +1,31 @@
 package io.thernal.otto.features.settings.impl.presentation.view.settings.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.thernal.otto.core.designsystem.components.ot.OtAction
+import io.thernal.otto.core.designsystem.components.ot.OtActions
+import io.thernal.otto.core.designsystem.components.ot.OtEmphasis
+import io.thernal.otto.core.designsystem.components.ot.OtField
+import io.thernal.otto.core.designsystem.components.ot.otDialogPlace
+import io.thernal.otto.core.designsystem.components.ot.otDialogStyle
+import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
+import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
+import io.thernal.otto.core.designsystem.foundation.ot.OtType
+import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
+import io.thernal.otto.core.designsystem.overlay.api.presentation.dialog.OverlayDialog
+import io.thernal.otto.core.presentation.api.string.resolve
+import io.thernal.otto.features.settings.impl.presentation.view.settings.model.RenameDraft
+import org.jetbrains.compose.resources.stringResource
 import otto.features.settings.impl.generated.resources.Res
 import otto.features.settings.impl.generated.resources.settings_cancel
 import otto.features.settings.impl.generated.resources.settings_rename_label
 import otto.features.settings.impl.generated.resources.settings_rename_save
 import otto.features.settings.impl.generated.resources.settings_rename_title
-import io.thernal.otto.core.designsystem.components.button.DsButton
-import io.thernal.otto.core.designsystem.components.button.DsButtonEmphasis
-import io.thernal.otto.core.designsystem.components.button.emphasis.quiet
-import io.thernal.otto.core.designsystem.components.field.DsTextField
-import io.thernal.otto.core.designsystem.components.text.DsText
-import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
-import io.thernal.otto.core.designsystem.foundation.theme.DsTheme
-import io.thernal.otto.core.designsystem.overlay.api.presentation.dialog.OverlayDialog
-import io.thernal.otto.core.presentation.api.string.resolve
-import io.thernal.otto.features.settings.impl.presentation.view.settings.model.RenameDraft
-import org.jetbrains.compose.resources.stringResource
 
 /** The name being typed for a device; Enter saves it. A name over 40 characters is refused by the logic, with its reason. */
 @Composable
@@ -36,29 +35,48 @@ internal fun RenameDialog(
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    OverlayDialog(isVisible = draft != null, onDismissRequest = onCancel) {
-        DsText(text = stringResource(Res.string.settings_rename_title), style = DsTheme.typography.title)
-        DsTextField(
-            text = rememberUpdatedState(draft?.text.orEmpty()),
-            onChange = onChange,
-            label = stringResource(Res.string.settings_rename_label),
-            error = draft?.error?.resolve(),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { onSave() }),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(space = DsTheme.space.space8, alignment = Alignment.End),
+    OverlayDialog(
+        isVisible = draft != null,
+        onDismissRequest = onCancel,
+        modifier = Modifier.otDialogPlace(),
+        style = otDialogStyle(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(OtSpace.s16),
+            verticalArrangement = Arrangement.spacedBy(OtSpace.s12),
         ) {
-            DsButton(onClick = onCancel, emphasis = DsButtonEmphasis.quiet) {
-                DsText(text = stringResource(Res.string.settings_cancel))
+            BasicText(
+                text = stringResource(Res.string.settings_rename_title),
+                style = OtTheme.type.read.copy(color = OtTheme.colors.content01, fontWeight = OtType.Semibold),
+            )
+            OtField(
+                value = draft?.text.orEmpty(),
+                onValue = onChange,
+                placeholder = stringResource(Res.string.settings_rename_label),
+                modifier = Modifier.fillMaxWidth(),
+                onEnter = onSave,
+            )
+            draft?.error?.let { error ->
+                BasicText(
+                    text = error.resolve(),
+                    style = OtTheme.type.small.copy(color = OtTheme.colors.dangerText),
+                )
             }
-            DsButton(onClick = onSave) {
-                DsText(text = stringResource(Res.string.settings_rename_save))
-            }
+            OtActions(
+                actions = listOf(
+                    OtAction(
+                        label = stringResource(Res.string.settings_cancel),
+                        emphasis = OtEmphasis.Secondary,
+                        onClick = onCancel,
+                    ),
+                    OtAction(
+                        label = stringResource(Res.string.settings_rename_save),
+                        emphasis = OtEmphasis.Primary,
+                        onClick = onSave,
+                    ),
+                ),
+                modifier = Modifier.padding(top = OtSpace.s4),
+            )
         }
     }
 }

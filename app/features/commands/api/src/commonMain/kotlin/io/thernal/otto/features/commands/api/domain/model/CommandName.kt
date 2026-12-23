@@ -32,6 +32,7 @@ enum class CommandName {
     AskAnswer,
     AgentClear,
     AgentClose,
+    AgentRename,
     AgentKeys,
 
     /** Types at an agent's terminal, submitting nothing: `sessionId`, `text`, its control characters the keys. */

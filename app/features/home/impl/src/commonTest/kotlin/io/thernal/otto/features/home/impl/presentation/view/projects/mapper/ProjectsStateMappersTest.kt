@@ -80,6 +80,25 @@ class ProjectsStateMappersTest {
         assertEquals(OtStateKind.Seen, project.top)
     }
 
+    @Test
+    fun `a project the owner named is called so on its computer alone`() {
+        val sessions = listOf(session(id = "a"), session(id = "b").copy(macId = "work"))
+        val id = sessions.first().projectId
+
+        val state = sessions.toProjectsState(
+            macs = macs,
+            marks = WaitingMarks(),
+            unfolded = emptySet(),
+            now = NOW,
+            names = mapOf("mac|$id" to "The app"),
+        )
+
+        assertEquals(
+            listOf("The app", sessions.first().projectName),
+            state.devices.map { device -> device.projects.single().name },
+        )
+    }
+
     private fun List<LiveSession>.toState(
         marks: WaitingMarks = WaitingMarks(),
         unfolded: Set<String> = emptySet(),

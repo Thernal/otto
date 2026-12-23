@@ -24,7 +24,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,7 +42,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
@@ -227,6 +231,9 @@ fun OtField(
     onKey: ((KeyEvent) -> Boolean)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    // As the field keeps it itself, but for where the cursor starts: after what is there already, not before it.
+    var held by remember { mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length))) }
+    var last by remember(value) { mutableStateOf(value) }
     val colors = OtTheme.colors
     val metrics = OtTheme.metrics
     val interaction = remember { MutableInteractionSource() }
@@ -298,8 +305,15 @@ fun OtField(
                 BasicText(text = placeholder, style = style.copy(color = colors.content05), maxLines = 1)
             }
             BasicTextField(
-                value = value,
-                onValueChange = onValue,
+                value = held.copy(text = value),
+                onValueChange = { next ->
+                    val isTyped = next.text != last
+                    held = next
+                    last = next.text
+                    if (isTyped) {
+                        onValue(next.text)
+                    }
+                },
                 singleLine = singleLine,
                 maxLines = if (singleLine) {
                     1

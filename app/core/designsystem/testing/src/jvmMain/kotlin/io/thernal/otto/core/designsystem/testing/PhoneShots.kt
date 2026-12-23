@@ -1,6 +1,7 @@
 package io.thernal.otto.core.designsystem.testing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.platform.FrameRecomposer
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.IntSize
 import io.thernal.otto.core.designsystem.foundation.ot.OtDevice
 import io.thernal.otto.core.designsystem.foundation.ot.OtThemeProvider
 import io.thernal.otto.core.designsystem.overlay.api.presentation.host.OverlayHost
+import io.thernal.otto.core.designsystem.overlay.impl.presentation.host.overlayRenderers
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +67,10 @@ class PhoneShots(private val dispatcher: CoroutineDispatcher = Dispatchers.Uncon
         try {
             scene.setContent(recomposer.compositionContext) {
                 OtThemeProvider(isDark = isDark, device = OtDevice.Phone) {
-                    OverlayHost(content = content)
+                    // The app's own sheets and dialogs, so that an open one is in the picture.
+                    CompositionLocalProvider(values = overlayRenderers().toTypedArray()) {
+                        OverlayHost(content = content)
+                    }
                 }
             }
             val canvas = surface.canvas.asComposeCanvas()

@@ -378,6 +378,23 @@ class GroupLogicTest {
     }
 
     @Test
+    fun `a tab's new name goes to its computer`() = runTest {
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(GroupIntent.Rename(sessionId = "idle", name = "Search"))
+            skipAll()
+
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.AgentRename,
+                    args = mapOf("sessionId" to "idle", "name" to "Search"),
+                )
+            }
+        }
+    }
+
+    @Test
     fun `swipes join into one turn of the wheel`() = runTest {
         storeTest(GroupState(), logic(first = "idle")) {
             skipAll()
@@ -393,6 +410,25 @@ class GroupLogicTest {
                     args = mapOf("sessionId" to "idle", "steps" to "-2"),
                 )
             }
+        }
+    }
+
+    @Test
+    fun `what was scrolled is awaited for a moment after its computer's answer`() = runTest {
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(GroupIntent.Scroll(steps = -1))
+            assertEquals(true, state.isScrolling)
+            advance(600)
+            skipAll()
+            send(GroupIntent.Scroll(steps = -1))
+            advance(600)
+            skipAll()
+            assertEquals(true, state.isScrolling)
+
+            advance(300)
+            skipAll()
+            assertEquals(false, state.isScrolling)
         }
     }
 

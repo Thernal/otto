@@ -251,6 +251,9 @@
     <string name="new_agent_default_account">Default account</string>
     <string name="new_agent_options">Options</string>
     <string name="new_agent_key">%1$s: %2$s</string>
+    <string name="new_agent_where">Where</string>
+    <string name="new_agent_how">How</string>
+    <string name="new_agent_choose">Choose</string>
     <string name="new_agent_message">What should it do?</string>
     <string name="new_agent_start">Start</string>
     <string name="new_agent_starting">Starting…</string>
@@ -322,5 +325,10 @@
     <string name="group_attaching">Sending %1$s…</string>
     <string name="group_elsewhere">It was opened outside Otto, so its terminal is not here.</string>
     <string name="group_open_chat">Open its chat</string>
+    <string name="group_rename">Rename</string>
+    <string name="group_rename_own">Its own title</string>
+    <string name="group_rename_save">Save</string>
+    <string name="group_rename_cancel">Cancel</string>
+    <string name="group_not_renamed">The name was not changed.</string>
     <string name="group_new_agent">New agent here</string>
 </resources>

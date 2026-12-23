@@ -96,12 +96,17 @@ internal class OtTerminalWheel(
     }
 }
 
+/** [isScrolling]: a frame that shows what [onScroll] told may still come, however far its computer is. */
 @Composable
-internal fun rememberTerminalWheel(onScroll: (lines: Int) -> Unit): OtTerminalWheel {
+internal fun rememberTerminalWheel(
+    isScrolling: Boolean,
+    onScroll: (lines: Int) -> Unit,
+): OtTerminalWheel {
     val currentOnScroll by rememberUpdatedState(onScroll)
+    val isAwaited by rememberUpdatedState(isScrolling)
     val wheel = remember { OtTerminalWheel(onScroll = { lines -> currentOnScroll(lines) }) }
     LaunchedEffect(wheel) {
-        snapshotFlow { wheel.state.isScrollInProgress to wheel.turns }.collectLatest { (isPulled, _) ->
+        snapshotFlow { (wheel.state.isScrollInProgress || isAwaited) to wheel.turns }.collectLatest { (isPulled, _) ->
             if (!isPulled && wheel.pull != 0f) {
                 delay(SETTLES_AFTER)
                 wheel.settle()
@@ -111,8 +116,8 @@ internal fun rememberTerminalWheel(onScroll: (lines: Int) -> Unit): OtTerminalWh
     return wheel
 }
 
-/** A frame with the pulled lines is here within this, in milliseconds, or there are none. */
-private const val SETTLES_AFTER = 900L
+/** A pull no frame took is let go after this, in milliseconds: less than a line of it was not told at all. */
+private const val SETTLES_AFTER = 150L
 
 /** So many lines of the text stay in sight while the ones it uncovers are not known. */
 private const val STAYS = 3

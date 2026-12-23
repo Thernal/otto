@@ -21,4 +21,10 @@ sealed interface WaitingIntent {
         val key: String,
         val isLater: Boolean,
     ) : WaitingIntent
+
+    /** The agent [key] is called [name] everywhere; blank: by its own title again. */
+    data class Name(
+        val key: String,
+        val name: String,
+    ) : WaitingIntent
 }

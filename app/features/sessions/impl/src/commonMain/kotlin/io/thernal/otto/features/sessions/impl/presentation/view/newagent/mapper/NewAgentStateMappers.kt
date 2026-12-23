@@ -43,7 +43,6 @@ internal fun State<NewAgentState>.toOptionsState(): State<NewAgentOptionsState> 
             branch = screen.branch,
             isInWorktree = screen.isInWorktree(),
             account = screen.account ?: screen.repo?.account,
-            slash = screen.toSlashOptions().toImmutableList(),
         )
     }
 }

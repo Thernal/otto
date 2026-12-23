@@ -1,9 +1,14 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.newagent
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
@@ -11,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import io.thernal.otto.core.designsystem.components.ot.OtAppBar
 import io.thernal.otto.core.designsystem.components.page.DsPage
+import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentInput
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.components.NewAgentOptions
@@ -33,7 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.new_agent_title
 
-/** A new agent: what it is to do, and under it where and how it works, and Start. */
+/** A new agent: what it is to do, under it where and how it works, and Start at the bottom. */
 @Composable
 internal fun NewAgentContent(
     state: State<NewAgentState>,
@@ -62,27 +68,32 @@ private fun NewAgentForm(
 ) {
     Column(modifier = Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
         OtAppBar(title = stringResource(Res.string.new_agent_title), onBack = callbacks.onBack)
-        NewAgentThread(state = state.toNewsState(), onRetry = { onIntent(NewAgentIntent.Retry) })
-        NewAgentInput(
-            draft = state.toDraft(),
-            onDraft = { text -> onIntent(NewAgentIntent.Draft(text)) },
-            modifier = Modifier.weight(1f),
-        )
-        NewAgentPicker(
-            state = state.toPickerState(),
-            callbacks = NewAgentPickerCallbacks(
-                onChoose = { index -> onIntent(NewAgentIntent.Choose(index)) },
-                onBranch = { name -> onIntent(NewAgentIntent.Branch(name)) },
-                onBrowse = { onIntent(NewAgentIntent.Browse) },
-                onDismiss = { onIntent(NewAgentIntent.Dismiss) },
-            ),
-        )
-        NewAgentOptions(
-            state = state.toOptionsState(),
-            onOpen = { option -> onIntent(NewAgentIntent.Open(option)) },
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = OtSpace.s12, end = OtSpace.s12, top = OtSpace.s8, bottom = OtSpace.s24),
+            verticalArrangement = Arrangement.spacedBy(OtSpace.s24),
+        ) {
+            NewAgentInput(draft = state.toDraft(), onDraft = { text -> onIntent(NewAgentIntent.Draft(text)) })
+            NewAgentThread(state = state.toNewsState(), onRetry = { onIntent(NewAgentIntent.Retry) })
+            NewAgentOptions(
+                state = state.toOptionsState(),
+                onOpen = { option -> onIntent(NewAgentIntent.Open(option)) },
+            )
+        }
         NewAgentStart(state = state.toInputState(), onStart = { onIntent(NewAgentIntent.Start) })
     }
+    NewAgentPicker(
+        state = state.toPickerState(),
+        callbacks = NewAgentPickerCallbacks(
+            onChoose = { index -> onIntent(NewAgentIntent.Choose(index)) },
+            onBranch = { name -> onIntent(NewAgentIntent.Branch(name)) },
+            onBrowse = { onIntent(NewAgentIntent.Browse) },
+            onDismiss = { onIntent(NewAgentIntent.Dismiss) },
+        ),
+    )
 }
 
 @DsPreview

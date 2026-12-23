@@ -125,9 +125,9 @@ class NewAgentLogicTest {
         storeTest(NewAgentState(), logic()) {
             subscribe()
             skipAll()
-            send(NewAgentIntent.Draft("/mo"), NewAgentIntent.Open(NewAgentOption.Model))
+            send(NewAgentIntent.Draft("Go"), NewAgentIntent.Open(NewAgentOption.Model))
             skipAll()
-            assertEquals("", state.draft)
+            assertEquals("Go", state.draft)
             send(NewAgentIntent.Choose(1), NewAgentIntent.Branch("feat/x"), NewAgentIntent.Draft("Go."))
             send(NewAgentIntent.Confirmed)
             skip()

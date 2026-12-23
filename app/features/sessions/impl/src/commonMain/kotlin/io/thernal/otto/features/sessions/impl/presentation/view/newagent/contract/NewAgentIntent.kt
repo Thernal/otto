@@ -12,7 +12,7 @@ sealed interface NewAgentIntent {
         val name: String,
     ) : NewAgentIntent
 
-    /** Shows [option]'s choices, or puts them away when they are shown. */
+    /** Shows [option]'s choices. */
     data class Open(
         val option: NewAgentOption,
     ) : NewAgentIntent

@@ -8,6 +8,7 @@ import io.thernal.otto.core.presentation.api.store.scope.observe
 import io.thernal.otto.core.presentation.api.store.scope.setState
 import io.thernal.otto.features.asks.api.domain.model.AskDecision
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
+import io.thernal.otto.features.home.impl.domain.repository.NameRepository
 import io.thernal.otto.features.home.impl.presentation.mapper.ticks
 import io.thernal.otto.features.home.impl.presentation.mapper.toWaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
@@ -36,6 +37,7 @@ internal class WaitingLogic(
     private val sessionSharedRepository: SessionSharedRepository,
     private val waitingMarkRepository: WaitingMarkRepository,
     private val ottoSharedRepository: OttoSharedRepository,
+    private val nameRepository: NameRepository,
     private val ticks: Flow<Instant> = ticks(clock = Clock.System),
 ) : Logic<WaitingState, WaitingIntent, Nothing> {
     private typealias Scope = StoreScope<WaitingState, Nothing>
@@ -81,6 +83,8 @@ internal class WaitingLogic(
             } else {
                 unmark(mark = WaitingMark.Later, key = intent.key)
             }
+
+            is WaitingIntent.Name -> name(key = intent.key, name = intent.name)
         }
     }
 
@@ -98,6 +102,17 @@ internal class WaitingLogic(
     ) {
         val session = live.firstOrNull { session -> session.key == key } ?: return
         launch { val _ = safeCall { waitingMarkRepository.unmark(mark = mark, session = session) } }
+    }
+
+    /** One its computer did not take stays as it was, and the owner tries again. */
+    private fun Scope.name(
+        key: String,
+        name: String,
+    ) {
+        val session = live.firstOrNull { session -> session.key == key } ?: return
+        launch {
+            val _ = safeCall { nameRepository.nameAgent(macId = session.macId, sessionId = session.id, name = name) }
+        }
     }
 
     private fun Scope.answer(

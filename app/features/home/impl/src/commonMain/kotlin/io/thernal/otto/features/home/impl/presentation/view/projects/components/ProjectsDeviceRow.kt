@@ -12,11 +12,12 @@ import org.jetbrains.compose.resources.stringResource
 import otto.features.home.impl.generated.resources.Res
 import otto.features.home.impl.generated.resources.projects_offline
 
-/** A computer's row: it folds; folded, it has the glyph of what most needs the owner on it. */
+/** A computer's row: it folds; folded, it has the glyph of what most needs the owner on it. A long press opens its menu. */
 @Composable
 internal fun ProjectsDeviceRow(
     device: ProjectsDevice,
     onToggle: () -> Unit,
+    onMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val top = device.top
@@ -26,6 +27,7 @@ internal fun ProjectsDeviceRow(
         lead = { OtChevron(isOpen = device.isOpen) },
         time = stringResource(Res.string.projects_offline).takeIf { !device.isOnline },
         isMedium = true,
+        onMenu = { onMenu() },
         isStale = !device.isOnline,
         end = top?.takeIf { !device.isOpen }?.let { kind ->
             { OtState(kind = kind) }

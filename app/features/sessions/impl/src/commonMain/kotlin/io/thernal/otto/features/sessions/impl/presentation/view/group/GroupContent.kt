@@ -14,12 +14,10 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import io.thernal.otto.core.designsystem.components.ot.OtAppBar
 import io.thernal.otto.core.designsystem.components.ot.OtIconButton
-import io.thernal.otto.core.designsystem.components.ot.OtTab
-import io.thernal.otto.core.designsystem.components.ot.OtTabs
-import io.thernal.otto.core.designsystem.components.ot.otBottomRule
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupElsewhere
+import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupTabs
 import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupTerminal
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
@@ -51,11 +49,12 @@ internal fun GroupContent(
                 onClick = { callbacks.onNewAgent(group.folder) },
             )
         }
-        OtTabs(
-            tabs = group.tabs.map { tab -> OtTab(key = tab.sessionId, title = tab.title, state = tab.state) },
+        GroupTabs(
+            tabs = group.tabs,
             selected = group.selected,
             onSelect = { sessionId -> onIntent(GroupIntent.Select(sessionId = sessionId)) },
-            modifier = Modifier.fillMaxWidth().otBottomRule(OtTheme.colors.border01),
+            onRename = { sessionId, name -> onIntent(GroupIntent.Rename(sessionId = sessionId, name = name)) },
+            onNewAgent = { callbacks.onNewAgent(group.folder) },
         )
         if (group.hasTerminal) {
             GroupTerminal(group = group, onIntent = onIntent, modifier = Modifier.weight(1f))

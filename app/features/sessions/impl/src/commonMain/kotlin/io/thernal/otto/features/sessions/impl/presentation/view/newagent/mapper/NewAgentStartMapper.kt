@@ -3,7 +3,7 @@ package io.thernal.otto.features.sessions.impl.presentation.view.newagent.mapper
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentState
 
-/** What to open, as the chat shows it; the message is left out while the draft only opens the "/" menu. */
+/** What to open, as the page shows it. */
 internal fun NewAgentState.toAgentStart(): AgentStart {
     return AgentStart(
         repo = repo?.name,
@@ -14,10 +14,6 @@ internal fun NewAgentState.toAgentStart(): AgentStart {
         place = place,
         branch = branch,
         account = account,
-        message = if (toSlashOptions().isEmpty()) {
-            draft
-        } else {
-            ""
-        },
+        message = draft,
     )
 }

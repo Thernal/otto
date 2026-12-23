@@ -42,6 +42,7 @@ internal fun GroupScreen(
             textSize = group.textSize,
             typed = group.typed,
             isFocused = isFocused,
+            isScrolling = group.isScrolling,
             onSize = { cols, rows -> onIntent(GroupIntent.Resize(cols = cols, rows = rows)) },
             onScroll = { lines -> onIntent(GroupIntent.Scroll(steps = lines)) },
             onTap = onTap,

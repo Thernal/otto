@@ -36,6 +36,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.load.contract.Lo
 import io.thernal.otto.features.sessions.impl.presentation.view.load.preview.LoadStatePreviewProvider
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.NewAgentContent
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.contract.NewAgentCallbacks
+import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.NewAgentOption
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.preview.NewAgentStatePreviewProvider
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
@@ -143,6 +144,20 @@ class SessionsShotTest {
             shots.shoot("newagent-$index") {
                 NewAgentContent(
                     state = rememberUpdatedState(state),
+                    onIntent = {},
+                    callbacks = NewAgentCallbacks(onBack = {}),
+                )
+            }
+        }
+        listOf(NewAgentOption.Permission, NewAgentOption.Branch, NewAgentOption.Repo).forEach { option ->
+            val keyboard = if (option == NewAgentOption.Branch) {
+                330
+            } else {
+                0
+            }
+            shots.shoot("newagent-pick-${option.name.lowercase()}", keyboard = keyboard) {
+                NewAgentContent(
+                    state = rememberUpdatedState(NewAgentStatePreviewProvider().values.first().copy(picker = option)),
                     onIntent = {},
                     callbacks = NewAgentCallbacks(onBack = {}),
                 )
