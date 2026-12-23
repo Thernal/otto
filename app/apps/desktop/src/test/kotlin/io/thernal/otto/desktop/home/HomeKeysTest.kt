@@ -47,6 +47,23 @@ class HomeKeysTest {
     }
 
     @Test
+    fun `Esc goes back over the pages, and stays a terminal's own`() {
+        state.page = HomePage.Group(app.key)
+        assertFalse(state.isPageLeft)
+        state.page = HomePage.Settings
+        state.page = HomePage.Trees
+        assertTrue(state.isPageLeft)
+        state.back()
+        assertEquals(HomePage.Settings, state.page)
+        state.back()
+        assertEquals(HomePage.Group(app.key), state.page)
+        state.back()
+        assertEquals(HomePage.Otto, state.page)
+        state.back()
+        assertEquals(HomePage.Otto, state.page)
+    }
+
+    @Test
     fun `a folded section's rows have no key`() {
         state.openSections[SECTION_WAITING] = false
         assertEquals(listOf("asking", "finished", "working"), entries().filter { it.id.startsWith("row-") }.map { it.label })

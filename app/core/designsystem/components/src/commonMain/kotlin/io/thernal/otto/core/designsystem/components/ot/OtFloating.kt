@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -114,6 +115,8 @@ private fun OtMenuSheet(
             modifier
                 .fillMaxWidth()
                 .then(keys)
+                // One with a field in it stands on the keyboard.
+                .imePadding()
                 .padding(start = OtSpace.s8, end = OtSpace.s8, top = OtSpace.s2, bottom = OtSpace.s24),
         ) {
             if (whose != null) {
@@ -268,10 +271,12 @@ fun OtMenuItem(
                             colors.content05
                         },
                     ),
-                    modifier = Modifier.weight(weight = 1f, fill = false),
+                    // It takes the room itself, so that [end] stands at the end.
+                    modifier = Modifier.weight(1f),
                 )
+            } else {
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.weight(1f))
             if (end != null) {
                 BasicText(
                     text = end,

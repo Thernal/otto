@@ -88,7 +88,33 @@ data class HomeToast(val text: String, val undo: (() -> Unit)? = null, val id: L
  */
 @Stable
 class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io/thernal/otto/home")) {
-    var page by mutableStateOf<HomePage>(HomePage.Otto)
+    private var shownPage by mutableStateOf<HomePage>(HomePage.Otto)
+
+    /** The pages shown before this one, the last at the end: the way [back]. */
+    private val past = ArrayDeque<HomePage>()
+
+    var page: HomePage
+        get() = shownPage
+        set(next) {
+            if (next == shownPage) return
+            past.remove(next)
+            past.addLast(shownPage)
+            while (past.size > PAST_KEPT) past.removeFirst()
+            shownPage = next
+        }
+
+    /** Whether Esc leaves the page: a terminal's Esc is its program's. */
+    val isPageLeft: Boolean
+        get() = when (shownPage) {
+            HomePage.NewAgent, HomePage.Settings, HomePage.Trees, is HomePage.Look -> true
+            HomePage.Otto, is HomePage.Group -> false
+        }
+
+    /** The page shown before this one, else Otto's. */
+    fun back() {
+        shownPage = past.removeLastOrNull() ?: HomePage.Otto
+    }
+
     val tabOf = mutableStateMapOf<String, String>()
     val splitOf = mutableStateMapOf<String, String>()
     val openProjects = mutableStateMapOf<String, Boolean>()
@@ -386,6 +412,7 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     private companion object {
         // Only the latest marks are kept: an old one names a finish no agent has any more.
         const val MARKS_KEPT = 400
+        const val PAST_KEPT = 20
         const val DOUBLE_CLICK_MS = 400L
         const val SIDE_WIDTH = 256f
         const val STATS_WIDTH = 288f

@@ -200,7 +200,7 @@ fun HomeWindow(
 /**
  * The window's own keys, read before the terminal's (a terminal has the keyboard most of the time, and the window's
  * own key handling never hears its keys): the [keys]' chords, unless a menu, a dialog or a name being written has them;
- * Esc lets the picked rows go.
+ * Esc lets the picked rows go, else leaves a page that is no terminal for the one before it.
  */
 @Composable
 private fun WindowKeys(state: HomeState, keys: HomeKeys, hold: CommandHold) {
@@ -217,6 +217,11 @@ private fun WindowKeys(state: HomeState, keys: HomeKeys, hold: CommandHold) {
                 return@KeyEventDispatcher false
             }
             if (state.isBusyWithKeys) return@KeyEventDispatcher false
+            if (event.keyCode == KeyEvent.VK_ESCAPE && event.modifiersEx == 0 && state.isPageLeft) {
+                isTaken = true
+                state.back()
+                return@KeyEventDispatcher true
+            }
             val entry = keys.pressed { chord -> chord.isPressedBy(event) } ?: return@KeyEventDispatcher false
             isTaken = true
             entry.run()
