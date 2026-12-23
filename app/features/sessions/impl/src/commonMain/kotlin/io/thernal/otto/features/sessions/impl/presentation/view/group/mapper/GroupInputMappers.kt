@@ -35,8 +35,16 @@ internal fun String.withHeld(
 
 /** What was typed since the field held [before]: a Backspace for each character taken back, then the new ones. */
 internal fun String.typedSince(before: String): String {
-    val kept = before.commonPrefixWith(this).length
-    return GroupKey.Backspace.sent.repeat(before.length - kept) + drop(kept)
+    // Never the half of a character that is written as two.
+    val kept = before.commonPrefixWith(this).length.let { same ->
+        if (same > 0 && before[same - 1].isHighSurrogate()) {
+            same - 1
+        } else {
+            same
+        }
+    }
+    val taken = before.drop(kept).count { char -> !char.isLowSurrogate() }
+    return GroupKey.Backspace.sent.repeat(taken) + drop(kept)
 }
 
 /** Whether the line the cursor is on asks for a secret: what is typed there is not shown. */

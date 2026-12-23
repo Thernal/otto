@@ -1,5 +1,6 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.group.model
 
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -20,7 +21,10 @@ class GroupOutboxTest {
         outbox.add(GroupOutbox.Item.Scroll(sessionId = "s", steps = -48))
         outbox.add(GroupOutbox.Item.Scroll(sessionId = "t", steps = 1))
 
-        assertEquals(GroupOutbox.Item.Scroll(sessionId = "s", steps = -50), outbox.next())
+        val first = checkNotNull(outbox.next())
+        assertEquals(GroupOutbox.Item.Scroll(sessionId = "s", steps = -50), first)
+        assertNull(outbox.next())
+        outbox.landed(first)
         assertEquals(GroupOutbox.Item.Scroll(sessionId = "t", steps = 1), outbox.next())
         assertNull(outbox.next())
     }
@@ -30,13 +34,13 @@ class GroupOutboxTest {
         type("helo")
         val sent = checkNotNull(outbox.next())
         type("\u007flo")
-        assertEquals("hello", outbox.typed("s"))
-        assertEquals("", outbox.typed("t"))
+        assertEquals("hello", outbox.typed("s").text)
+        assertEquals("", outbox.typed("t").text)
 
         outbox.forget(sent)
-        assertEquals("lo", outbox.typed("s"))
+        assertEquals("lo", outbox.typed("s").text)
         type("\r")
-        assertEquals("", outbox.typed("s"))
+        assertEquals("", outbox.typed("s").text)
     }
 
     @Test
@@ -46,13 +50,13 @@ class GroupOutboxTest {
         // Drawn before the key was typed there, though it came after it was sent.
         outbox.shown(sessionId = "s", at = 90, hasMoved = true)
         outbox.taken(item = sent, at = 100)
-        assertEquals("ab", outbox.typed("s"))
+        assertEquals("ab", outbox.typed("s").text)
         // The program was not done yet: its spinner turned, the cursor stands.
         outbox.shown(sessionId = "s", at = 140, hasMoved = false)
         outbox.shown(sessionId = "t", at = 900, hasMoved = true)
-        assertEquals("ab", outbox.typed("s"))
+        assertEquals("ab", outbox.typed("s").text)
         outbox.shown(sessionId = "s", at = 180, hasMoved = true)
-        assertEquals("", outbox.typed("s"))
+        assertEquals("", outbox.typed("s").text)
     }
 
     @Test
@@ -62,7 +66,7 @@ class GroupOutboxTest {
         outbox.shown(sessionId = "s", at = 140, hasMoved = true)
         type("b")
         outbox.taken(item = sent, at = 100)
-        assertEquals("b", outbox.typed("s"))
+        assertEquals("b", outbox.typed("s").text)
     }
 
     @Test
@@ -70,7 +74,60 @@ class GroupOutboxTest {
         type("a")
         outbox.taken(item = checkNotNull(outbox.next()), at = 100)
         outbox.shown(sessionId = "s", at = 400, hasMoved = false)
-        assertEquals("", outbox.typed("s"))
+        assertEquals("", outbox.typed("s").text)
+    }
+
+    @Test
+    fun `text goes behind text still on its way, a few at once, the rest together`() {
+        val flying = listOf("a", "b", "c", "\u007f").map { text ->
+            type(text)
+            checkNotNull(outbox.next())
+        }
+        listOf("d", "e").forEach { text -> type(text) }
+        assertNull(outbox.next())
+        outbox.landed(flying.first())
+        assertEquals(GroupOutbox.Item.Input(sessionId = "s", text = "de"), outbox.next())
+    }
+
+    @Test
+    fun `an Enter waits for all before it and holds all after it`() {
+        type("ls")
+        val text = checkNotNull(outbox.next())
+        type("\r")
+        type("x")
+        assertNull(outbox.next())
+        outbox.landed(text)
+        val enter = checkNotNull(outbox.next())
+        assertEquals(GroupOutbox.Item.Input(sessionId = "s", text = "\r"), enter)
+        assertNull(outbox.next())
+        outbox.landed(enter)
+        assertEquals(GroupOutbox.Item.Input(sessionId = "s", text = "x"), outbox.next())
+    }
+
+    @Test
+    fun `a Backspace takes back what the frame holds too`() {
+        listOf("\u007f", "\u007f", "a", "b", "\u007f", "\uD83D\uDE00", "\u007f").forEach { text -> type(text) }
+        assertEquals(OtTerminalTyped(text = "a", back = 2), outbox.typed("s"))
+        // After an Enter the line is another one: nothing of the frame is taken off it.
+        listOf("\r", "\u007f", "c").forEach { text -> type(text) }
+        assertEquals(OtTerminalTyped(text = "c", back = 0), outbox.typed("s"))
+    }
+
+    @Test
+    fun `a frame that holds the first letters takes only those along`() {
+        val sent = listOf("a", "b", "\u007f").map { text ->
+            type(text)
+            checkNotNull(outbox.next())
+        }
+        outbox.taken(item = sent[0], at = 100)
+        outbox.taken(item = sent[1], at = 110)
+        outbox.shown(sessionId = "s", at = 120, hasMoved = true, by = 1)
+        assertEquals(OtTerminalTyped(), outbox.typed("s"))
+        type("c")
+        assertEquals("c", outbox.typed("s").text)
+        // Moved by what was not typed here: as before, what its computer took by then is drawn.
+        outbox.shown(sessionId = "s", at = 130, hasMoved = true, by = 9)
+        assertEquals("c", outbox.typed("s").text)
     }
 
     private fun type(text: String) {
@@ -78,6 +135,10 @@ class GroupOutboxTest {
     }
 
     private fun sends(): List<String> {
-        return generateSequence { outbox.next() }.filterIsInstance<GroupOutbox.Item.Input>().map { it.text }.toList()
+        return generateSequence {
+            outbox.next()?.also(
+                outbox::landed,
+            )
+        }.filterIsInstance<GroupOutbox.Item.Input>().map { it.text }.toList()
     }
 }

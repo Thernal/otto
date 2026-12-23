@@ -1,9 +1,8 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.group
 
-import otto.features.sessions.impl.generated.resources.Res
-import otto.features.sessions.impl.generated.resources.sessions_not_sent
 import io.thernal.otto.core.designsystem.components.ot.terminal.OT_TERMINAL_TEXT
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.presentation.api.logic.Logic
 import io.thernal.otto.core.presentation.api.store.scope.StoreScope
@@ -45,11 +44,13 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
  * A group's agents, each its terminal: the shown one's screen, which its computer draws at the phone's size for as long
- * as the page is shown and asked again every 10 seconds; what is typed and scrolled there, one send after another, and
- * the answers to its asks.
+ * as the page is shown and asked again every 10 seconds; what is typed and scrolled there, in order, and the answers
+ * to its asks.
  */
 internal class GroupLogic(
     private val macId: String,
@@ -74,7 +75,9 @@ internal class GroupLogic(
     /** The agent whose terminal was seen since it was opened. */
     private var seen: String? = null
     private val outbox = GroupOutbox()
-    private var isSendingOut = false
+
+    /** Told already that what is on its way did not get there. */
+    private var isFailureTold = false
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun Scope.onStart() {
@@ -161,7 +164,14 @@ internal class GroupLogic(
     private fun Scope.show(screen: AgentScreen) {
         val before = lastScreenRepository.screen(screen.sessionId)
         lastScreenRepository.keep(screen)
-        outbox.shown(sessionId = screen.sessionId, at = screen.at, hasMoved = before?.cursor != screen.cursor)
+        outbox.shown(
+            sessionId = screen.sessionId,
+            at = screen.at,
+            hasMoved = before?.cursor != screen.cursor,
+            by = before?.cursor?.let { from ->
+                screen.cursor?.takeIf { to -> to.y == from.y }?.let { to -> to.x - from.x }
+            },
+        )
         if (screen.sessionId == state.selected) {
             seen = screen.sessionId
             val frame = screen.toTerminalFrame()
@@ -207,39 +217,55 @@ internal class GroupLogic(
         setState { copy(typed = typedOver(frame)) }
     }
 
-    private fun GroupState.typedOver(frame: OtTerminalFrame?): String {
+    private fun GroupState.typedOver(frame: OtTerminalFrame?): OtTerminalTyped {
         return if (frame?.asksSecret() == true) {
-            ""
+            OtTerminalTyped()
         } else {
             outbox.typed(selected)
         }
     }
 
+    /** Sends all that may go now; each answer lets the next go. */
     private fun Scope.sendOut() {
-        if (isSendingOut) {
-            return
-        }
-        isSendingOut = true
-        launch {
-            while (true) {
-                val item = outbox.next() ?: break
+        while (true) {
+            val item = outbox.next() ?: return
+            launch {
                 val done = send(item)
+                outbox.landed(item)
                 if (done != null) {
-                    outbox.taken(item = item, at = done.at)
-                    showTyped()
-                    // What draws nothing anew, a key its program does not write, has no frame to leave with.
-                    launch {
-                        delay(ShowsWithin)
-                        outbox.forget(item)
-                        showTyped()
-                    }
+                    sent(item = item, at = done.at)
                 } else {
-                    outbox.clear()
-                    showTyped()
-                    emit(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
+                    failed()
                 }
+                if (outbox.isLanded) {
+                    isFailureTold = false
+                }
+                sendOut()
             }
-            isSendingOut = false
+        }
+    }
+
+    private fun Scope.sent(
+        item: GroupOutbox.Item,
+        at: Long?,
+    ) {
+        outbox.taken(item = item, at = at)
+        showTyped()
+        // What draws nothing anew, a key its program does not write, has no frame to leave with.
+        launch {
+            delay(ShowsWithin)
+            outbox.forget(item)
+            showTyped()
+        }
+    }
+
+    /** What was typed after it is dropped: it would land in the wrong place. */
+    private suspend fun Scope.failed() { // TODO: Detekt [RedundantSuspendModifier: Function has redundant `suspend` modifier.]
+        outbox.clear()
+        showTyped()
+        if (!isFailureTold) {
+            isFailureTold = true
+            emit(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
         }
     }
 

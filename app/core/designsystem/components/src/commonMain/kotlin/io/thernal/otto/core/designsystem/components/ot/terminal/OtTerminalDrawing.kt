@@ -17,7 +17,7 @@ internal class OtTerminalDrawing(
     val frame: OtTerminalFrame,
     val colors: OtColors,
     val rows: List<OtTerminalRow>,
-    val typed: String,
+    val typed: OtTerminalTyped,
 )
 
 /**
@@ -27,7 +27,7 @@ internal class OtTerminalDrawing(
 @Composable
 internal fun rememberTerminalDrawing(
     frame: OtTerminalFrame,
-    typed: String,
+    typed: OtTerminalTyped,
     colors: OtColors,
     reader: CoroutineDispatcher = Dispatchers.Default,
 ): OtTerminalDrawing {
@@ -44,7 +44,7 @@ internal fun rememberTerminalDrawing(
 /** This drawing with [typed] over it; `null` when [frame] is another one. */
 private fun OtTerminalDrawing.typedOver(
     frame: OtTerminalFrame,
-    typed: String,
+    typed: OtTerminalTyped,
     colors: OtColors,
 ): OtTerminalDrawing? {
     return if (this.frame == frame && this.colors == colors) {
@@ -56,7 +56,7 @@ private fun OtTerminalDrawing.typedOver(
 
 private fun drawingOf(
     frame: OtTerminalFrame,
-    typed: String,
+    typed: OtTerminalTyped,
     colors: OtColors,
 ): OtTerminalDrawing {
     val rows = terminalRows(ansiText(text = frame.text, colors = colors))

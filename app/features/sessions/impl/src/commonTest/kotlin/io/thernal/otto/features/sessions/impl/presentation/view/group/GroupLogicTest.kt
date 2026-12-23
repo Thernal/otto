@@ -10,6 +10,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.presentation.api.string.ui
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.asks.api.domain.model.Ask
 import io.thernal.otto.features.asks.api.domain.model.AskDecision
@@ -25,6 +26,7 @@ import io.thernal.otto.features.sessions.api.domain.model.SessionState
 import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
+import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupEffect
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
@@ -36,6 +38,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 class GroupLogicTest {
     private val asks = MutableStateFlow<List<Ask>>(emptyList())
@@ -129,7 +133,7 @@ class GroupLogicTest {
     }
 
     @Test
-    fun `what is typed while a send is on its way goes in the next, in order, an Enter by itself`() = runTest {
+    fun `what is typed goes at once and in order, an Enter by itself after all before it`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val texts = mutableListOf<String?>()
         everySuspend { commandSharedRepository.run(any(), any(), any()) } calls { call ->
@@ -140,13 +144,38 @@ class GroupLogicTest {
         storeTest(GroupState(), logic(first = "idle")) {
             skipAll()
             listOf("l", "s", " -la", "\n", "x").forEach { text -> send(GroupIntent.Type(text = text)) }
-            assertEquals("x", state.typed)
+            assertEquals("x", state.typed.text)
+            testScheduler.runCurrent()
+            assertEquals(listOf<String?>("l", "s", " -la"), texts)
             gate.complete(Unit)
             testScheduler.advanceTimeBy(3.seconds)
             skipAll()
 
-            assertEquals(listOf<String?>("l", "s -la", "\r", "x"), texts)
-            assertEquals("", state.typed)
+            assertEquals(listOf<String?>("l", "s", " -la", "\r", "x"), texts)
+            assertEquals("", state.typed.text)
+        }
+    }
+
+    @Test
+    fun `keys that do not get there are told of once`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        everySuspend { commandSharedRepository.run(any(), any(), any()) } calls {
+            gate.await()
+            CommandOutcome.Unanswered
+        }
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            listOf("a", "b", "c").forEach { text -> send(GroupIntent.Type(text = text)) }
+            testScheduler.runCurrent()
+            assertEquals("abc", state.typed.text)
+            skipAll()
+            gate.complete(Unit)
+            testScheduler.runCurrent()
+
+            // One state, the letters gone, and one word of it.
+            assertEquals("", nextState().typed.text)
+            expectEffect(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
+            expectNoItems()
         }
     }
 
@@ -174,12 +203,12 @@ class GroupLogicTest {
             send(GroupIntent.Type(text = "a"))
             testScheduler.advanceTimeBy(1.seconds)
             skipAll()
-            assertEquals("a", state.typed)
+            assertEquals("a", state.typed.text)
 
             screens.value = screen(at = 140, x = 3)
             testScheduler.runCurrent()
             skipAll()
-            assertEquals("", state.typed)
+            assertEquals("", state.typed.text)
             assertEquals(3, state.frame?.cursor?.x)
             shown.cancel()
         }

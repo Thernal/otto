@@ -3,6 +3,7 @@ package io.thernal.otto.features.sessions.impl.presentation.view
 import androidx.compose.runtime.rememberUpdatedState
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.core.designsystem.testing.PhoneShots
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.ArchiveContent
 import io.thernal.otto.features.sessions.impl.presentation.view.archive.contract.ArchiveCallbacks
@@ -44,7 +45,30 @@ class SessionsShotTest {
         shots.shoot("group-typing", keyboard = 300) {
             GroupContent(
                 state = rememberUpdatedState(
-                    GroupSample.copy(typed = " yes", isCtrl = true, answers = persistentListOf()),
+                    GroupSample.copy(
+                        typed = OtTerminalTyped(text = " yes"),
+                        isCtrl = true,
+                        answers = persistentListOf(),
+                    ),
+                ),
+                onIntent = {},
+                callbacks = callbacks,
+            )
+        }
+        // "❯ run the tests" with its last word taken back and another one begun.
+        shots.shoot("group-taking-back", keyboard = 300) {
+            GroupContent(
+                state = rememberUpdatedState(
+                    GroupSample.copy(
+                        frame = OtTerminalFrame(
+                            text = "⏺ Done.\n\n❯ run the tests",
+                            cols = 57,
+                            rows = 43,
+                            cursor = OtTerminalFrame.Cursor(x = 15, y = 2),
+                        ),
+                        typed = OtTerminalTyped(text = "b", back = 5),
+                        answers = persistentListOf(),
+                    ),
                 ),
                 onIntent = {},
                 callbacks = callbacks,

@@ -13,6 +13,9 @@ class GroupInputMappersTest {
         assertEquals("\u007f", "".typedSince(" "))
         assertEquals("\u007f\u007fhe", " the".typedSince(" teh"))
         assertEquals("", " the".typedSince(" the"))
+        // An emoji is one character, also when the next one begins with the same half.
+        assertEquals("\u007f", "a".typedSince("a\uD83D\uDE00"))
+        assertEquals("\u007f\uD83D\uDE01", "\uD83D\uDE01".typedSince("\uD83D\uDE00"))
     }
 
     @Test

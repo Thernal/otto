@@ -50,7 +50,7 @@ fun OtTerminalScreen(
     onTap: () -> Unit,
     onTextSize: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    typed: String = "",
+    typed: OtTerminalTyped = OtTerminalTyped(),
 ) {
     val colors = OtTheme.colors
     val own = OtTerminalColors(ground = colors.background01, cursor = colors.content01, typed = colors.content03)
@@ -114,15 +114,19 @@ fun OtTerminalScreen(
             ) {
                 repeat(shown.rows) { index ->
                     key(index) {
+                        val row = drawing.rows.getOrNull(index) ?: BLANK
                         OtTerminalLine(
-                            row = drawing.rows.getOrNull(index) ?: BLANK,
+                            row = row,
                             columns = maxOf(shown.cols, cols),
                             cell = cell,
                             style = style,
                             cursor = shown.cursor?.takeIf { cursor -> cursor.y == index }?.let { cursor ->
+                                val back = min(drawing.typed.back, row.writtenBefore(column = cursor.x))
+                                val column = cursor.x - back
                                 OtTerminalCursorState(
-                                    column = cursor.x,
-                                    typed = drawing.typed.take((shown.cols - cursor.x - 1).coerceAtLeast(0)),
+                                    column = column,
+                                    typed = drawing.typed.text.take((shown.cols - column - 1).coerceAtLeast(0)),
+                                    back = back,
                                     isFocused = isFocused,
                                 )
                             },

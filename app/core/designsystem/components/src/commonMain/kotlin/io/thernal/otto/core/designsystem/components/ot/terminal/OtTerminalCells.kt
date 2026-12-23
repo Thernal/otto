@@ -22,6 +22,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.TextUnit
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 
 /** One cell of the mono face at a text size, in pixels. */
@@ -31,11 +32,15 @@ internal data class OtTerminalCell(
     val height: Float,
 )
 
-/** What is drawn over a row at the cursor: [typed], what went out and is not back yet, then the cursor itself. */
+/**
+ * What is drawn over a row at the cursor: [back] cells emptied, then [typed], what went out and is not back yet, then the
+ * cursor itself.
+ */
 @Immutable
 internal data class OtTerminalCursorState(
     val column: Int,
     val typed: String,
+    val back: Int,
     val isFocused: Boolean,
 )
 
@@ -148,15 +153,17 @@ private fun DrawScope.drawCursor(
     colors: OtTerminalColors,
 ) {
     var left = cursor.column * cell.width
-    if (typed != null) {
-        val width = cursor.typed.length * cell.width
+    if (typed != null || cursor.back > 0) {
+        val cells = max(cursor.typed.length, cursor.back) + 1
         drawRect(
             color = colors.ground,
             topLeft = Offset(x = left, y = 0f),
-            size = Size(width = width + cell.width, height = size.height),
+            size = Size(width = cells * cell.width, height = size.height),
         )
+    }
+    if (typed != null) {
         drawText(textLayoutResult = typed, topLeft = Offset(x = left, y = 0f))
-        left += width
+        left += cursor.typed.length * cell.width
     }
     val block = Size(width = cell.width, height = cell.height)
     if (cursor.isFocused) {

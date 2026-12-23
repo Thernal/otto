@@ -1,9 +1,11 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.group.model
 
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
+
 /**
- * What goes to the agents' terminals, one send after another, so that it arrives in the order it was typed: what comes
- * while one is on its way joins into the next. Kept until it shows on the screen, for [typed]: once a frame drawn after
- * its computer took it is here.
+ * What goes to the agents' terminals, in the order it was typed: a few sends of text at a time, each on its way before
+ * the last one's answer, and what comes while they all are joins into the next. Kept until it shows on the screen, for
+ * [typed]: once a frame that holds it is here.
  */
 internal class GroupOutbox {
     sealed interface Item {
@@ -27,6 +29,7 @@ internal class GroupOutbox {
     )
 
     private val waiting = ArrayDeque<Item>()
+    private val flying = mutableListOf<Item>()
     private val sent = mutableListOf<Sent>()
 
     /** Each terminal's last frame, and the last one that moved its cursor. */
@@ -42,12 +45,32 @@ internal class GroupOutbox {
         }
     }
 
-    /** The next to send; text stays known as sent until [forget]. */
+    /** Whether nothing is on its way. */ // TODO: Detekt [ClassOrdering: property `isLanded` should be declared before method declarations.]
+    val isLanded: Boolean get() = flying.isEmpty()
+
+    /**
+     * The next to send, `null` when it has to wait for what is on its way: [landed] says that it no longer is. Text
+     * stays known as sent until [forget].
+     */
     fun next(): Item? {
-        return waiting.removeFirstOrNull()?.also { item ->
-            if (item is Item.Input) {
-                sent += Sent(item = item)
-            }
+        val item = waiting.firstOrNull()?.takeIf { next -> flying.isEmpty() || next.canFollow() } ?: return null
+        waiting.removeFirst()
+        flying += item
+        if (item is Item.Input) {
+            sent += Sent(item = item)
+        }
+        return item
+    }
+
+    /** [item] got its answer, or never will. */
+    fun landed(item: Item) {
+        flying.removeAll { known -> known === item }
+    }
+
+    /** Text goes right behind text; what stands alone waits until all before it was typed, and holds what is after. */
+    private fun Item.canFollow(): Boolean {
+        return flying.size < FLYING_MOST && (flying + this).all { item ->
+            item is Item.Input && item.sessionId == sessionId && !item.text.isAlone()
         }
     }
 
@@ -60,17 +83,38 @@ internal class GroupOutbox {
         forgetShown(sessionId = item.sessionId)
     }
 
-    /** The terminal of [sessionId] as it was at [at] is on the screen. */
+    /**
+     * The terminal of [sessionId] as it was at [at] is on the screen; [by]: how many cells its cursor went along its
+     * line, `null` when it went elsewhere.
+     */
     fun shown(
         sessionId: String,
         at: Long,
         hasMoved: Boolean,
+        by: Int? = null,
     ) {
         shownAt[sessionId] = at
-        if (hasMoved) {
+        if (hasMoved && !hasDrawn(sessionId = sessionId, by = by)) {
             movedAt[sessionId] = at
         }
         forgetShown(sessionId = sessionId)
+    }
+
+    /** Whether the first sends are just what moved the cursor [by] cells: they are drawn, those after them not yet. */
+    private fun hasDrawn(
+        sessionId: String,
+        by: Int?,
+    ): Boolean {
+        val known = sent.filter { sent -> sent.item.sessionId == sessionId }
+        var cells = 0
+        known.forEachIndexed { index, sent ->
+            cells += sent.item.text.cells() ?: return false
+            if (cells == by) {
+                this.sent.removeAll(known.take(index + 1))
+                return true
+            }
+        }
+        return false
     }
 
     /** It never will show. */
@@ -95,12 +139,12 @@ internal class GroupOutbox {
     }
 
     /** What was typed at [sessionId]'s terminal and its screen does not show yet, as it will look there. */
-    fun typed(sessionId: String?): String {
-        val line = StringBuilder()
+    fun typed(sessionId: String?): OtTerminalTyped {
+        val line = Line()
         (sent.map { known -> known.item } + waiting.filterIsInstance<Item.Input>())
             .filter { item -> item.sessionId == sessionId }
             .forEach { item -> line.type(item.text) }
-        return line.toString()
+        return line.typed()
     }
 
     /** One send for both, or none when they go apart: an Enter sent with the text before it is taken for a paste. */
@@ -126,20 +170,54 @@ private fun String.isAlone(): Boolean {
     return any { char -> char == '\r' || char == '\n' } || endsWith(ESCAPE) || Alt.matches(this)
 }
 
-/** Writes [text] as a prompt would: a Backspace takes one back, what cannot be foretold starts it over. */
-private fun StringBuilder.type(text: String) {
-    text.forEach { char ->
+/** How many cells further the cursor is once this is typed; `null` for what is more than text and Backspaces. */
+private fun String.cells(): Int? {
+    var cells = 0
+    forEach { char ->
         when {
-            char == BACKSPACE -> if (isNotEmpty()) {
-                deleteAt(lastIndex)
-            }
+            char == BACKSPACE -> cells -= 1
+            char < ' ' -> return null
+            !char.isLowSurrogate() -> cells += 1
+        }
+    }
+    return cells
+}
 
-            char < ' ' -> {
-                clear()
-                return
-            }
+/** A prompt's line from its cursor on, as it will be once everything was typed. */
+private class Line {
+    private val text = StringBuilder()
+    private var back = 0
+    private var isKnown = true
 
-            else -> append(char)
+    /** A Backspace takes one back, of the frame's own too; what cannot be foretold starts the line over. */
+    fun type(typed: String) {
+        typed.forEach { char ->
+            when {
+                char == BACKSPACE && text.isNotEmpty() -> takeBack()
+
+                char == BACKSPACE -> if (isKnown) {
+                    back += 1
+                }
+
+                char < ' ' -> {
+                    text.clear()
+                    back = 0
+                    isKnown = false
+                    return
+                }
+
+                else -> text.append(char)
+            }
+        }
+    }
+
+    fun typed(): OtTerminalTyped = OtTerminalTyped(text = text.toString(), back = back)
+
+    private fun takeBack() {
+        val isPair = text.last().isLowSurrogate() && text.length > 1
+        text.deleteAt(text.lastIndex)
+        if (isPair) {
+            text.deleteAt(text.lastIndex)
         }
     }
 }
@@ -150,6 +228,9 @@ private const val BACKSPACE = '\u007f'
 
 /** A program has drawn what a key did within this, in milliseconds. */
 private const val ANSWERS_WITHIN = 300L
+
+/** The most sends on their way at once: enough for quick typing over a slow network, few enough to join the rest. */
+private const val FLYING_MOST = 4
 
 /** The most steps its computer takes at once. */
 internal const val SCROLL_MOST = 50

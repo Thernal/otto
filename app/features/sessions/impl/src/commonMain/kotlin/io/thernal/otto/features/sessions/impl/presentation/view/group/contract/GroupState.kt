@@ -3,6 +3,7 @@ package io.thernal.otto.features.sessions.impl.presentation.view.group.contract
 import androidx.compose.runtime.Immutable
 import io.thernal.otto.core.designsystem.components.ot.terminal.OT_TERMINAL_TEXT
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupTab
 import kotlinx.collections.immutable.ImmutableList
@@ -21,7 +22,7 @@ data class GroupState(
     val frame: OtTerminalFrame? = null,
     val isStale: Boolean = false,
     val isUnreached: Boolean = false,
-    val typed: String = "",
+    val typed: OtTerminalTyped = OtTerminalTyped(),
     val textSize: Float = OT_TERMINAL_TEXT,
     val isCtrl: Boolean = false,
     val isAlt: Boolean = false,

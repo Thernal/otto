@@ -2,6 +2,7 @@ package io.thernal.otto.core.designsystem.components.ot.terminal
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.AnnotatedString
 import io.thernal.otto.core.designsystem.components.ot.ansiText
 import io.thernal.otto.core.designsystem.foundation.ot.OtDark
 import io.thernal.otto.core.designsystem.foundation.ot.OtLight
@@ -10,6 +11,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class OtTerminalRowTest {
+    @Test
+    fun `a Backspace takes back no more than what stands after the prompt`() {
+        fun before(
+            line: String,
+            column: Int = line.length,
+        ) = terminalRows(AnnotatedString(line)).first().writtenBefore(column = column)
+        assertEquals(5, before("❯ salam"))
+        assertEquals(6, before("❯ salam", column = 8))
+        assertEquals(3, before("│ > abc"))
+        assertEquals(6, before("me@desk ~ % ls -la"))
+        assertEquals(4, before("  next"))
+        assertEquals(0, before("❯ "))
+        assertEquals(0, before(""))
+    }
+
     @Test
     fun `every character keeps its column, whatever face draws it`() {
         val row = rows("⏺ a✻b✅c✔").single()

@@ -1,31 +1,40 @@
 package io.thernal.otto.features.commands.impl.data.repository
 
+import io.thernal.otto.core.firebase.database.testing.FakeRealtimeDatabase
 import io.thernal.otto.features.auth.api.domain.model.MacPin
 import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
 import io.thernal.otto.features.commands.api.domain.model.CommandName
 import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
 import io.thernal.otto.features.commands.impl.data.source.CommandRemoteDataSourceImpl
-import io.thernal.otto.core.firebase.database.testing.FakeRealtimeDatabase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 class CommandRepositoryImplTest {
     private val realtimeDatabase = FakeRealtimeDatabase()
     private val signed = mutableListOf<String>()
+
+    /** How long each signature takes, the first ones. */
+    private val signing = ArrayDeque<Duration>()
     private val commandRepository = CommandRepositoryImpl(
         authSharedRepository = object : AuthSharedRepository {
             override suspend fun signOut() {}
@@ -35,6 +44,7 @@ class CommandRepositoryImplTest {
             }
 
             override suspend fun sign(text: String): String {
+                delay(signing.removeFirstOrNull() ?: Duration.ZERO)
                 signed += text
                 return SIGNATURE
             }
@@ -94,6 +104,23 @@ class CommandRepositoryImplTest {
 
         assertEquals(CommandOutcome.Done(output = null, at = ISSUED_AT), outcome.await())
         assertNull(realtimeDatabase.get("results/$COMMAND_ID"))
+    }
+
+    @Test
+    fun `commands go in the order they were given, none waiting for the end of another`() = runTest {
+        signing += listOf(80.milliseconds, 5.milliseconds)
+        listOf("a", "b", "c").forEach { text ->
+            backgroundScope.launch {
+                commandRepository.run(macId = MAC_ID, name = CommandName.AgentInput, args = mapOf("text" to text))
+            }
+        }
+        advanceTimeBy(100.milliseconds)
+
+        val written = realtimeDatabase.get("commands/$MAC_ID")?.jsonObject.orEmpty()
+        val texts = written.entries.sortedBy { (id, _) -> id }.map { (_, command) ->
+            command.jsonObject.getValue("args").jsonObject.getValue("text").jsonPrimitive.content
+        }
+        assertEquals(listOf("a", "b", "c"), texts)
     }
 
     @Test

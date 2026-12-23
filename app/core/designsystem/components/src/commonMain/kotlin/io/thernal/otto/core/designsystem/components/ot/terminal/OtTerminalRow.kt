@@ -33,6 +33,26 @@ internal data class OtTerminalRow(
     )
 }
 
+/** How many cells before [column] hold what can be taken back: those after the prompt, or after the line's indent. */
+internal fun OtTerminalRow.writtenBefore(column: Int): Int {
+    val cells = StringBuilder(text.text.padEnd(column))
+    fitted.forEach { glyph -> cells.set(index = glyph.column, value = glyph.text.first()) }
+    val line = cells.substring(0, column)
+    val start = Prompt.find(line)?.range?.last?.plus(1) ?: line.indexOfFirst { char -> !char.isBlankCell() }
+    return if (start < 0) {
+        0
+    } else {
+        column - start
+    }
+}
+
+private fun Char.isBlankCell(): Boolean = this == ' ' || this == NO_BREAK
+
+private const val NO_BREAK = '\u00a0'
+
+/** A shell's or Claude Code's prompt: its sign and the blank after it. */
+private val Prompt = Regex("^.*?[❯›>$%#][ \u00a0]")
+
 /** The lines of [styled], a terminal's text with its colours, each in cells. */
 internal fun terminalRows(styled: AnnotatedString): List<OtTerminalRow> {
     val rows = mutableListOf<OtTerminalRow>()

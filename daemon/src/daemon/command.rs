@@ -21,8 +21,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Mutex;
-use tokio::task::JoinHandle;
+use tokio::sync::{Mutex, oneshot};
 use tokio::time::Instant;
 
 /// A command id is remembered this long, so a command written again is not run twice.
@@ -132,24 +131,25 @@ impl Taken {
 /// Listens to this Mac's `/commands` and takes every command written there.
 pub async fn listen(daemon: Arc<Daemon>) {
     let mut events = daemon.firebase.listen(&format!("commands/{}", daemon.mac.id));
-    // The last command on its way to each session's pane.
-    let mut last: HashMap<String, JoinHandle<()>> = HashMap::new();
+    // The last command on its way to each session's pane: its turn ends once it was typed, whatever is left to write.
+    let mut last: HashMap<String, oneshot::Receiver<()>> = HashMap::new();
     while let Some(event) = events.recv().await {
-        last.retain(|_, task| !task.is_finished());
+        last.retain(|_, turn| matches!(turn.try_recv(), Err(oneshot::error::TryRecvError::Empty)));
         for (id, written) in written_in(&event) {
             let session = written.as_ref().filter(|command| IN_ORDER.contains(&command.name.as_str()));
             let session = session.and_then(|command| Some(command.args.get("sessionId")?.as_str()?.to_owned()));
             let before = session.as_ref().and_then(|session| last.remove(session));
             let daemon = daemon.clone();
-            let task = tokio::spawn(async move {
+            let (turn, ended) = oneshot::channel();
+            tokio::spawn(async move {
                 if let Some(before) = before {
-                    // One that panicked is no reason to hold the next.
+                    // An error: it ended without being typed, or panicked, which is no reason to hold the next.
                     let _ = before.await;
                 }
-                daemon.take_until_done(&id, written).await;
+                daemon.take_until_done(&id, written, Some(turn)).await;
             });
             if let Some(session) = session {
-                last.insert(session, task);
+                last.insert(session, ended);
             }
         }
     }
@@ -204,10 +204,11 @@ pub(super) fn done_line(name: &str) -> String {
 impl Daemon {
     /// `take_command`, tried again while the database fails: a command stays in `/commands` until its result could be
     /// written. Past its life the next reconnection of the stream brings it back, to be rejected as expired.
-    async fn take_until_done(self: &Arc<Self>, id: &str, mut written: Option<Command>) {
+    /// `turn` ends when the command ran.
+    async fn take_until_done(self: &Arc<Self>, id: &str, mut written: Option<Command>, mut turn: Option<oneshot::Sender<()>>) {
         let (started, mut wait) = (Instant::now(), AGAIN);
         // Tried again, it is read again: the phone may have taken it back.
-        while let Err(error) = self.take_command(id, written.take()).await {
+        while let Err(error) = self.take_command(id, written.take(), &mut turn).await {
             log!("commands: {id}: {error:#}");
             if started.elapsed() > Duration::from_millis(LONGEST as u64) {
                 return;
@@ -218,7 +219,13 @@ impl Daemon {
     }
 
     /// `written`: the command as the stream brought it; read from the database when it did not bring the whole.
-    async fn take_command(self: &Arc<Self>, id: &str, written: Option<Command>) -> Result<()> {
+    /// `turn` ends once it ran; one that is not run ends its turn with the caller.
+    async fn take_command(
+        self: &Arc<Self>,
+        id: &str,
+        written: Option<Command>,
+        turn: &mut Option<oneshot::Sender<()>>,
+    ) -> Result<()> {
         let path = format!("commands/{}/{id}", self.mac.id);
         let command = match written {
             Some(command) => command,
@@ -269,17 +276,18 @@ impl Daemon {
             return Ok(());
         }
         // Remembered as taken, it runs while the database deletes it.
-        tokio::join!(gone, self.run_taken(id, &command));
+        tokio::join!(gone, self.run_taken(id, &command, turn.take()));
         Ok(())
     }
 
     /// Runs a command taken for good and writes what became of it.
-    async fn run_taken(self: &Arc<Self>, id: &str, command: &Command) {
+    async fn run_taken(self: &Arc<Self>, id: &str, command: &Command, turn: Option<oneshot::Sender<()>>) {
         log!("commands: {id} {} from {}", command.name, command.device_id);
         let (state, output, error) = match self.run_command(&command.name, &command.args, Some(command)).await {
             Ok(output) => (ResultState::Done, output, None),
             Err(error) => (ResultState::Failed, None, Some(format!("{error:#}"))),
         };
+        drop(turn);
         // The command ran: its result is kept until the database takes it (`outbox`).
         let result = CommandResult { state, output, error, updated_at: now_ms() };
         match serde_json::to_value(result) {
@@ -809,17 +817,17 @@ mod tests {
     async fn a_command_stays_until_its_result_could_be_written() {
         let (daemon, database) = commanded(60_000).await;
         database.refuse_path("results");
-        assert!(daemon.take_command("c1", None).await.is_err());
+        assert!(daemon.take_command("c1", None, &mut None).await.is_err());
         assert_eq!(database.at("commands/m1/c1/name"), "bogus");
         database.accept_paths();
         let written = database.at("commands/m1/c1");
-        daemon.take_command("c1", None).await.unwrap();
+        daemon.take_command("c1", None, &mut None).await.unwrap();
         assert!(database.at("commands/m1/c1").is_null());
         assert_eq!(database.at("results/c1/state"), "failed");
         // Written again, it is deleted and not run.
         database.set("commands/m1/c1", written);
         database.set("results", Value::Null);
-        daemon.take_command("c1", None).await.unwrap();
+        daemon.take_command("c1", None, &mut None).await.unwrap();
         assert!(database.at("commands/m1/c1").is_null() && database.at("results").is_null());
     }
 
@@ -838,10 +846,31 @@ mod tests {
         daemon.adopt_trust().await.unwrap();
         let (reads, writes) = (database.reads().len(), database.writes());
         let key = signed("agentInput", args(&[("sessionId", "s"), ("text", "x")]), 60_000);
-        daemon.take_command("k1", Some(key)).await.unwrap();
+        daemon.take_command("k1", Some(key), &mut None).await.unwrap();
         assert_eq!(database.reads().len(), reads);
         assert_eq!(database.writes() - writes, 2, "its result, and its delete");
         // It ran: here there is no such session.
+        assert_eq!(database.at("results/k1/state"), "failed");
+    }
+
+    #[tokio::test]
+    async fn a_key_s_turn_ends_as_it_is_typed_not_once_the_database_knows() {
+        let (daemon, database) = commanded(60_000).await;
+        let _heard = hears_devices(&daemon).await;
+        daemon.adopt_trust().await.unwrap();
+        let key = signed("agentInput", args(&[("sessionId", "s"), ("text", "x")]), 60_000);
+        let (turn, ended) = oneshot::channel();
+        let mut turn = Some(turn);
+        {
+            let taking = daemon.take_command("k1", Some(key), &mut turn);
+            tokio::pin!(taking);
+            tokio::select! {
+                biased;
+                _ = &mut taking => panic!("the next key waited for the database"),
+                _ = ended => {}
+            }
+            taking.await.unwrap();
+        }
         assert_eq!(database.at("results/k1/state"), "failed");
     }
 
@@ -851,12 +880,12 @@ mod tests {
         let key = || Some(signed("agentInput", args(&[("sessionId", "s"), ("text", "x")]), 60_000));
         // Held, but its stream is not open: the database is asked.
         daemon.publish_local("devices", None, "d", Some(phone()));
-        daemon.take_command("k1", key()).await.unwrap();
+        daemon.take_command("k1", key(), &mut None).await.unwrap();
         assert!(database.reads().iter().any(|(path, _)| path == "devices/d"));
         let _heard = hears_devices(&daemon).await;
         database.set("devices", Value::Null);
         daemon.publish_local("devices", None, "d", None);
-        daemon.take_command("k2", key()).await.unwrap();
+        daemon.take_command("k2", key(), &mut None).await.unwrap();
         assert_eq!(database.at("results/k2/state"), "rejected");
     }
 
@@ -903,7 +932,7 @@ mod tests {
     #[tokio::test]
     async fn a_command_valid_for_more_than_five_minutes_is_rejected() {
         let (daemon, database) = commanded(LONGEST + 1).await;
-        daemon.take_command("c1", None).await.unwrap();
+        daemon.take_command("c1", None, &mut None).await.unwrap();
         assert_eq!(database.at("results/c1/state"), "rejected");
         assert!(database.at("results/c1/error").as_str().unwrap().contains("5 minutes"));
         assert!(database.at("commands/m1/c1").is_null());
@@ -950,26 +979,26 @@ mod tests {
         // This computer's own phone is another one.
         daemon.adopt_trust().await.unwrap();
         daemon.trust.forget_devices().unwrap();
-        daemon.take_command("c1", None).await.unwrap();
+        daemon.take_command("c1", None, &mut None).await.unwrap();
         assert_eq!(database.at("results/c1/state"), "rejected");
         assert!(database.at("results/c1/error").as_str().unwrap().contains("otto pair"));
         // Its key changed in the database: the one it paired with still counts, and no other.
         daemon.trust.trust_device("d", &serde_json::from_value(phone()).unwrap()).unwrap();
         database.set("devices/d", impostor());
         database.set("commands/m1/c2", command.clone());
-        daemon.take_command("c2", None).await.unwrap();
+        daemon.take_command("c2", None, &mut None).await.unwrap();
         assert_eq!(database.at("results/c2/state"), "failed", "it ran");
         daemon.trust.trust_device("d", &serde_json::from_value(impostor()).unwrap()).unwrap();
         database.set("devices/d", phone());
         database.set("commands/m1/c3", command.clone());
-        daemon.take_command("c3", None).await.unwrap();
+        daemon.take_command("c3", None, &mut None).await.unwrap();
         assert!(database.at("results/c3/error").as_str().unwrap().contains("signature"));
         // Unpaired at another computer, it is forgotten here: written back, it is not obeyed.
         daemon.trust.trust_device("d", &serde_json::from_value(phone()).unwrap()).unwrap();
         for (id, there) in [("c4", Value::Null), ("c5", phone())] {
             database.set("devices/d", there);
             database.set(&format!("commands/m1/{id}"), command.clone());
-            daemon.take_command(id, None).await.unwrap();
+            daemon.take_command(id, None, &mut None).await.unwrap();
             assert_eq!(database.at(&format!("results/{id}/state")), "rejected", "{id}");
         }
     }

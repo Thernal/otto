@@ -32,8 +32,12 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.model.Grou
 
 /**
  * The keyboard's way into the terminal: a field the owner never sees, whose every change goes as what was typed
- * ([onType]) and what was taken back (a Backspace each). It keeps one blank in it, so that Backspace on an empty line
- * reaches the terminal too; the keys a keyboard of its own has beyond text go as keys ([onKey]).
+ * ([onType]) and what was taken back (a Backspace each); the keys a keyboard of its own has beyond text go as keys
+ * ([onKey]).
+ *
+ * What was typed stays in it. A field given another text than its keyboard wrote starts that keyboard over: letters
+ * typed meanwhile are lost and a Backspace held down stops. So it is emptied only now and then ([afterTyping]), and it
+ * begins with a filler, for Backspace to have something to take when the terminal's line is older than the field's.
  */
 @Composable
 internal fun GroupInput(
@@ -43,7 +47,7 @@ internal fun GroupInput(
     onFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var value by remember { mutableStateOf(Blank) }
+    var value by remember { mutableStateOf(EmptyField) }
     BasicTextField(
         value = value,
         onValueChange = { changed ->
@@ -51,12 +55,7 @@ internal fun GroupInput(
             if (typed.isNotEmpty()) {
                 onType(typed)
             }
-            // A word the keyboard still composes stays, so that it can correct it; anything else starts over.
-            value = if (changed.composition != null && changed.text.startsWith(BLANK)) {
-                changed
-            } else {
-                Blank
-            }
+            value = changed.afterTyping(typed = typed)
         },
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
@@ -93,8 +92,24 @@ private fun KeyEvent.toChord(): String? {
     return letter.withHeld(isCtrl = true, isAlt = false).takeIf { sent -> sent != letter }
 }
 
-private const val BLANK = " "
-private val Blank = TextFieldValue(text = BLANK, selection = TextRange(BLANK.length))
+/**
+ * The field after [typed] came of it: as its keyboard left it, or empty again after an Enter, with the filler almost
+ * used up, or grown long. The cursor stays at the end, where the terminal's is.
+ */
+internal fun TextFieldValue.afterTyping(typed: String): TextFieldValue {
+    return when {
+        '\n' in typed || text.length !in FIELD_LEAST..FIELD_MOST -> EmptyField
+        selection.max != text.length -> copy(selection = TextRange(text.length))
+        else -> this
+    }
+}
+
+/** Short words, since a held Backspace takes whole ones after a while; a new line, so that what is typed begins one. */
+private val Filler = "aaaa ".repeat(FILLER_WORDS).trimEnd() + "\n"
+internal val EmptyField = TextFieldValue(text = Filler, selection = TextRange(Filler.length))
+private const val FILLER_WORDS = 40
+private const val FIELD_LEAST = 10
+private const val FIELD_MOST = 1000
 
 private val Named = mapOf(
     Key.Escape to GroupKey.Escape,
