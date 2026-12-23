@@ -4,15 +4,11 @@ import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import io.thernal.otto.core.protocol.ActionState
 import io.thernal.otto.core.protocol.ChatRole
-import io.thernal.otto.core.protocol.TaskState
-import io.thernal.otto.features.otto.impl.data.model.NO_HUE
 import io.thernal.otto.features.otto.impl.data.model.OttoFileEntity
 import io.thernal.otto.features.otto.impl.domain.model.OttoDelivery
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -60,11 +56,6 @@ class OttoDatabaseMigrationTest {
             .build()
         val dao = database.ottoDao()
 
-        val task = assertNotNull(dao.task(id = "task-1"))
-        assertEquals(expected = "Ship the colours", actual = task.title)
-        assertEquals(expected = TaskState.Running, actual = task.state)
-        assertEquals(expected = NO_HUE, actual = task.hue)
-
         val message = assertNotNull(dao.message(id = "message-1"))
         assertEquals(expected = "On it.", actual = message.text)
         assertEquals(expected = ChatRole.Assistant, actual = message.role)
@@ -73,15 +64,6 @@ class OttoDatabaseMigrationTest {
         assertNull(message.aboutTaskId)
         assertNull(message.replyToId)
 
-        val action = dao.observeActions().first().single()
-        assertEquals(expected = ActionState.Open, actual = action.state)
-        assertEquals(expected = "kid-1", actual = action.kid)
-        assertEquals(expected = "c2lnbmF0dXJl", actual = action.signature)
-
-        assertEquals(expected = 7L, actual = dao.readAt(taskId = "task-1"))
-
-        dao.upsertTasks(listOf(task.copy(hue = 2)))
-        assertEquals(expected = 2, actual = dao.task(id = "task-1")?.hue)
         database.close()
 
         assertEquals(expected = 9L, actual = userVersion())
@@ -100,7 +82,6 @@ class OttoDatabaseMigrationTest {
         val message = assertNotNull(dao.message(id = "message-1"))
         assertEquals(expected = "On it.", actual = message.text)
         assertNull(message.fileId)
-        assertEquals(expected = 2, actual = assertNotNull(dao.task(id = "task-1")).hue)
 
         dao.insertMessages(
             listOf(message.copy(id = "message-2", fileId = "file-1", fileName = "spec.md", fileSize = 9)),
@@ -156,46 +137,27 @@ class OttoDatabaseMigrationTest {
     }
 
     @Test
-    fun `a version 7 database opens at the latest version with its tasks' profiles from isWork and every row kept`() =
-        runTest {
-            createVersion(version = 7)
+    fun `a version 7 database opens at the latest version with every message kept`() = runTest {
+        createVersion(version = 7)
 
-            val database = Room.databaseBuilder<OttoDatabase>(name = path.toString())
-                .withManualMigrations()
-                .setDriver(BundledSQLiteDriver())
-                .build()
-            val dao = database.ottoDao()
+        val database = Room.databaseBuilder<OttoDatabase>(name = path.toString())
+            .withManualMigrations()
+            .setDriver(BundledSQLiteDriver())
+            .build()
+        val dao = database.ottoDao()
 
-            val work = assertNotNull(dao.task(id = "task-1"))
-            assertEquals(expected = "work", actual = work.profile)
-            assertEquals(expected = "Ship the colours", actual = work.title)
-            assertEquals(expected = TaskState.Waiting, actual = work.state)
-            assertEquals(expected = "which branch", actual = work.waitingOn)
-            assertEquals(expected = 3, actual = work.hue)
-            assertEquals(expected = 2L, actual = work.updatedAt)
-            val personal = assertNotNull(dao.task(id = "task-2"))
-            assertEquals(expected = "personal", actual = personal.profile)
-            assertEquals(expected = NO_HUE, actual = personal.hue)
-            assertEquals(expected = 2, actual = dao.allTasks().size)
+        val message = assertNotNull(dao.message(id = "message-1"))
+        assertEquals(expected = "On it.", actual = message.text)
+        assertNull(message.profile)
+        val reply = assertNotNull(dao.message(id = "message-2"))
+        assertEquals(expected = "message-1", actual = reply.replyToId)
+        assertNull(reply.profile)
+        dao.insertMessages(listOf(message.copy(id = "message-3", taskId = null, profile = "work")))
+        assertEquals(expected = "work", actual = dao.message(id = "message-3")?.profile)
+        database.close()
 
-            val message = assertNotNull(dao.message(id = "message-1"))
-            assertEquals(expected = "On it.", actual = message.text)
-            assertNull(message.profile)
-            val reply = assertNotNull(dao.message(id = "message-2"))
-            assertEquals(expected = "message-1", actual = reply.replyToId)
-            assertNull(reply.profile)
-            assertEquals(
-                expected = 2,
-                actual = dao.observeLatest(limit = 10, profile = "personal", macId = null).first().size,
-            )
-            assertEquals(expected = 7L, actual = dao.readAt(taskId = "task-1"))
-
-            dao.insertMessages(listOf(message.copy(id = "message-3", taskId = null, profile = "work")))
-            assertEquals(expected = "work", actual = dao.message(id = "message-3")?.profile)
-            database.close()
-
-            assertEquals(expected = 9L, actual = userVersion())
-        }
+        assertEquals(expected = 9L, actual = userVersion())
+    }
 
     @Test
     fun `a version 8 database opens at the latest version with its messages plain and a say kept`() = runTest {
@@ -218,7 +180,7 @@ class OttoDatabaseMigrationTest {
     }
 
     @Test
-    fun `a version 9 database opens at version 10 with its messages in every manager's chat`() = runTest {
+    fun `a version 9 database opens at version 10 with its messages of no manager`() = runTest {
         createVersion(version = 9)
 
         val database = Room.databaseBuilder<OttoDatabase>(name = path.toString())
@@ -227,16 +189,11 @@ class OttoDatabaseMigrationTest {
             .build()
         val dao = database.ottoDao()
 
-        suspend fun shown(macId: String): Int {
-            return dao.observeLatest(limit = 10, profile = "personal", macId = macId).first().size
-        }
         val message = assertNotNull(dao.message(id = "message-1"))
         assertNull(message.macId)
-        assertEquals(expected = 1, actual = shown(macId = "mac-1"))
 
         dao.insertMessages(listOf(message.copy(id = "message-3", createdAt = 4, macId = "mac-2")))
-        assertEquals(expected = 1, actual = shown(macId = "mac-1"))
-        assertEquals(expected = 2, actual = shown(macId = "mac-2"))
+        assertEquals(expected = "mac-2", actual = dao.message(id = "message-3")?.macId)
         database.close()
 
         assertEquals(expected = 10L, actual = userVersion())

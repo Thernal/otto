@@ -6,12 +6,14 @@
     <string name="home_tab_projects">Projects</string>
     <string name="home_tab_numbers">Numbers</string>
     <string name="projects_archive">Archive</string>
-    <string name="projects_open">Open a project</string>
-    <string name="projects_empty">No agent runs. Open a project to start one.</string>
+    <string name="projects_new_agent">New agent</string>
+    <string name="projects_offline">offline</string>
+    <string name="projects_empty">No agent runs.</string>
     <string name="waiting_empty">Nothing waits for you.</string>
     <string name="waiting_allow">Allow</string>
     <string name="waiting_deny">Deny</string>
     <string name="waiting_open">Open</string>
+    <string name="waiting_files">Files</string>
     <string name="waiting_finished">Finished</string>
     <string name="waiting_later">For later</string>
     <string name="waiting_done">Done</string>

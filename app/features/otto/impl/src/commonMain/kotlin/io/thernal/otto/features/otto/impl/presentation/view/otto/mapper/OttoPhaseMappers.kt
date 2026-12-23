@@ -1,6 +1,10 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto.mapper
 
+import io.thernal.otto.features.otto.impl.domain.model.OttoAssistant
+import io.thernal.otto.features.otto.impl.domain.model.OttoAssistantState
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPhase
+import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
+import org.jetbrains.compose.resources.StringResource
 import otto.features.otto.impl.generated.resources.Res
 import otto.features.otto.impl.generated.resources.otto_phase_idle
 import otto.features.otto.impl.generated.resources.otto_phase_offline
@@ -8,8 +12,6 @@ import otto.features.otto.impl.generated.resources.otto_phase_starting
 import otto.features.otto.impl.generated.resources.otto_phase_stopped
 import otto.features.otto.impl.generated.resources.otto_phase_waiting
 import otto.features.otto.impl.generated.resources.otto_phase_working
-import io.thernal.otto.core.designsystem.components.state.DsState
-import org.jetbrains.compose.resources.StringResource
 
 internal fun OttoPhase.label(): StringResource {
     return when (this) {
@@ -22,13 +24,21 @@ internal fun OttoPhase.label(): StringResource {
     }
 }
 
-internal fun OttoPhase.toDsState(): DsState {
-    return when (this) {
-        OttoPhase.Offline -> DsState.Offline
-        OttoPhase.Starting -> DsState.Queued
-        OttoPhase.Idle -> DsState.Idle
-        OttoPhase.Working -> DsState.Working
-        OttoPhase.Waiting -> DsState.Needs
-        OttoPhase.Stopped -> DsState.Stopped
+internal fun OttoAssistant?.toOttoPhase(): OttoPhase {
+    return when (this?.state) {
+        null -> OttoPhase.Offline
+        OttoAssistantState.Starting -> OttoPhase.Starting
+        OttoAssistantState.Idle -> OttoPhase.Idle
+        OttoAssistantState.Working -> OttoPhase.Working
+        OttoAssistantState.Waiting -> OttoPhase.Waiting
+        OttoAssistantState.Stopped -> OttoPhase.Stopped
+    }
+}
+
+internal fun OttoAssistant.toOttoPlace(): OttoPlace {
+    return if (hasWindow) {
+        OttoPlace.Terminal(macId = macId, sessionId = sessionId)
+    } else {
+        OttoPlace.Nowhere
     }
 }

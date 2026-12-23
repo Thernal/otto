@@ -1,10 +1,5 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto.components
 
-import otto.features.otto.impl.generated.resources.Res
-import otto.features.otto.impl.generated.resources.otto_chat_offline
-import otto.features.otto.impl.generated.resources.otto_choose_manager
-import otto.features.otto.impl.generated.resources.otto_name
-import otto.features.otto.impl.generated.resources.otto_others_waiting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
@@ -16,10 +11,15 @@ import io.thernal.otto.features.otto.impl.presentation.view.otto.mapper.label
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMacItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPhase
 import org.jetbrains.compose.resources.stringResource
+import otto.features.otto.impl.generated.resources.Res
+import otto.features.otto.impl.generated.resources.otto_chat_offline
+import otto.features.otto.impl.generated.resources.otto_choose_manager
+import otto.features.otto.impl.generated.resources.otto_name
+import otto.features.otto.impl.generated.resources.otto_others_waiting
 
 /**
- * The manager chat's head: Otto's state and the computer it runs on ([mac] `null` until known); [hasBack] where the
- * chat is not the app's first screen. [canChoose] while more than one computer runs an Otto; [others] is how many
+ * The head of Otto's page: its state and the computer it runs on ([mac] `null` until known); [hasBack] where the
+ * page is not the app's first screen. [canChoose] while more than one computer runs an Otto; [others] is how many
  * chats wait on the owner at the other managers.
  */
 internal data class OttoChatBarState(
@@ -39,7 +39,7 @@ internal data class OttoChatBarCallbacks(
 )
 
 /**
- * The design's head, "Otto" alone, then the menu (search, a new session, Stop). Between them only what is worth saying:
+ * The design's head, "Otto" alone, then the menu (the files, a new session, Stop). Between them only what is worth saying:
  * which computer, when there is more than one to choose from — a tap opens the managers, and it counts what waits at
  * the others —, that it is offline, or that Otto does not run there.
  */
@@ -99,7 +99,7 @@ private fun Preview() {
         callbacks = OttoChatBarCallbacks(
             onBack = {},
             onRenew = {},
-            menu = OttoMenuCallbacks(onSearch = {}, onStop = {}),
+            menu = OttoMenuCallbacks(onFiles = {}, onStop = {}),
         ),
     )
 }

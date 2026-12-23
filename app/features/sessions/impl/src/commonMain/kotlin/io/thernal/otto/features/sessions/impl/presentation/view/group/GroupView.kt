@@ -7,15 +7,40 @@ import io.thernal.otto.core.presentation.api.viewmodel.creation.createAssistedVi
 import io.thernal.otto.features.sessions.api.presentation.navigation.GroupSharedRoute
 import io.thernal.otto.features.sessions.api.presentation.navigation.NewAgentSharedRoute
 import io.thernal.otto.features.sessions.api.presentation.navigation.SessionSharedRoute
+import io.thernal.otto.features.sessions.impl.presentation.navigation.AgentChatRoute
 import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupFailures
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupPlace
 
 @Composable
 internal fun GroupView(route: GroupSharedRoute) {
-    val viewModel = createAssistedViewModel<GroupViewModel, GroupViewModel.Factory> {
-        create(place = route.toGroupPlace())
-    }
+    GroupView(
+        place = GroupPlace(
+            macId = route.macId,
+            sessionId = route.sessionId,
+            project = route.project,
+            title = route.title,
+        ),
+    )
+}
+
+/** An agent a link or a list names, among its project's. */
+@Composable
+internal fun GroupView(route: SessionSharedRoute) {
+    GroupView(
+        place = GroupPlace(macId = route.macId, sessionId = route.sessionId),
+        onChat = { sessionId -> AgentChatRoute(macId = route.macId, sessionId = sessionId, anchor = route.anchor) },
+    )
+}
+
+@Composable
+private fun GroupView(
+    place: GroupPlace,
+    onChat: (sessionId: String) -> AgentChatRoute = { sessionId ->
+        AgentChatRoute(macId = place.macId, sessionId = sessionId)
+    },
+) {
+    val viewModel = createAssistedViewModel<GroupViewModel, GroupViewModel.Factory> { create(place = place) }
     val store = viewModel.store
     val navigator = LocalNavigator.current
 
@@ -25,12 +50,8 @@ internal fun GroupView(route: GroupSharedRoute) {
         onIntent = { intent -> store.postIntent(intent) },
         callbacks = GroupCallbacks(
             onBack = { navigator.popBack() },
-            onChat = { sessionId -> navigator.push(SessionSharedRoute(macId = route.macId, sessionId = sessionId)) },
-            onNewAgent = { navigator.push(NewAgentSharedRoute(macId = route.macId, path = route.path)) },
+            onChat = { sessionId -> navigator.push(onChat(sessionId)) },
+            onNewAgent = { folder -> navigator.push(NewAgentSharedRoute(macId = place.macId, path = folder)) },
         ),
     )
-}
-
-private fun GroupSharedRoute.toGroupPlace(): GroupPlace {
-    return GroupPlace(macId = macId, path = path, title = title, sessionId = sessionId)
 }

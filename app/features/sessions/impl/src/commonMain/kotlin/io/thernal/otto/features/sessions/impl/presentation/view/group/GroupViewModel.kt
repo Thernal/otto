@@ -8,6 +8,7 @@ import io.thernal.otto.core.presentation.api.store.store
 import io.thernal.otto.core.presentation.api.viewmodel.assisted.AssistedFactory
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
@@ -17,6 +18,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.G
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupPlace
 
+@Suppress("LongParameterList") // What the terminal's page takes, each repository its own.
 class GroupViewModel(
     place: GroupPlace,
     storeFactory: StoreFactory,
@@ -26,6 +28,7 @@ class GroupViewModel(
     waitingMarkRepository: WaitingMarkRepository,
     terminalTextRepository: TerminalTextRepository,
     lastScreenRepository: LastScreenRepository,
+    ottoSharedRepository: OttoSharedRepository,
 ) : ViewModel(),
     StoreOwner<GroupState, GroupIntent, GroupEffect> {
     override val store = store(
@@ -39,6 +42,7 @@ class GroupViewModel(
             waitingMarkRepository = waitingMarkRepository,
             terminalTextRepository = terminalTextRepository,
             lastScreenRepository = lastScreenRepository,
+            ottoSharedRepository = ottoSharedRepository,
         ),
     )
 

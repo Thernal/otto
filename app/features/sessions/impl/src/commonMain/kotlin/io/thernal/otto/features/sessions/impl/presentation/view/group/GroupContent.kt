@@ -19,6 +19,7 @@ import io.thernal.otto.core.designsystem.components.ot.OtTabs
 import io.thernal.otto.core.designsystem.components.ot.otBottomRule
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
+import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupElsewhere
 import io.thernal.otto.features.sessions.impl.presentation.view.group.components.GroupTerminal
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
@@ -27,7 +28,7 @@ import org.jetbrains.compose.resources.stringResource
 import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.group_new_agent
 
-/** The group's agents as tabs over the shown one's terminal. */
+/** The project's agents as tabs over the shown one's terminal. */
 @Composable
 internal fun GroupContent(
     state: State<GroupState>,
@@ -47,7 +48,7 @@ internal fun GroupContent(
             OtIconButton(
                 icon = Lucide.Plus,
                 label = stringResource(Res.string.group_new_agent),
-                onClick = callbacks.onNewAgent,
+                onClick = { callbacks.onNewAgent(group.folder) },
             )
         }
         OtTabs(
@@ -56,12 +57,14 @@ internal fun GroupContent(
             onSelect = { sessionId -> onIntent(GroupIntent.Select(sessionId = sessionId)) },
             modifier = Modifier.fillMaxWidth().otBottomRule(OtTheme.colors.border01),
         )
-        GroupTerminal(
-            group = group,
-            onIntent = onIntent,
-            onSpeak = { group.selected?.let(callbacks.onChat) },
-            modifier = Modifier.weight(1f),
-        )
+        if (group.hasTerminal) {
+            GroupTerminal(group = group, onIntent = onIntent, modifier = Modifier.weight(1f))
+        } else {
+            GroupElsewhere(
+                onChat = { group.selected?.let(callbacks.onChat) },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -69,7 +72,7 @@ internal fun GroupContent(
 @Composable
 private fun Preview() {
     GroupContent(
-        state = rememberUpdatedState(GroupState(title = "Otto mac")),
+        state = rememberUpdatedState(GroupState(title = "Otto")),
         onIntent = {},
         callbacks = GroupCallbacks(onBack = {}, onChat = {}, onNewAgent = {}),
     )

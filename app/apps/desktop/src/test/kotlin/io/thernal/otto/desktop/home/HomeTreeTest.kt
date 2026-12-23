@@ -3,7 +3,6 @@ package io.thernal.otto.desktop.home
 import io.thernal.otto.core.daemon.CommandResult
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.protocol.AgentRepoDto
-import io.thernal.otto.core.protocol.AgentTabDto
 import io.thernal.otto.core.protocol.LiveSessionDto
 import io.thernal.otto.core.protocol.LiveState
 import io.thernal.otto.core.protocol.MacDto
@@ -54,12 +53,6 @@ class HomeTreeTest {
         val group = home(here = mapOf("a" to agent("Atlas", "server"), "b" to agent("Atlas", "design"))).groups.single()
         assertEquals(listOf("design", "server"), group.terms.map { it.repo })
         assertEquals(true, group.hasRepos)
-    }
-
-    @Test
-    fun `an agent is where it works, wherever an older daemon put its tab`() {
-        val moved = agent("Atlas", "server").copy(tab = AgentTabDto(group = AgentRepoDto("Otto", "Otto · app", "~/Otto/app")))
-        assertEquals("Atlas", home(here = mapOf("a" to moved)).groups.single().project)
     }
 
     @Test

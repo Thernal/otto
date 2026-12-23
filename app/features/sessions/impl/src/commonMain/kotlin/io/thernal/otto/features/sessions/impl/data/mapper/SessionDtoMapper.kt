@@ -1,14 +1,5 @@
 package io.thernal.otto.features.sessions.impl.data.mapper
 
-import io.thernal.otto.features.sessions.api.domain.model.AccountLimits
-import io.thernal.otto.features.sessions.api.domain.model.LimitDay
-import io.thernal.otto.features.sessions.api.domain.model.LimitWindow
-import io.thernal.otto.features.sessions.api.domain.model.LiveSession
-import io.thernal.otto.features.sessions.api.domain.model.Mac
-import io.thernal.otto.features.sessions.api.domain.model.MachineResources
-import io.thernal.otto.features.sessions.api.domain.model.ResourceHolder
-import io.thernal.otto.features.sessions.api.domain.model.ResourceSlot
-import io.thernal.otto.features.sessions.api.domain.model.SessionState
 import io.thernal.otto.core.protocol.AgentStatus
 import io.thernal.otto.core.protocol.LimitDayDto
 import io.thernal.otto.core.protocol.LimitWindowDto
@@ -19,6 +10,15 @@ import io.thernal.otto.core.protocol.MacDto
 import io.thernal.otto.core.protocol.ResourceSlotDto
 import io.thernal.otto.core.protocol.ResourcesDto
 import io.thernal.otto.core.protocol.shownStatus
+import io.thernal.otto.features.sessions.api.domain.model.AccountLimits
+import io.thernal.otto.features.sessions.api.domain.model.LimitDay
+import io.thernal.otto.features.sessions.api.domain.model.LimitWindow
+import io.thernal.otto.features.sessions.api.domain.model.LiveSession
+import io.thernal.otto.features.sessions.api.domain.model.Mac
+import io.thernal.otto.features.sessions.api.domain.model.MachineResources
+import io.thernal.otto.features.sessions.api.domain.model.ResourceHolder
+import io.thernal.otto.features.sessions.api.domain.model.ResourceSlot
+import io.thernal.otto.features.sessions.api.domain.model.SessionState
 
 internal fun LiveSessionDto.toLiveSession(
     macId: String,
@@ -50,7 +50,6 @@ internal fun LiveSessionDto.toLiveSession(
         about = about,
         isInBackground = isInBackground == true && shownStatus() == AgentStatus.Pending,
         finishedAt = finishedAt,
-        placedIn = tab?.group?.toAgentRepo(),
     )
 }
 

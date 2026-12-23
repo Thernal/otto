@@ -10,13 +10,14 @@ import com.composables.icons.lucide.ClipboardPaste
 import com.composables.icons.lucide.Keyboard
 import com.composables.icons.lucide.KeyboardOff
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.Paperclip
 import io.thernal.otto.core.designsystem.components.ot.OtKey
 import io.thernal.otto.core.designsystem.components.ot.OtKeyBar
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
 import org.jetbrains.compose.resources.stringResource
 import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.chat_attach
 import otto.features.sessions.impl.generated.resources.group_key_alt
 import otto.features.sessions.impl.generated.resources.group_key_ctrl
 import otto.features.sessions.impl.generated.resources.group_key_down
@@ -28,27 +29,27 @@ import otto.features.sessions.impl.generated.resources.group_key_up
 import otto.features.sessions.impl.generated.resources.group_keyboard_hide
 import otto.features.sessions.impl.generated.resources.group_keyboard_show
 import otto.features.sessions.impl.generated.resources.group_paste
-import otto.features.sessions.impl.generated.resources.group_speak
 
-/** What the key bar shows as held or up. */
+/** What the key bar shows as held, up or open. */
 internal data class GroupKeysState(
     val isCtrl: Boolean,
     val isAlt: Boolean,
     val isKeyboardUp: Boolean,
+    val isAttaching: Boolean,
 )
 
 /**
  * The keys a phone's keyboard lacks: the ones used most first, the rest a swipe away. Ctrl and Alt hold for the next
- * character, the arrows go on while held. At the right, always there: the mic (it speaks in the agent's chat) and the
- * keyboard.
+ * character, the arrows go on while held. At the right, always there: a photo or a file ([onAttach],
+ * none where the platform has no picker) and the keyboard, which has a mic of its own.
  */
 @Composable
 internal fun GroupKeys(
     state: GroupKeysState,
     onIntent: (GroupIntent) -> Unit,
     onPaste: () -> Unit,
-    onSpeak: () -> Unit,
     onKeyboard: () -> Unit,
+    onAttach: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     fun named(
@@ -93,8 +94,15 @@ internal fun GroupKeys(
             named(label = "end", key = GroupKey.End),
             named(label = "del", key = GroupKey.Delete),
         ),
-        end = listOf(
-            OtKey(label = stringResource(Res.string.group_speak), onClick = onSpeak, icon = Lucide.Mic),
+        end = listOfNotNull(
+            onAttach?.let { attach ->
+                OtKey(
+                    label = stringResource(Res.string.chat_attach),
+                    onClick = attach,
+                    icon = Lucide.Paperclip,
+                    isHeld = state.isAttaching,
+                )
+            },
             if (state.isKeyboardUp) {
                 OtKey(
                     label = stringResource(Res.string.group_keyboard_hide),

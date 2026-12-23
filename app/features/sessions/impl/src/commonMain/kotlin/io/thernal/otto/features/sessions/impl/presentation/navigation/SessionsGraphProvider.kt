@@ -16,7 +16,8 @@ import io.thernal.otto.features.sessions.impl.presentation.view.newagent.NewAgen
 
 class SessionsGraphProvider : NavigationGraphProvider {
     override fun EntryProviderScope<Route>.provide() {
-        navEntry<SessionSharedRoute> { route -> ChatView(route = route) }
+        navEntry<SessionSharedRoute> { route -> GroupView(route = route) }
+        navEntry<AgentChatRoute> { route -> ChatView(route = route) }
         navEntry<GroupSharedRoute> { route -> GroupView(route = route) }
         navEntry<NewAgentSharedRoute> { route -> NewAgentView(route = route) }
         navEntry<ClosedChatRoute> { route -> ClosedChatView(route = route) }

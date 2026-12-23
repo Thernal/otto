@@ -19,6 +19,8 @@ import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.model.CommandName
 import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
+import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
 import io.thernal.otto.features.sessions.api.domain.model.AgentScreenCursor
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.sessions_not_sent
+import otto.features.sessions.impl.generated.resources.sessions_unanswered
 
 class GroupLogicTest {
     private val asks = MutableStateFlow<List<Ask>>(emptyList())
@@ -87,30 +90,38 @@ class GroupLogicTest {
         everySuspend { mark(any(), any(), any()) } returns Unit
     }
 
+    private val ottoSharedRepository = mock<OttoSharedRepository> {
+        every { newUploadId() } returns "up-1"
+        every { uploadFile(any(), any(), any()) } returns flowOf(0.5f, 1f)
+        everySuspend { discardUpload(any(), any()) } returns Unit
+    }
+
     private fun logic(
         first: String? = null,
-        path: String? = PATH,
+        project: String? = FOLDER,
+        isAlone: Boolean = false,
     ): GroupLogic {
         return GroupLogic(
-            place = GroupPlace(macId = MAC_ID, path = path, title = "", sessionId = first),
+            place = GroupPlace(macId = MAC_ID, sessionId = first, project = project, isAlone = isAlone),
             sessionRepository = sessionRepository,
             askSharedRepository = askSharedRepository,
             commandSharedRepository = commandSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             terminalTextRepository = terminalTextRepository,
             lastScreenRepository = lastScreenRepository,
+            ottoSharedRepository = ottoSharedRepository,
         )
     }
 
     @Test
-    fun `the group's agents are its tabs, the one that most needs the owner shown`() = runTest {
+    fun `the project's agents are its tabs by name, the one that most needs the owner shown`() = runTest {
         storeTest(GroupState(), logic()) {
             val shown = subscribe()
             send(GroupIntent.Resize(cols = 57, rows = 43))
             skipAll()
 
-            assertEquals(listOf("perm", "idle"), state.tabs.map { tab -> tab.sessionId })
-            assertEquals(OtStateKind.Perm, state.tabs.first().state)
+            assertEquals(listOf("idle", "perm"), state.tabs.map { tab -> tab.sessionId })
+            assertEquals(OtStateKind.Perm, state.tabs.last().state)
             assertEquals("perm", state.selected)
             assertEquals("Do you want to run this?" to false, state.frame?.text to state.isStale)
             assertEquals(OtTerminalFrame.Cursor(x = 2, y = 0), state.frame?.cursor)
@@ -129,7 +140,7 @@ class GroupLogicTest {
     @Test
     fun `a session alone, no agent of any folder, is watched and typed into`() = runTest {
         asks.value = listOf(permission(sessionId = "otto"))
-        storeTest(GroupState(), logic(first = "otto", path = null)) {
+        storeTest(GroupState(), logic(first = "otto", project = null, isAlone = true)) {
             val shown = subscribe()
             send(GroupIntent.Resize(cols = 57, rows = 43))
             send(GroupIntent.Type(text = "hi"))
@@ -145,6 +156,24 @@ class GroupLogicTest {
                 )
             }
             shown.cancel()
+        }
+    }
+
+    @Test
+    fun `an agent named alone is shown among its project's, one that works for another too`() = runTest {
+        val child = agent(id = "child", state = SessionState.Working).copy(parentId = "idle")
+        val outside = agent(id = "plain", state = SessionState.Idle).copy(isInTmux = false)
+        every { sessionRepository.sessions() } returns flowOf(
+            listOf(agent(id = "idle", state = SessionState.Idle), child, outside),
+        )
+        storeTest(GroupState(), logic(first = "child", project = null)) {
+            skipAll()
+            assertEquals("child" to listOf("child", "idle", "plain"), state.selected to state.tabs.map { it.sessionId })
+            assertEquals(Triple("otto", FOLDER, true), Triple(state.title, state.folder, state.hasTerminal))
+
+            send(GroupIntent.Select(sessionId = "plain"))
+            skipAll()
+            assertEquals("plain" to false, state.selected to state.hasTerminal)
         }
     }
 
@@ -291,6 +320,44 @@ class GroupLogicTest {
     }
 
     @Test
+    fun `a file goes up and into the shown agent's prompt`() = runTest {
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(
+                GroupIntent.AttachFile(file = OttoSharedFile(uri = "u", name = "a.log", mime = "text/plain", size = 9)),
+            )
+            testScheduler.runCurrent()
+            skipAll()
+
+            assertEquals(null, state.attach.name)
+            verifySuspend(VerifyMode.exactly(1)) {
+                commandSharedRepository.run(
+                    macId = MAC_ID,
+                    name = CommandName.AgentAttach,
+                    args = mapOf("sessionId" to "idle", "uploadIds" to "up-1"),
+                )
+            }
+            verifySuspend(VerifyMode.not) { ottoSharedRepository.discardUpload(any(), any()) }
+        }
+    }
+
+    @Test
+    fun `a file its computer did not take is told of and taken back`() = runTest {
+        everySuspend { commandSharedRepository.run(any(), any(), any()) } returns CommandOutcome.Unanswered
+        storeTest(GroupState(), logic(first = "idle")) {
+            skipAll()
+            send(
+                GroupIntent.AttachFile(file = OttoSharedFile(uri = "u", name = "a.log", mime = "text/plain", size = 9)),
+            )
+            testScheduler.runCurrent()
+
+            skip(4)
+            expectEffect(GroupEffect.Failed(reason = Res.string.sessions_unanswered.ui()))
+            verifySuspend { ottoSharedRepository.discardUpload(macId = MAC_ID, id = "up-1") }
+        }
+    }
+
+    @Test
     fun `Ctrl is held for one character`() = runTest {
         storeTest(GroupState(), logic(first = "idle")) {
             skipAll()
@@ -351,12 +418,12 @@ class GroupLogicTest {
 }
 
 private const val MAC_ID = "mac"
-private const val PATH = "~/Projects/otto"
+private const val FOLDER = "~/Projects/otto"
 
 private fun agent(
     id: String,
     state: SessionState,
-    cwd: String = PATH,
+    cwd: String = FOLDER,
 ): LiveSession {
     return LiveSession(
         macId = MAC_ID,

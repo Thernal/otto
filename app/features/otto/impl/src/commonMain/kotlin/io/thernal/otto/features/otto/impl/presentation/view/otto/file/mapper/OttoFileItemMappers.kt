@@ -1,23 +1,19 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto.file.mapper
 
-import io.thernal.otto.features.otto.impl.domain.model.OttoFile
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFileItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFileKind
 
-internal fun OttoFile.toOttoFileItem(): OttoFileItem {
+internal fun OttoHandedFile.toOttoFileItem(): OttoFileItem {
     return OttoFileItem(
         fileId = fileId,
         name = name,
         mime = mime,
         size = size.toOttoFileSize(),
-        kind = toOttoFileKind(),
+        kind = toOttoFileKind(name = name, mime = mime),
         title = title?.takeIf { line -> line.isNotBlank() },
         path = path,
     )
-}
-
-internal fun OttoFile.toOttoFileKind(): OttoFileKind {
-    return toOttoFileKind(name = name, mime = mime)
 }
 
 /** By the type the Mac gave, and by the extension when it gave none that says: a file is never opened by guessing from its content. */

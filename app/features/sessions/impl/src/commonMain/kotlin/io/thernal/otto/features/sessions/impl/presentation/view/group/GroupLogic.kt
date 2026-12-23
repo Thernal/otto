@@ -5,6 +5,7 @@ import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.presentation.api.logic.Logic
+import io.thernal.otto.core.presentation.api.logic.slice.Slice
 import io.thernal.otto.core.presentation.api.store.scope.StoreScope
 import io.thernal.otto.core.presentation.api.store.scope.launch
 import io.thernal.otto.core.presentation.api.store.scope.observe
@@ -16,12 +17,16 @@ import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.model.CommandName
 import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
+import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
+import io.thernal.otto.features.sessions.impl.presentation.view.group.attach.GroupAttachLogic
+import io.thernal.otto.features.sessions.impl.presentation.view.group.attach.contract.GroupAttachIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupEffect
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
@@ -29,6 +34,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.ask
 import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.inGroup
 import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toGroupAnswers
 import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toGroupTab
+import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toStateKind
 import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.toTerminalFrame
 import io.thernal.otto.features.sessions.impl.presentation.view.group.mapper.withHeld
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
@@ -41,6 +47,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,7 +61,7 @@ import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
- * A group's agents, each its terminal — or, with no folder in [place], its session alone: the shown one's screen, which
+ * A project's agents, each its terminal — or, as [place] says, one session alone: the shown one's screen, which
  * its computer draws at the phone's size for as long as the page is shown and asked again every 10 seconds; what is
  * typed and scrolled there, in order, and the answers to its asks.
  */
@@ -66,8 +73,20 @@ internal class GroupLogic(
     private val waitingMarkRepository: WaitingMarkRepository,
     private val terminalTextRepository: TerminalTextRepository,
     private val lastScreenRepository: LastScreenRepository,
+    ottoSharedRepository: OttoSharedRepository,
 ) : Logic<GroupState, GroupIntent, GroupEffect> {
     private typealias Scope = StoreScope<GroupState, GroupEffect>
+
+    private val attach = Slice(
+        logic = GroupAttachLogic(
+            macId = place.macId,
+            ottoSharedRepository = ottoSharedRepository,
+            commandSharedRepository = commandSharedRepository,
+        ),
+        get = GroupState::attach,
+        set = { attach -> copy(attach = attach) },
+        onEffect = { effect: GroupEffect -> emit(effect) },
+    )
 
     /** The tab the owner chose; `null` until then. */
     private val chosen = MutableStateFlow(place.sessionId)
@@ -76,6 +95,9 @@ internal class GroupLogic(
     private val size = MutableStateFlow(
         lastScreenRepository.size()?.let { (cols, rows) -> GroupIntent.Resize(cols = cols, rows = rows) },
     )
+
+    /** The project shown; without one named, the first the place's session was seen in. */
+    private var project: String? = place.project
 
     /** The agent whose terminal was seen since it was opened. */
     private var seen: String? = null
@@ -89,20 +111,22 @@ internal class GroupLogic(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun Scope.onStart() {
+        attach.attach(this)
         val group = combine(
             sessionRepository.sessions(),
             askSharedRepository.asks(),
             waitingMarkRepository.marks(),
             chosen,
         ) { sessions, asks, marks, pick ->
-            val agents = place.path?.let { folder -> sessions.inGroup(macId = place.macId, path = folder) }.orEmpty()
-            val shown = if (place.path == null) {
-                pick
-            } else {
-                (agents.firstOrNull { agent -> agent.id == pick } ?: agents.firstOrNull())?.id
-            }
+            val agents = agents(sessions = sessions, pick = pick)
+            val agent = agents.firstOrNull { agent -> agent.id == pick }
+                ?: agents.minByOrNull { agent -> agent.state.toStateKind().ordinal }
+            val shown = agent?.id ?: pick.takeIf { project == null }
             val ask = asks.firstOrNull { open -> open.macId == place.macId && open.sessionId == shown }
             GroupState(
+                title = place.title.ifEmpty { agent?.projectName.orEmpty() },
+                folder = agent?.folder,
+                hasTerminal = agent?.isInTmux != false,
                 tabs = agents.map { agent -> agent.toGroupTab(marks = marks) }.toImmutableList(),
                 selected = shown,
                 askId = ask?.id,
@@ -112,6 +136,9 @@ internal class GroupLogic(
         observe(group) { next ->
             setState {
                 copy(
+                    title = next.title.ifEmpty { title },
+                    folder = next.folder ?: folder,
+                    hasTerminal = next.hasTerminal,
                     tabs = next.tabs,
                     selected = next.selected,
                     frame = frameOf(next.selected),
@@ -133,20 +160,7 @@ internal class GroupLogic(
             }
         }
         observeWhileSubscribed(watches) { (id, size) -> watch(sessionId = id, size = size) }
-        // What finished is looked at while its terminal is on the screen, not after: its row is no longer new.
-        val finished = combine(sessionRepository.sessions(), shown) { sessions, id ->
-            sessions.firstOrNull { session -> session.macId == place.macId && session.id == id }
-        }
-            .distinctUntilChangedBy { session -> session?.id to session?.finishedAt }
-        observeWhileSubscribed(flow = finished, stopTimeoutMillis = 0) { session ->
-            if (session?.finishedAt != null) {
-                waitingMarkRepository.mark(
-                    mark = WaitingMark.Read,
-                    sessions = listOf(session),
-                    live = sessionRepository.sessions().first(),
-                )
-            }
-        }
+        observeFinished(shown = shown)
     }
 
     override fun Scope.onIntent(intent: GroupIntent) {
@@ -170,6 +184,14 @@ internal class GroupLogic(
 
             is GroupIntent.Paste -> input(text = intent.text)
 
+            is GroupIntent.AttachPhoto -> state.selected?.let { id ->
+                attach.postIntent(GroupAttachIntent.Photo(sessionId = id, photo = intent.photo))
+            }
+
+            is GroupIntent.AttachFile -> state.selected?.let { id ->
+                attach.postIntent(GroupAttachIntent.File(sessionId = id, file = intent.file))
+            }
+
             GroupIntent.HoldCtrl -> setState { copy(isCtrl = !isCtrl) }
 
             GroupIntent.HoldAlt -> setState { copy(isAlt = !isAlt) }
@@ -190,6 +212,37 @@ internal class GroupLogic(
 
             is GroupIntent.Answer -> answer(reply = intent.reply)
         }
+    }
+
+    /** What finished is looked at while its terminal is on the screen, not after: its row is no longer new. */
+    private fun Scope.observeFinished(shown: Flow<String>) {
+        val finished = combine(sessionRepository.sessions(), shown) { sessions, id ->
+            sessions.firstOrNull { session -> session.macId == place.macId && session.id == id }
+        }
+            .distinctUntilChangedBy { session -> session?.id to session?.finishedAt }
+        observeWhileSubscribed(flow = finished, stopTimeoutMillis = 0) { session ->
+            if (session?.finishedAt != null) {
+                waitingMarkRepository.mark(
+                    mark = WaitingMark.Read,
+                    sessions = listOf(session),
+                    live = sessionRepository.sessions().first(),
+                )
+            }
+        }
+    }
+
+    private fun agents(
+        sessions: List<LiveSession>,
+        pick: String?,
+    ): List<LiveSession> {
+        if (place.isAlone) {
+            return emptyList()
+        }
+        val shown = project
+            ?: sessions.firstOrNull { session -> session.macId == place.macId && session.id == pick }?.projectId
+            ?: return emptyList()
+        project = shown
+        return sessions.inGroup(macId = place.macId, project = shown, shown = pick)
     }
 
     private fun Scope.show(screen: AgentScreen) {

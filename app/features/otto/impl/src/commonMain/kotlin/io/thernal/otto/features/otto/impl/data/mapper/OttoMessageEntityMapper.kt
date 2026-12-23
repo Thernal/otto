@@ -4,6 +4,7 @@ import io.thernal.otto.core.protocol.ChatEntryDto
 import io.thernal.otto.core.protocol.ChatRole
 import io.thernal.otto.core.protocol.InboxMessageDto
 import io.thernal.otto.core.protocol.ReplyToDto
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
 import io.thernal.otto.features.otto.impl.data.model.OttoMessageEntity
 import io.thernal.otto.features.otto.impl.domain.model.OttoDelivery
 import io.thernal.otto.features.otto.impl.domain.model.OttoFile
@@ -78,6 +79,21 @@ internal fun OttoMessageEntity.toOttoMessage(): OttoMessage {
         profile = profile.toOttoProfile(),
         say = say?.toOttoSay(),
         macId = macId,
+    )
+}
+
+/** The file the message hands the owner; `null` when it hands none. */
+internal fun OttoMessageEntity.toOttoHandedFile(): OttoHandedFile? {
+    val file = toOttoFile() ?: return null
+    return OttoHandedFile(
+        messageId = id,
+        fileId = file.fileId,
+        name = file.name,
+        mime = file.mime,
+        size = file.size,
+        title = file.title,
+        path = file.path,
+        createdAt = createdAt,
     )
 }
 

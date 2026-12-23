@@ -295,7 +295,7 @@
     <string name="group_empty">Opening its terminal…</string>
     <string name="group_unreached">Its computer does not answer.</string>
     <string name="group_to_end">Back to the end</string>
-    <string name="group_no_agents">No agent runs in this folder now.</string>
+    <string name="group_no_agents">No agent runs in this project now.</string>
     <string name="group_allow">Allow</string>
     <string name="group_deny">Deny</string>
     <string name="group_key_esc">esc</string>
@@ -309,6 +309,9 @@
     <string name="group_paste">Paste</string>
     <string name="group_keyboard_show">Show the keyboard</string>
     <string name="group_keyboard_hide">Hide the keyboard</string>
-    <string name="group_speak">Speak in its chat</string>
+    <string name="group_attach_file">File</string>
+    <string name="group_attaching">Sending %1$s…</string>
+    <string name="group_elsewhere">It was opened outside Otto, so its terminal is not here.</string>
+    <string name="group_open_chat">Open its chat</string>
     <string name="group_new_agent">New agent here</string>
 </resources>

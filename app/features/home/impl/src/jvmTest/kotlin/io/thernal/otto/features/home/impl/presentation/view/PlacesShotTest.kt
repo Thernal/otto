@@ -18,13 +18,14 @@ import io.thernal.otto.features.home.impl.presentation.view.numbers.model.Number
 import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsContent
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsCallbacks
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
-import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectGroup
 import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectItem
+import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectsDevice
 import io.thernal.otto.features.home.impl.presentation.view.waiting.WaitingContent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingCallbacks
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAnswer
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAsk
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingFile
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingRow
 import kotlin.test.Test
@@ -43,6 +44,11 @@ class PlacesShotTest {
     @Test
     fun projects() {
         shots.shoot("projects") { Place(HomeTab.Projects) { Projects(ProjectsSample) } }
+        shots.shoot("projects-one") {
+            Place(HomeTab.Projects) {
+                Projects(ProjectsSample.copy(devices = persistentListOf(ProjectsSample.devices.first())))
+            }
+        }
         shots.shoot("projects-empty") { Place(HomeTab.Projects) { Projects(ProjectsState(isLoaded = true)) } }
     }
 
@@ -70,7 +76,7 @@ private fun Waiting(state: WaitingState) {
     WaitingContent(
         state = rememberUpdatedState(state),
         onIntent = {},
-        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onTerminal = { _, _, _, _ -> }),
+        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onFile = {}),
     )
 }
 
@@ -79,7 +85,7 @@ private fun Projects(state: ProjectsState) {
     ProjectsContent(
         state = rememberUpdatedState(state),
         onIntent = {},
-        callbacks = ProjectsCallbacks(onGroup = {}, onArchive = {}, onOpen = {}),
+        callbacks = ProjectsCallbacks(onProject = {}, onArchive = {}, onNewAgent = {}),
     )
 }
 
@@ -118,6 +124,9 @@ private val WaitingSample = WaitingState(
         ),
     ),
     needs = persistentListOf(row("8", "Kestrel release", "API Error: 529 overloaded", 1, OtStateKind.Fail)),
+    files = persistentListOf(
+        WaitingFile("f", "report.md", "What the tests found", Ago(count = 4, unit = AgoUnit.Minutes)),
+    ),
     finished = persistentListOf(
         row("3", "Diff rəngləri", "The colours follow the theme now", 3, OtStateKind.Done),
         row("4", "Sinxronizasiya təklifi", "The proposal is in sync-proposal.md", 5, OtStateKind.Done),
@@ -137,7 +146,6 @@ private fun row(
         key = key,
         macId = "m",
         sessionId = key,
-        path = "~/p",
         kind = kind,
         title = title,
         line = line,
@@ -146,22 +154,18 @@ private fun row(
     )
 }
 
+private val HomeProjects = persistentListOf(
+    ProjectItem("home", "Otto", "Otto", OtStateKind.Perm, "Run cargo test archive?", terminals = 3),
+    ProjectItem("home", "Artoo", "Artoo", OtStateKind.Done, "Replies open their thread", terminals = 1),
+    ProjectItem("home", "~/code/lantern", "lantern", OtStateKind.Idle, "", terminals = 2),
+)
+
 private val ProjectsSample = ProjectsState(
     isLoaded = true,
-    projects = persistentListOf(
-        ProjectItem(
-            name = "Otto",
-            isOpen = true,
-            top = OtStateKind.Perm,
-            groups = persistentListOf(
-                ProjectGroup("m", "a", "mac", OtStateKind.Perm, "Run cargo test archive?", "1"),
-                ProjectGroup("m", "b", "app", OtStateKind.Done, "Replies open their thread", "2"),
-                ProjectGroup("m", "c", "design", OtStateKind.Work, "Drawing the home", "3"),
-            ),
-        ),
-        ProjectItem(name = "Artoo", isOpen = false, top = OtStateKind.Ask, groups = persistentListOf()),
-        ProjectItem(name = "Kestrel", isOpen = false, top = OtStateKind.Fail, groups = persistentListOf()),
-        ProjectItem(name = "Lantern", isOpen = false, top = OtStateKind.Done, groups = persistentListOf()),
+    devices = persistentListOf(
+        ProjectsDevice("home", "Home", isOnline = true, isOpen = true, top = OtStateKind.Perm, projects = HomeProjects),
+        ProjectsDevice("work", "Work", isOnline = true, isOpen = false, top = OtStateKind.Ask, projects = HomeProjects),
+        ProjectsDevice("old", "Studio", isOnline = false, isOpen = false, top = null, projects = persistentListOf()),
     ),
 )
 

@@ -1,12 +1,12 @@
 package io.thernal.otto.features.home.impl.presentation.view.projects.contract
 
 import androidx.compose.runtime.Immutable
-import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectGroup
+import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectItem
 
-/** What leaves Projects: a group's page, the archive, and a new agent in a project. */
+/** What leaves Projects: a project's page, the archive, and a new agent. */
 @Immutable
 data class ProjectsCallbacks(
-    val onGroup: (ProjectGroup) -> Unit,
+    val onProject: (ProjectItem) -> Unit,
     val onArchive: () -> Unit,
-    val onOpen: () -> Unit,
+    val onNewAgent: () -> Unit,
 )

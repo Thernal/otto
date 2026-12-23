@@ -31,11 +31,14 @@ data class LiveSession(
     val isInBackground: Boolean = false,
     /** When its last turn ended by itself, while it rests since: finished until the owner has looked. */
     val finishedAt: Long? = null,
-    /** The group its tab was put in, when it is not the one it works in. */
-    val placedIn: AgentRepo? = null,
 ) {
-    /** The group it is shown in; [repo] says where it works. */
-    val shownRepo: AgentRepo? get() = placedIn ?: repo
+    /** The folder it works in: its repo's checkout, else the one it opened in, for a worktree the checkout it is of. */
+    val folder: String get() = repo?.path ?: cwd.substringBefore(delimiter = WORKTREES).trimEnd('/')
+
+    /** Its project on its computer: the vault hub its repo is in, else the folder itself. */
+    val projectId: String get() = repo?.hub ?: folder
+
+    val projectName: String get() = projectId.trimEnd('/').substringAfterLast('/')
 
     /** Its name among every computer's agents, where the phone keeps something of it. */
     val key: String get() = "$macId|$id"
@@ -43,3 +46,6 @@ data class LiveSession(
     /** Since when it waits on the owner, while it does: it finished then, or asked. */
     val waitsSince: Long get() = finishedAt ?: since ?: updatedAt
 }
+
+/** Where a repo's worktrees stand: in a folder beside it, named after it. */
+private const val WORKTREES = ".worktrees/"

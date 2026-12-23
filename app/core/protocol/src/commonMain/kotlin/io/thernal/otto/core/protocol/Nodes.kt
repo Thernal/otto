@@ -419,11 +419,10 @@ data class LiveSessionDto(
     val updatedAt: Long,
 )
 
-/** An agent's tab where it differs from what the session says: its title, and the [group] it was put in. */
+/** An agent's tab where it differs from what the session says: its title. */
 @Serializable
 data class AgentTabDto(
     val name: String? = null,
-    val group: AgentRepoDto? = null,
 )
 
 /** `/limits/{accountId}`: an account's rate limits, as a statusline on some Mac last reported them. */

@@ -1,10 +1,8 @@
 package io.thernal.otto.features.otto.impl.data.source
 
-import io.thernal.otto.core.protocol.ActionDto
 import io.thernal.otto.core.protocol.AssistantDto
 import io.thernal.otto.core.protocol.InboxMessageDto
 import io.thernal.otto.core.protocol.FileUploadDto
-import io.thernal.otto.core.protocol.TaskDto
 import io.thernal.otto.core.protocol.UploadDto
 import kotlinx.coroutines.flow.Flow
 
@@ -19,15 +17,6 @@ interface OttoRemoteDataSource {
 
     /** `/assistant`; `null` while no Mac runs Otto. */
     fun assistants(): Flow<List<AssistantDto>>
-
-    /** The computer whose Otto keeps the task; `null` when the task names none. */
-    fun taskMacId(taskId: String): Flow<String?>
-
-    /** `/tasks`, by id; one this version cannot read is left out. */
-    fun tasks(): Flow<Map<String, TaskDto>>
-
-    /** `/actions`, by id; one this version cannot read is left out. */
-    fun actions(): Flow<Map<String, ActionDto>>
 
     fun newUploadId(): String
 

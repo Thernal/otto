@@ -1,19 +1,22 @@
 package io.thernal.otto.features.otto.impl.data.repository
 
-import io.thernal.otto.features.otto.impl.domain.model.OttoUpload
-import io.thernal.otto.features.otto.impl.domain.model.OttoPhoto
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedLocal
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedPhoto
-import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
+import io.thernal.otto.features.otto.impl.domain.model.OttoPhoto
+import io.thernal.otto.features.otto.impl.domain.model.OttoUpload
+import io.thernal.otto.features.otto.impl.domain.repository.OttoFileRepository
 import io.thernal.otto.features.otto.impl.domain.repository.OttoRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** What the rest of the app may know of the chat with Otto, read from [OttoRepository]. */
+/** What the rest of the app may know of Otto, and what it uploads for it. */
 class OttoSharedRepositoryImpl(
     private val ottoRepository: OttoRepository,
+    private val ottoFileRepository: OttoFileRepository,
 ) : OttoSharedRepository {
     override fun assistantMacIds(): Flow<Set<String>> {
         return ottoRepository.assistantMacIds().distinctUntilChanged()
@@ -23,14 +26,9 @@ class OttoSharedRepositoryImpl(
         return ottoRepository.localOttos().distinctUntilChanged()
     }
 
-    /** Every manager's chats that wait on the owner; with no manager heard yet, the main chats' own. */
-    override fun openQuestions(): Flow<Int> {
-        return combine(ottoRepository.newestMainMessages(), ottoRepository.waiting()) { newest, waiting ->
-            if (waiting.isEmpty()) {
-                newest.values.count { message -> message.isAsking }
-            } else {
-                waiting.values.sum()
-            }
+    override fun unopenedFiles(): Flow<List<OttoHandedFile>> {
+        return combine(ottoFileRepository.handed(), ottoFileRepository.savedIds()) { files, saved ->
+            files.filterNot { file -> file.fileId in saved }
         }
             .distinctUntilChanged()
     }

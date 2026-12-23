@@ -1,9 +1,5 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.chat
 
-import io.thernal.otto.features.sessions.api.presentation.navigation.NewAgentSharedRoute
-import io.thernal.otto.features.sessions.api.presentation.navigation.SessionSharedRoute
-import io.thernal.otto.features.sessions.impl.presentation.view.chat.contract.ChatCallbacks
-import io.thernal.otto.features.sessions.impl.presentation.view.chat.contract.ChatEffect
 import androidx.compose.runtime.Composable
 import io.thernal.otto.core.designsystem.overlay.api.domain.snackbar.SnackbarKind
 import io.thernal.otto.core.designsystem.overlay.api.domain.snackbar.SnackbarMessage
@@ -14,9 +10,13 @@ import io.thernal.otto.core.presentation.api.compose.state.collectAsState
 import io.thernal.otto.core.presentation.api.string.LocalStringLookup
 import io.thernal.otto.core.presentation.api.string.load
 import io.thernal.otto.core.presentation.api.viewmodel.creation.createAssistedViewModel
+import io.thernal.otto.features.sessions.api.presentation.navigation.NewAgentSharedRoute
+import io.thernal.otto.features.sessions.impl.presentation.navigation.AgentChatRoute
+import io.thernal.otto.features.sessions.impl.presentation.view.chat.contract.ChatCallbacks
+import io.thernal.otto.features.sessions.impl.presentation.view.chat.contract.ChatEffect
 
 @Composable
-internal fun ChatView(route: SessionSharedRoute) {
+internal fun ChatView(route: AgentChatRoute) {
     val viewModel = createAssistedViewModel<ChatViewModel, ChatViewModel.Factory> {
         create(macId = route.macId, sessionId = route.sessionId, anchor = route.anchor)
     }
@@ -34,7 +34,7 @@ internal fun ChatView(route: SessionSharedRoute) {
             ChatEffect.Closed -> navigator.popBack()
 
             is ChatEffect.Moved -> {
-                navigator.replace(SessionSharedRoute(macId = route.macId, sessionId = effect.sessionId))
+                navigator.replace(AgentChatRoute(macId = route.macId, sessionId = effect.sessionId))
             }
         }
     }
@@ -45,7 +45,7 @@ internal fun ChatView(route: SessionSharedRoute) {
         callbacks = ChatCallbacks(
             onBack = { navigator.popBack() },
             onParent = { parentId ->
-                navigator.push(SessionSharedRoute(macId = route.macId, sessionId = parentId))
+                navigator.push(AgentChatRoute(macId = route.macId, sessionId = parentId))
             },
             onNewAgent = { path -> navigator.push(NewAgentSharedRoute(macId = route.macId, path = path)) },
         ),

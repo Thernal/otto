@@ -11,23 +11,38 @@ import io.thernal.otto.features.otto.impl.domain.repository.OttoFileRepository
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.contract.OttoFilesEffect
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.contract.OttoFilesIntent
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.contract.OttoFilesState
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.mapper.toOttoFileItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFileItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFilePhase
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 
 /**
- * The files Otto handed the owner: which are saved on this phone, and the one being opened — a tap on a card takes
+ * The files agents handed the owner: which are saved on this phone, and the one being opened — the [first] at once; a tap on a card takes
  * the file from the database once, then shows the phone's copy. A file whose node is gone is said to be gone; one
  * that did not open can be tapped again.
  */
 internal class OttoFilesLogic(
     private val ottoFileRepository: OttoFileRepository,
+    private var first: String? = null,
 ) : Logic<OttoFilesState, OttoFilesIntent, OttoFilesEffect> {
     private typealias Scope = StoreScope<OttoFilesState, OttoFilesEffect>
 
     override fun Scope.onStart() {
         observe(ottoFileRepository.savedIds()) { ids -> setState { copy(saved = ids.toImmutableSet()) } }
+        observe(ottoFileRepository.handed()) { files ->
+            val items = files.map { file -> file.toOttoFileItem() }.toImmutableList()
+            setState { copy(isLoaded = true, files = items) }
+            openFirst(files = items)
+        }
+    }
+
+    /** The file the page was opened for is shown once, when it is here. */
+    private fun Scope.openFirst(files: List<OttoFileItem>) {
+        val file = files.firstOrNull { file -> file.fileId == first } ?: return
+        first = null
+        open(file = file)
     }
 
     override fun Scope.onIntent(intent: OttoFilesIntent) {

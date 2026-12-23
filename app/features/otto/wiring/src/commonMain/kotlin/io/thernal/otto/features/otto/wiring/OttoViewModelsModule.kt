@@ -9,14 +9,13 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import io.thernal.otto.core.navigation.api.presentation.deeplink.DeepLinkIngress
 import io.thernal.otto.core.presentation.api.store.StoreFactory
 import io.thernal.otto.features.otto.impl.domain.repository.OttoFileRepository
 import io.thernal.otto.features.otto.impl.domain.repository.OttoRepository
 import io.thernal.otto.features.otto.impl.presentation.view.otto.OttoViewModel
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.OttoFilesViewModel
 import io.thernal.otto.features.otto.impl.presentation.view.viewer.OttoViewerViewModel
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
-import io.thernal.otto.features.sessions.api.domain.repository.SpeechSharedRepository
 
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -28,19 +27,29 @@ interface OttoViewModelsModule {
         fun provideOttoViewModel(
             storeFactory: StoreFactory,
             ottoRepository: OttoRepository,
-            ottoFileRepository: OttoFileRepository,
             sessionSharedRepository: SessionSharedRepository,
-            speechSharedRepository: SpeechSharedRepository,
-            deepLinkIngress: DeepLinkIngress,
         ): ViewModel {
             return OttoViewModel(
                 storeFactory = storeFactory,
                 ottoRepository = ottoRepository,
-                ottoFileRepository = ottoFileRepository,
                 sessionSharedRepository = sessionSharedRepository,
-                speechSharedRepository = speechSharedRepository,
-                deepLinkIngress = deepLinkIngress,
             )
+        }
+
+        @Provides
+        @IntoMap
+        @ManualViewModelAssistedFactoryKey(OttoFilesViewModel.Factory::class)
+        fun provideOttoFilesViewModelFactory(
+            storeFactory: StoreFactory,
+            ottoFileRepository: OttoFileRepository,
+        ): ManualViewModelAssistedFactory {
+            return OttoFilesViewModel.Factory { fileId ->
+                OttoFilesViewModel(
+                    fileId = fileId,
+                    storeFactory = storeFactory,
+                    ottoFileRepository = ottoFileRepository,
+                )
+            }
         }
 
         @Provides

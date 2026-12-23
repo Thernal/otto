@@ -6,7 +6,7 @@
     <string name="otto_interrupt">Stop Otto</string>
     <string name="otto_renew">New session…</string>
     <string name="otto_renew_title">Start Otto over?</string>
-    <string name="otto_renew_text">Otto writes a handoff, then begins a new session with an empty context. The chat and the tasks stay.</string>
+    <string name="otto_renew_text">Otto writes a handoff, then begins a new session with an empty context. The tasks stay.</string>
     <string name="otto_renew_confirm">Start over</string>
     <string name="otto_cancel">Cancel</string>
 
@@ -17,6 +17,9 @@
     <string name="otto_phase_waiting">Needs you</string>
     <string name="otto_phase_stopped">Stopped</string>
 
+    <string name="otto_no_window">Otto runs there with no terminal of its own to show.</string>
+    <string name="otto_files">Files</string>
+    <string name="otto_files_empty">No agent handed you a file yet.</string>
     <string name="otto_yes">Yes</string>
     <string name="otto_no">No</string>
 

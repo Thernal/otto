@@ -59,7 +59,6 @@ private fun Preview() {
             key = "m|1",
             macId = "m",
             sessionId = "1",
-            path = "~/p",
             kind = OtStateKind.Done,
             title = "Archive search",
             line = "Every test passes",

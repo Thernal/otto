@@ -2,13 +2,17 @@ package io.thernal.otto.features.home.impl.presentation.view.projects.model
 
 import androidx.compose.runtime.Immutable
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
-import kotlinx.collections.immutable.ImmutableList
 
-/** A project: its groups when open; folded, the glyph of what most needs the owner in it. */
+/**
+ * A project on the computer [macId], its [id] there: how many terminals it has, and what of the agent that most needs
+ * the owner: its glyph and line.
+ */
 @Immutable
 data class ProjectItem(
+    val macId: String,
+    val id: String,
     val name: String,
-    val isOpen: Boolean,
-    val top: OtStateKind?,
-    val groups: ImmutableList<ProjectGroup>,
+    val top: OtStateKind,
+    val line: String,
+    val terminals: Int,
 )

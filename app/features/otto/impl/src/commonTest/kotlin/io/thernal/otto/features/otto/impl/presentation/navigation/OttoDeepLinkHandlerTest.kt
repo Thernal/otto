@@ -1,5 +1,12 @@
 package io.thernal.otto.features.otto.impl.presentation.navigation
 
+import io.thernal.otto.core.navigation.api.presentation.model.Route
+import io.thernal.otto.features.otto.api.presentation.navigation.OttoFilesSharedRoute
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
+import io.thernal.otto.features.otto.impl.domain.repository.OttoFileRepository
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
 import io.thernal.otto.core.navigation.api.domain.DeepLink
 import io.thernal.otto.core.navigation.api.domain.DeepLinkBase
 import io.thernal.otto.core.navigation.api.domain.DeepLinkRequest
@@ -16,7 +23,8 @@ import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 
 class OttoDeepLinkHandlerTest {
-    private val handler = OttoDeepLinkHandler()
+    private val ottoFileRepository = mock<OttoFileRepository>()
+    private val handler = OttoDeepLinkHandler(ottoFileRepository = ottoFileRepository)
 
     @Test
     fun `a task's link is built on the app scheme with the task in its query`() {
@@ -89,17 +97,32 @@ class OttoDeepLinkHandlerTest {
     }
 
     @Test
-    fun `Otto's link opens the chat with Otto`() = runTest {
-        val outcome = handler.resolve(request(page = "otto"))
+    fun `Otto's link opens its terminal`() = runTest {
+        everySuspend { ottoFileRepository.handedIn(messageId = "1793-0001") } returns null
 
-        assertEquals(otto(messageId = null), outcome)
+        assertEquals(above(OttoSharedRoute), handler.resolve(request(page = "otto")))
+        assertEquals(
+            above(OttoSharedRoute),
+            handler.resolve(request(page = "otto", query = mapOf("at" to listOf("1793-0001")))),
+        )
     }
 
     @Test
-    fun `Otto's link carries the message it names`() = runTest {
-        val outcome = handler.resolve(request(page = "otto", query = mapOf("at" to listOf("1793-0001"))))
+    fun `Otto's link to a message that hands over a file opens the file`() = runTest {
+        everySuspend { ottoFileRepository.handedIn(messageId = "1793-0002") } returns OttoHandedFile(
+            messageId = "1793-0002",
+            fileId = "f1",
+            name = "plan.md",
+            mime = "text/markdown",
+            size = 1,
+            title = null,
+            path = null,
+            createdAt = 1,
+        )
 
-        assertEquals(otto(messageId = "1793-0001"), outcome)
+        val outcome = handler.resolve(request(page = "otto", query = mapOf("at" to listOf("1793-0002"))))
+
+        assertEquals(above(OttoFilesSharedRoute(fileId = "f1")), outcome)
     }
 
     private fun agent(at: String?): DeepLinkRequest {
@@ -112,8 +135,7 @@ class OttoDeepLinkHandlerTest {
         return DeepLinkOutcome.Navigate(routes = listOf(HomeSharedRoute, route))
     }
 
-    private fun otto(messageId: String?): DeepLinkOutcome {
-        val route = OttoSharedRoute(messageId = messageId)
+    private fun above(route: Route): DeepLinkOutcome {
         return DeepLinkOutcome.Navigate(routes = listOf(HomeSharedRoute, route))
     }
 

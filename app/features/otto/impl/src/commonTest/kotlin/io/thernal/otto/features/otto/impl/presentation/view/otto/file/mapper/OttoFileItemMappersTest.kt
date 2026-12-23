@@ -1,6 +1,6 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto.file.mapper
 
-import io.thernal.otto.features.otto.impl.domain.model.OttoFile
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
 import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFileKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,14 +39,16 @@ class OttoFileItemMappersTest {
     }
 
     @Test
-    fun `the card's item has its size and kind as the card shows them and and no empty title`() {
-        val item = OttoFile(
+    fun `the card's item has its size and kind as the card shows them and no empty title`() {
+        val item = OttoHandedFile(
+            messageId = "m1",
             fileId = "f1",
             name = "plan.md",
             mime = "text/markdown",
             size = 2_048,
             title = " ",
             path = "~/.cache/plan.md",
+            createdAt = 1,
         ).toOttoFileItem()
 
         assertEquals(expected = "2 KB", actual = item.size)

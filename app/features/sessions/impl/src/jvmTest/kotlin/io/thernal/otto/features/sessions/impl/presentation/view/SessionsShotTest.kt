@@ -91,7 +91,6 @@ class SessionsShotTest {
                 GroupTerminal(
                     group = GroupSample.copy(tabs = persistentListOf(), answers = persistentListOf()),
                     onIntent = {},
-                    onSpeak = {},
                     modifier = Modifier.weight(1f),
                 )
             }

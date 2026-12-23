@@ -5,6 +5,7 @@ import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.asks.api.domain.model.AskKind
 import io.thernal.otto.features.asks.api.domain.model.AskOption
 import io.thernal.otto.features.home.impl.FakeAskSharedRepository
+import io.thernal.otto.features.home.impl.FakeOttoSharedRepository
 import io.thernal.otto.features.home.impl.FakeSessionSharedRepository
 import io.thernal.otto.features.home.impl.FakeWaitingMarkRepository
 import io.thernal.otto.features.home.impl.HomeFixtures.NOW
@@ -26,14 +27,32 @@ class WaitingLogicTest {
     private val askSharedRepository = FakeAskSharedRepository()
     private val sessionSharedRepository = FakeSessionSharedRepository()
     private val waitingMarkRepository = FakeWaitingMarkRepository()
+    private val ottoSharedRepository = FakeOttoSharedRepository()
 
     private fun logic(): WaitingLogic {
         return WaitingLogic(
             askSharedRepository = askSharedRepository,
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
+            ottoSharedRepository = ottoSharedRepository,
             ticks = flowOf(NOW),
         )
+    }
+
+    @Test
+    fun `a file handed over waits until it is opened, for a week`() = runTest {
+        ottoSharedRepository.hand(id = "new", at = ago(minutes = 2))
+        ottoSharedRepository.hand(id = "old", at = ago(minutes = 8 * 24 * 60))
+
+        storeTest(WaitingState(), logic()) {
+            skipAll()
+            assertEquals(listOf("new.md"), state.files.map { file -> file.name })
+
+            ottoSharedRepository.files.value = emptyList()
+            testScheduler.runCurrent()
+            skipAll()
+            assertEquals(true, state.isEmpty)
+        }
     }
 
     @Test

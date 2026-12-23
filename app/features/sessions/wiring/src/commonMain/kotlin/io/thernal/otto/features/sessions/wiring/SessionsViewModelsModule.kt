@@ -74,6 +74,7 @@ interface SessionsViewModelsModule {
         @Provides
         @IntoMap
         @ManualViewModelAssistedFactoryKey(GroupViewModel.Factory::class)
+        @Suppress("LongParameterList") // What the terminal's page takes, each repository its own.
         fun provideGroupViewModelFactory(
             storeFactory: StoreFactory,
             sessionRepository: SessionRepository,
@@ -82,6 +83,7 @@ interface SessionsViewModelsModule {
             waitingMarkRepository: WaitingMarkRepository,
             terminalTextRepository: TerminalTextRepository,
             lastScreenRepository: LastScreenRepository,
+            ottoSharedRepository: OttoSharedRepository,
         ): ManualViewModelAssistedFactory {
             return GroupViewModel.Factory { place ->
                 GroupViewModel(
@@ -93,6 +95,7 @@ interface SessionsViewModelsModule {
                     waitingMarkRepository = waitingMarkRepository,
                     terminalTextRepository = terminalTextRepository,
                     lastScreenRepository = lastScreenRepository,
+                    ottoSharedRepository = ottoSharedRepository,
                 )
             }
         }

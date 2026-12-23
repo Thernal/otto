@@ -39,12 +39,18 @@ enum class CommandName {
     /** Types at an agent's terminal, submitting nothing: `sessionId`, `text`, its control characters the keys. */
     AgentInput,
 
+    /** Puts what was uploaded into an agent's prompt, submitting nothing: `sessionId`, `uploadIds`. */
+    AgentAttach,
+
     /** Turns the wheel over an agent's terminal: `sessionId`, `steps`, negative toward older lines. */
     AgentScroll,
     AgentType,
     ScreenWatch,
     AgentStart,
     HubsList,
+
+    /** The folders in a folder of a computer: `path?`, the home folder when absent. */
+    FoldersList,
 
     /** Searches a computer's closed chats: `q`; its output is the results. */
     ArchiveSearch,

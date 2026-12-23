@@ -20,9 +20,9 @@ import io.thernal.otto.features.sessions.api.domain.model.AgentScreen
 import io.thernal.otto.features.sessions.api.domain.model.ArchivedAgent
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.LoadHolder
+import io.thernal.otto.features.sessions.api.domain.model.MachineDisk
 import io.thernal.otto.features.sessions.api.domain.model.MachineEvent
 import io.thernal.otto.features.sessions.api.domain.model.MachineMemory
-import io.thernal.otto.features.sessions.api.domain.model.MachineDisk
 import io.thernal.otto.features.sessions.api.domain.model.MemoryPressure
 import io.thernal.otto.features.sessions.api.domain.model.QueueWait
 import io.thernal.otto.features.sessions.api.domain.model.QueuedStart
@@ -88,16 +88,13 @@ class ManagerDtoMapperTest {
     }
 
     @Test
-    fun `a tab's title and group go before the session's own, and where it works stays`() {
+    fun `a tab's title goes before the session's own, and an older daemon's group is not read`() {
         val agent = live(
             """"state":"idle","name":"Taps","repo":$REPO,
             "tab":{"name":"Login","group":{"hub":"Atlas","name":"Atlas · server","path":"~/atlas"}}""",
         )
-        val renamed = live(""""state":"idle","repo":$REPO,"tab":{"name":"Login"}""")
 
-        assertEquals("Login", agent.name)
-        assertEquals(repo to "Atlas", agent.repo to agent.shownRepo?.hub)
-        assertEquals(repo, renamed.shownRepo)
+        assertEquals("Login" to repo, agent.name to agent.repo)
     }
 
     @Test

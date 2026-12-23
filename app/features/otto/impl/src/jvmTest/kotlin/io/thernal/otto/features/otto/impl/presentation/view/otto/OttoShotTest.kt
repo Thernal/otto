@@ -1,69 +1,91 @@
 package io.thernal.otto.features.otto.impl.presentation.view.otto
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFilePhase
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFileKind
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.model.OttoFileItem
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.contract.OttoFilesState
+import io.thernal.otto.features.otto.impl.presentation.view.otto.file.OttoFilesContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.thernal.otto.core.designsystem.components.ot.OtPlace
-import io.thernal.otto.core.designsystem.components.ot.OtTabBar
 import io.thernal.otto.core.designsystem.testing.PhoneShots
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoCallbacks
 import io.thernal.otto.features.otto.impl.presentation.view.otto.contract.OttoState
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMacItem
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoManagerItem
-import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageItem
-import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoMessageKind
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPhase
 import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoPlace
-import io.thernal.otto.features.otto.impl.presentation.view.otto.model.OttoStatus
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
-/** The chat with Otto as a phone draws it, for a look beside the design; see [PhoneShots]. */
+/** Otto's page without a terminal to show, and its files, as a phone draws them; see [PhoneShots]. */
 class OttoShotTest {
     private val shots = PhoneShots()
 
     @Test
-    fun `the chat`() {
-        shots.shoot("otto") { Tab(Chat) }
+    fun `Otto's page`() {
         shots.shoot("otto-window-starting") {
-            Tab(Empty.copy(place = OttoPlace.Terminal(macId = "m", sessionId = null), status = Starting))
+            Page(OttoState(place = OttoPlace.Terminal(macId = "m", sessionId = null), phase = OttoPhase.Starting))
         }
-        shots.shoot("otto-empty") { Tab(Empty) }
-        shots.shoot("otto-typing", keyboard = 300) { Tab(Chat.copy(draft = "Biri silinsin, qalanına dəymə.")) }
-        shots.shoot("otto-offline") {
-            Tab(Chat.copy(mac = Mac.copy(isOnline = false, age = "14m"), managers = Managers))
+        shots.shoot("otto-window-none") { Page(OttoState(place = OttoPlace.Nowhere, phase = OttoPhase.Idle)) }
+        shots.shoot("otto-window-offline") {
+            Page(OttoState(place = OttoPlace.Nowhere, mac = Mac, managers = Managers))
+        }
+    }
+
+    @Test
+    fun `the files`() {
+        shots.shoot("otto-files") {
+            OttoFilesContent(
+                state = rememberUpdatedState(
+                    OttoFilesState(
+                        isLoaded = true,
+                        files = persistentListOf(
+                            file("report.md", OttoFileKind.Markdown, "What the tests found"),
+                            file("screen.png", OttoFileKind.Image, null),
+                            file("build.log", OttoFileKind.Text, "The failing build, whole"),
+                            file("contract.pdf", OttoFileKind.Pdf, null),
+                        ),
+                        saved = persistentSetOf("screen.png", "contract.pdf"),
+                        progress = persistentMapOf("build.log" to OttoFilePhase.Downloading(progress = 0.4f)),
+                    ),
+                ),
+                onIntent = {},
+                onBack = {},
+            )
         }
     }
 }
 
 @Composable
-private fun Tab(state: OttoState) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        // As the home's frame: the bar's height, the gestures under it included, is the place's inset already.
-        Box(modifier = Modifier.weight(1f).consumeWindowInsets(PaddingValues(bottom = 76.dp))) {
-            OttoContent(
-                state = rememberUpdatedState(state),
-                hasBack = false,
-                onIntent = {},
-                callbacks = OttoCallbacks(onBack = {}, onPairAgain = {}),
-            )
-        }
-        OtTabBar(
-            places = listOf("Otto", "Waiting", "Projects", "Numbers").map { name ->
-                OtPlace(label = name, icon = {}, isCurrent = name == "Otto", onClick = {})
-            },
-        )
-    }
+private fun Page(state: OttoState) {
+    OttoContent(
+        state = rememberUpdatedState(state),
+        hasBack = false,
+        onIntent = {},
+        callbacks = OttoCallbacks(onBack = {}, onFiles = {}),
+    )
 }
 
-private val Mac = OttoMacItem(name = "Quiet Heron", isOnline = true, age = "")
+private fun file(
+    name: String,
+    kind: OttoFileKind,
+    title: String?,
+): OttoFileItem {
+    return OttoFileItem(
+        fileId = name,
+        name = name,
+        mime = "",
+        size = "12 KB",
+        kind = kind,
+        title = title,
+        path = null,
+    )
+}
+
+private val Mac = OttoMacItem(name = "Quiet Heron", isOnline = false, age = "14m")
 
 private val Managers = listOf("Quiet Heron", "Amber Otter").map { name ->
     OttoManagerItem(
@@ -75,35 +97,3 @@ private val Managers = listOf("Quiet Heron", "Amber Otter").map { name ->
         isCurrent = name == "Quiet Heron",
     )
 }.toImmutableList()
-
-private val Empty = OttoState(
-    status = OttoStatus(phase = OttoPhase.Idle, context = 12, lastLine = null),
-    mac = Mac,
-    isLoaded = true,
-)
-
-private val Starting = OttoStatus(phase = OttoPhase.Starting, context = null, lastLine = null)
-
-private val Chat = Empty.copy(
-    messages = persistentListOf(
-        message("1", OttoMessageKind.Owner, "Kestrel üçün buraxılış qeydlərini yaz."),
-        message("2", OttoMessageKind.Otto, "İki yığılma gedir, ona görə növbəyə qoydum. Biri bitən kimi başlayacaq."),
-        message("3", OttoMessageKind.Event, "Buraxılış qeydləri started on Kestrel mobile"),
-        message("4", OttoMessageKind.Owner, "Nə var, nə yox?"),
-        message(
-            "5",
-            OttoMessageKind.Otto,
-            "Üç iş səni gözləyir:\n\n- **Arxivdə axtarış**: icazə istəyir\n- **Şərh siyahısı**: sual verir",
-        ),
-        message("6", OttoMessageKind.Owner, "Köhnə worktree-ləri təmizlə."),
-        message("7", OttoMessageKind.Otto, "Biri silinə bilər: 3 GB, branch-i qalır. Silim?").copy(isYesNo = true),
-    ),
-)
-
-private fun message(
-    id: String,
-    kind: OttoMessageKind,
-    text: String,
-): OttoMessageItem {
-    return OttoMessageItem(id = id, kind = kind, text = text, time = "09:1$id", source = null, delivery = null)
-}

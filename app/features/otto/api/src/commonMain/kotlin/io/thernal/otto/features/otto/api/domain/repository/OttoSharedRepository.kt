@@ -1,11 +1,12 @@
 package io.thernal.otto.features.otto.api.domain.repository
 
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedLocal
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedPhoto
-import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
 import kotlinx.coroutines.flow.Flow
 
-/** What the chat with Otto tells the rest of the app. */
+/** What Otto tells the rest of the app. */
 interface OttoSharedRepository {
     /** The computers that run an Otto the chat is with, once known — a local Otto is not one of them. */
     fun assistantMacIds(): Flow<Set<String>>
@@ -13,8 +14,8 @@ interface OttoSharedRepository {
     /** The computers that run a local Otto, each with its state: shown among the computers, never chatted with. */
     fun localOttos(): Flow<Map<String, OttoSharedLocal>>
 
-    /** How many questions Otto waits on the owner for: its newest message offering keys, not yet answered. */
-    fun openQuestions(): Flow<Int>
+    /** The files agents handed the owner that this phone has not opened, the newest first. */
+    fun unopenedFiles(): Flow<List<OttoHandedFile>>
 
     /** A key for a file about to be uploaded: the name of its `/uploads` node. */
     fun newUploadId(): String

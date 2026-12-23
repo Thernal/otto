@@ -18,18 +18,17 @@ internal fun ProjectsView(onArchive: () -> Unit) {
         state = store.collectAsState(),
         onIntent = { intent -> store.postIntent(intent) },
         callbacks = ProjectsCallbacks(
-            onGroup = { group ->
+            onProject = { project ->
                 navigator.push(
                     GroupSharedRoute(
-                        macId = group.macId,
-                        path = group.path,
-                        title = group.name,
-                        sessionId = group.sessionId,
+                        macId = project.macId,
+                        project = project.id,
+                        title = project.name,
                     ),
                 )
             },
             onArchive = onArchive,
-            onOpen = { navigator.push(NewAgentSharedRoute()) },
+            onNewAgent = { navigator.push(NewAgentSharedRoute()) },
         ),
     )
 }

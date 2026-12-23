@@ -2,13 +2,11 @@ package io.thernal.otto.features.otto.impl.data.source
 
 import io.thernal.otto.core.firebase.database.api.data.RealtimeDatabase
 import io.thernal.otto.core.firebase.database.api.data.ServerValue
-import io.thernal.otto.core.protocol.ActionDto
 import io.thernal.otto.core.protocol.AssistantDto
 import io.thernal.otto.core.protocol.InboxKind
 import io.thernal.otto.core.protocol.InboxMessageDto
 import io.thernal.otto.core.protocol.ProtocolJson
 import io.thernal.otto.core.protocol.FileUploadDto
-import io.thernal.otto.core.protocol.TaskDto
 import io.thernal.otto.core.protocol.UploadDto
 import io.thernal.otto.core.protocol.toAssistants
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +17,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 class OttoRemoteDataSourceImpl(
     private val realtimeDatabase: RealtimeDatabase,
@@ -92,27 +89,6 @@ class OttoRemoteDataSourceImpl(
 
     override fun assistants(): Flow<List<AssistantDto>> {
         return realtimeDatabase.observe(path = "assistant").map { node -> node.toAssistants() }
-    }
-
-    override fun taskMacId(taskId: String): Flow<String?> {
-        return realtimeDatabase.observe(path = "tasks/$taskId/macId")
-            .map { node -> (node as? JsonPrimitive)?.contentOrNull }
-    }
-
-    override fun tasks(): Flow<Map<String, TaskDto>> {
-        return realtimeDatabase.observe(path = "tasks").map { node ->
-            (node as? JsonObject).orEmpty()
-                .mapNotNull { (id, task) -> task.decodeOrNull(TaskDto.serializer())?.let { id to it } }
-                .toMap()
-        }
-    }
-
-    override fun actions(): Flow<Map<String, ActionDto>> {
-        return realtimeDatabase.observe(path = "actions").map { node ->
-            (node as? JsonObject).orEmpty()
-                .mapNotNull { (id, action) -> action.decodeOrNull(ActionDto.serializer())?.let { id to it } }
-                .toMap()
-        }
     }
 
     private fun <T> JsonElement.decodeOrNull(deserializer: DeserializationStrategy<T>): T? {

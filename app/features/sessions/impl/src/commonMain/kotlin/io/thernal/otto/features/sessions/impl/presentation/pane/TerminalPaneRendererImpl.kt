@@ -24,14 +24,13 @@ class TerminalPaneRendererImpl : TerminalPaneRenderer {
         // A session of its own each: another computer's, or the one that follows a renewed one.
         val key = "terminal|${params.macId}|${params.sessionId}"
         val viewModel = createAssistedViewModel<GroupViewModel, GroupViewModel.Factory>(key = key) {
-            create(place = GroupPlace(macId = params.macId, path = null, title = "", sessionId = params.sessionId))
+            create(place = GroupPlace(macId = params.macId, sessionId = params.sessionId, isAlone = true))
         }
 
         GroupFailures(viewModel = viewModel)
         GroupTerminal(
             group = viewModel.store.collectAsState().value,
             onIntent = { intent -> viewModel.store.postIntent(intent) },
-            onSpeak = params.onSpeak,
             modifier = modifier
                 .background(OtTheme.colors.background01)
                 .navigationBarsPadding()

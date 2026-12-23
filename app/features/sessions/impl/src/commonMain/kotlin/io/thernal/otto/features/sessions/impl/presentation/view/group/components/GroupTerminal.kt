@@ -18,24 +18,34 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import io.thernal.otto.core.designsystem.components.clipboard.rememberDsPasteText
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
+import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
 
 /**
  * The shown session's terminal, typed at directly: a tap brings the keyboard. Under it the answers to what it asks and
- * the keys a phone lacks; [onSpeak] goes where one speaks to it.
+ * the keys a phone lacks.
  */
 @Composable
 internal fun GroupTerminal(
     group: GroupState,
     onIntent: (GroupIntent) -> Unit,
-    onSpeak: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val paste = rememberDsPasteText { text -> onIntent(GroupIntent.Paste(text = text)) }
+    var isAttaching by remember { mutableStateOf(false) }
+    val pickers = LocalOttoPickers.current
+    val pickPhoto = pickers.rememberPhotoPicker { photo -> onIntent(GroupIntent.AttachPhoto(photo = photo)) }
+    val pickFile = pickers.rememberFilePicker { file -> onIntent(GroupIntent.AttachFile(file = file)) }
+    val closing = { pick: () -> Unit ->
+        {
+            isAttaching = false
+            pick()
+        }
+    }
     var isFocused by remember { mutableStateOf(false) }
     val isKeyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val openKeyboard = {
@@ -62,11 +72,20 @@ internal fun GroupTerminal(
         if (group.answers.isNotEmpty()) {
             GroupAnswers(answers = group.answers, onAnswer = { reply -> onIntent(GroupIntent.Answer(reply = reply)) })
         }
+        GroupAttachLine(attach = group.attach)
+        if (isAttaching) {
+            GroupAttachRow(onPhoto = pickPhoto?.let(closing), onFile = pickFile?.let(closing))
+        }
         GroupKeys(
-            state = GroupKeysState(isCtrl = group.isCtrl, isAlt = group.isAlt, isKeyboardUp = isKeyboardUp),
+            state = GroupKeysState(
+                isCtrl = group.isCtrl,
+                isAlt = group.isAlt,
+                isKeyboardUp = isKeyboardUp,
+                isAttaching = isAttaching,
+            ),
+            onAttach = { isAttaching = !isAttaching }.takeIf { pickPhoto != null || pickFile != null },
             onIntent = onIntent,
             onPaste = paste,
-            onSpeak = onSpeak,
             onKeyboard = {
                 if (isKeyboardUp) {
                     focusManager.clearFocus()
@@ -81,5 +100,5 @@ internal fun GroupTerminal(
 @DsPreview
 @Composable
 private fun Preview() {
-    GroupTerminal(group = GroupState(), onIntent = {}, onSpeak = {})
+    GroupTerminal(group = GroupState(), onIntent = {})
 }

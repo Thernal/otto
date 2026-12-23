@@ -12,8 +12,10 @@ import io.thernal.otto.features.home.impl.presentation.mapper.ticks
 import io.thernal.otto.features.home.impl.presentation.mapper.toWaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
+import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingFiles
 import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
+import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
@@ -27,12 +29,13 @@ import kotlinx.coroutines.flow.update
 
 /**
  * What waits on the owner: every computer's asks, answered here, the agents that need them at their terminal, and what
- * finished, kept until the owner says done or puts it off — on this phone, which keeps those marks.
+ * finished, kept until the owner says done or puts it off, and the files handed over — on this phone, which keeps those marks.
  */
 internal class WaitingLogic(
     private val askSharedRepository: AskSharedRepository,
     private val sessionSharedRepository: SessionSharedRepository,
     private val waitingMarkRepository: WaitingMarkRepository,
+    private val ottoSharedRepository: OttoSharedRepository,
     private val ticks: Flow<Instant> = ticks(clock = Clock.System),
 ) : Logic<WaitingState, WaitingIntent, Nothing> {
     private typealias Scope = StoreScope<WaitingState, Nothing>
@@ -59,7 +62,10 @@ internal class WaitingLogic(
                 sending = busy,
             )
         }
-        observe(waiting) { next -> setState { next } }
+        observe(waiting) { next -> setState { next.copy(files = files) } }
+        observe(combine(ottoSharedRepository.unopenedFiles(), ticks, ::Pair)) { (files, now) ->
+            setState { copy(files = files.toWaitingFiles(now = now)) }
+        }
     }
 
     override fun Scope.onIntent(intent: WaitingIntent) {

@@ -14,6 +14,7 @@ import io.thernal.otto.features.home.impl.presentation.view.home.HomeViewModel
 import io.thernal.otto.features.home.impl.presentation.view.numbers.NumbersViewModel
 import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsViewModel
 import io.thernal.otto.features.home.impl.presentation.view.waiting.WaitingViewModel
+import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 
@@ -26,17 +27,17 @@ interface HomeViewModelsModule {
         @ViewModelKey(HomeViewModel::class)
         fun provideHomeViewModel(
             storeFactory: StoreFactory,
-            homeRepository: HomeRepository,
             askSharedRepository: AskSharedRepository,
             sessionSharedRepository: SessionSharedRepository,
             waitingMarkRepository: WaitingMarkRepository,
+            ottoSharedRepository: OttoSharedRepository,
         ): ViewModel {
             return HomeViewModel(
                 storeFactory = storeFactory,
-                homeRepository = homeRepository,
                 askSharedRepository = askSharedRepository,
                 sessionSharedRepository = sessionSharedRepository,
                 waitingMarkRepository = waitingMarkRepository,
+                ottoSharedRepository = ottoSharedRepository,
             )
         }
 
@@ -65,12 +66,14 @@ interface HomeViewModelsModule {
             askSharedRepository: AskSharedRepository,
             sessionSharedRepository: SessionSharedRepository,
             waitingMarkRepository: WaitingMarkRepository,
+            ottoSharedRepository: OttoSharedRepository,
         ): ViewModel {
             return WaitingViewModel(
                 storeFactory = storeFactory,
                 askSharedRepository = askSharedRepository,
                 sessionSharedRepository = sessionSharedRepository,
                 waitingMarkRepository = waitingMarkRepository,
+                ottoSharedRepository = ottoSharedRepository,
             )
         }
 

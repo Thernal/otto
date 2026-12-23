@@ -1,5 +1,6 @@
 package io.thernal.otto.features.otto.impl.data.source
 
+import kotlinx.coroutines.flow.first
 import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -56,7 +57,11 @@ class OttoDatabaseDesktopTest {
                 .withManualMigrations()
                 .setDriver(BundledSQLiteDriver())
                 .build()
-            assertEquals(expected = emptyList(), actual = database.ottoDao().allTasks(), message = "from $version")
+            assertEquals(
+                expected = emptyList(),
+                actual = database.ottoDao().observeFiles().first(),
+                message = "from $version",
+            )
             database.close()
 
             assertEquals(expected = latest, actual = userVersion(path = path), message = "from $version")

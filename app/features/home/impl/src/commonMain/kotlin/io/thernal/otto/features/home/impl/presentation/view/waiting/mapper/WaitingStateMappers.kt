@@ -10,12 +10,16 @@ import io.thernal.otto.features.home.impl.presentation.model.WaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAnswer
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingAsk
+import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingFile
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingRow
+import io.thernal.otto.features.otto.api.domain.model.OttoHandedFile
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 /** The asks, oldest first, the other agents that need the owner, what finished and what was put off, the latest first. */
@@ -40,6 +44,20 @@ internal fun toWaitingState(
         later = rows(waiting.later),
         sending = sending.toImmutableList(),
     )
+}
+
+/** The files handed over lately: one left unopened longer than that waits in the list of files alone. */
+internal fun List<OttoHandedFile>.toWaitingFiles(now: Instant): ImmutableList<WaitingFile> {
+    return filter { file -> now - Instant.fromEpochMilliseconds(file.createdAt) < FILE_WAITS }
+        .map { file ->
+            WaitingFile(
+                fileId = file.fileId,
+                name = file.name,
+                title = file.title,
+                ago = agoOf(at = file.createdAt, now = now),
+            )
+        }
+        .toImmutableList()
 }
 
 private fun Ask.toWaitingAsk(session: LiveSession?): WaitingAsk {
@@ -90,7 +108,6 @@ private fun LiveSession.toWaitingRow(
         key = key,
         macId = macId,
         sessionId = id,
-        path = shownRepo?.path ?: cwd,
         kind = toStateKind(marks = marks),
         title = name ?: title?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() } ?: whereOf(),
         line = shownLine().ifEmpty { whereOf() },
@@ -105,12 +122,10 @@ private fun LiveSession.shownLine(): String {
     return said.orEmpty().lineSequence().firstOrNull { line -> line.isNotBlank() }?.trim().orEmpty()
 }
 
-/** Where an agent runs, as a card says it: its project and group, `Otto mac`. */
+/** Where an agent runs, as a card says it: its project, and its repo when that is another name: `Otto app`. */
 private fun LiveSession.whereOf(): String {
-    val group = shownRepo?.name?.substringAfter(
-        delimiter = " · ",
-        missingDelimiterValue = "",
-    )?.takeIf { it.isNotBlank() }
-        ?: (shownRepo?.path ?: cwd).trimEnd('/').substringAfterLast('/')
-    return "${shownRepo?.hub ?: project} $group"
+    val part = repo?.name?.substringAfter(delimiter = " · ", missingDelimiterValue = "").orEmpty()
+    return listOf(projectName, part).filter { it.isNotBlank() }.joinToString(separator = " ")
 }
+
+private val FILE_WAITS = 7.days

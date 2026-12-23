@@ -1,5 +1,7 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.group.contract
 
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
+import io.thernal.otto.features.otto.api.domain.model.OttoSharedPhoto
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 
@@ -19,6 +21,15 @@ sealed interface GroupIntent {
 
     data class Paste(
         val text: String,
+    ) : GroupIntent
+
+    /** A photo or a file goes into the shown terminal's prompt. */
+    data class AttachPhoto(
+        val photo: OttoSharedPhoto,
+    ) : GroupIntent
+
+    data class AttachFile(
+        val file: OttoSharedFile,
     ) : GroupIntent
 
     /** Ctrl is held for the next character, or let go. */

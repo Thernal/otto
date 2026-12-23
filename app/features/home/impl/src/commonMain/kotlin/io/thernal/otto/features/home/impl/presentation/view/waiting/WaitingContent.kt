@@ -24,6 +24,7 @@ import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.features.home.impl.presentation.components.QuietLine
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingAgentRow
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingAskCard
+import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingFileRow
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingHeading
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingMenu
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingMenuState
@@ -35,6 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 import otto.features.home.impl.generated.resources.Res
 import otto.features.home.impl.generated.resources.home_tab_waiting
 import otto.features.home.impl.generated.resources.waiting_empty
+import otto.features.home.impl.generated.resources.waiting_files
 import otto.features.home.impl.generated.resources.waiting_finished
 import otto.features.home.impl.generated.resources.waiting_later
 
@@ -74,6 +76,22 @@ internal fun WaitingContent(
                 )
             }
             agents(agents = screen.needs, rows = rows)
+            if (screen.files.isNotEmpty()) {
+                item(key = "files") {
+                    WaitingHeading(
+                        title = stringResource(Res.string.waiting_files),
+                        count = screen.files.size,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+            items(items = screen.files, key = { file -> "f:" + file.fileId }) { file ->
+                WaitingFileRow(
+                    file = file,
+                    onOpen = { callbacks.onFile(file.fileId) },
+                    modifier = Modifier.animateItem(),
+                )
+            }
             if (screen.finished.isNotEmpty()) {
                 item(key = "finished") {
                     WaitingHeading(
@@ -106,7 +124,7 @@ private class WaitingRows(
     val onMenu: (String) -> Unit,
 ) {
     fun open(row: WaitingRow) {
-        callbacks.onTerminal(row.macId, row.path, row.title, row.sessionId)
+        callbacks.onAgent(row.macId, row.sessionId)
     }
 
     fun done(row: WaitingRow) {
@@ -165,6 +183,6 @@ private fun Preview() {
     WaitingContent(
         state = rememberUpdatedState(WaitingState(isLoaded = true)),
         onIntent = {},
-        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onTerminal = { _, _, _, _ -> }),
+        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onFile = {}),
     )
 }

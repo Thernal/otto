@@ -10,7 +10,6 @@ data class WaitingRow(
     val key: String,
     val macId: String,
     val sessionId: String,
-    val path: String,
     val kind: OtStateKind,
     val title: String,
     val line: String,

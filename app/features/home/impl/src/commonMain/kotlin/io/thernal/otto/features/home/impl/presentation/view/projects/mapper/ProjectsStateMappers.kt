@@ -3,28 +3,43 @@ package io.thernal.otto.features.home.impl.presentation.view.projects.mapper
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.features.home.impl.presentation.mapper.toStateKind
 import io.thernal.otto.features.home.impl.presentation.view.projects.contract.ProjectsState
-import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectGroup
 import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectItem
+import io.thernal.otto.features.home.impl.presentation.view.projects.model.ProjectsDevice
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
+import io.thernal.otto.features.sessions.api.domain.model.Mac
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
+import kotlin.time.Instant
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * Every computer's agents as projects (the vault hub a repo is in, else the folder's project) and their groups (a
- * computer's folder). A project with anything at work or waiting is open unless the owner folded it, any other folded
- * unless the owner opened it: [flipped] holds the projects the owner turned from that.
+ * Every computer with its projects: a project belongs to the computer it is on, so the same one on two is two. A
+ * computer is folded until the owner opens it ([unfolded]).
  */
 internal fun List<LiveSession>.toProjectsState(
+    macs: List<Mac>,
     marks: WaitingMarks,
-    flipped: Set<String>,
+    unfolded: Set<String>,
+    now: Instant,
 ): ProjectsState {
-    val projects = filter { session -> session.parentId == null }
-        .groupBy { session -> session.shownRepo?.hub ?: session.project }
-        .map { (name, sessions) -> sessions.toProject(name = name, marks = marks, flipped = flipped) }
-        .sortedWith(
-            compareBy({ project -> project.top?.rank() ?: Int.MAX_VALUE }, { project -> project.name.lowercase() }),
+    val agents = filter { session -> session.parentId == null }.groupBy { session -> session.macId }
+    val devices = macs.map { mac ->
+        val projects = agents[mac.id].orEmpty()
+            .groupBy { session -> session.projectId }
+            .map { (id, sessions) -> sessions.toProject(macId = mac.id, id = id, marks = marks) }
+            .sortedWith(compareBy({ project -> project.top.rank() }, { project -> project.name.lowercase() }))
+        ProjectsDevice(
+            id = mac.id,
+            name = mac.name,
+            isOnline = mac.isOnline(now = now),
+            isOpen = deviceKey(mac.id) in unfolded,
+            top = projects.map { project -> project.top }.filter { kind -> kind != OtStateKind.Idle }.minOrNull(),
+            projects = projects.toImmutableList(),
         )
-    return ProjectsState(isLoaded = true, projects = projects.toImmutableList())
+    }
+    return ProjectsState(
+        isLoaded = true,
+        devices = devices.sortedBy { device -> device.name.lowercase() }.toImmutableList(),
+    )
 }
 
 /** Where a project stands by what it says: opening or putting off what finished moves no project. */
@@ -36,49 +51,28 @@ private fun OtStateKind.rank(): Int {
     }
 }
 
-/** The key the owner's fold of a project is kept under. */
-internal fun projectKey(name: String): String {
-    return "project:$name"
+/** The key the owner's fold of a computer is kept under. */
+internal fun deviceKey(macId: String): String {
+    return "mac:$macId"
 }
 
 private fun List<LiveSession>.toProject(
-    name: String,
-    marks: WaitingMarks,
-    flipped: Set<String>,
-): ProjectItem {
-    val groups = groupBy { session -> session.macId to (session.shownRepo?.path ?: session.cwd) }
-        .map { (place, sessions) -> sessions.toGroup(macId = place.first, path = place.second, marks = marks) }
-        .sortedBy { group -> group.name.lowercase() }
-    val top = groups.map { group ->
-        group.state
-    }.filter { kind -> kind != OtStateKind.Idle }.minByOrNull { kind -> kind.ordinal }
-    val isActive = top != null && top.ordinal <= OtStateKind.Pending.ordinal
-    return ProjectItem(
-        name = name,
-        isOpen = isActive != projectKey(name) in flipped,
-        top = top,
-        groups = groups.toImmutableList(),
-    )
-}
-
-private fun List<LiveSession>.toGroup(
     macId: String,
-    path: String,
+    id: String,
     marks: WaitingMarks,
-): ProjectGroup {
+): ProjectItem {
     val first = minBy { session -> session.toStateKind(marks = marks).ordinal }
-    val repoName = first.shownRepo?.name?.substringAfter(delimiter = " · ", missingDelimiterValue = "")
-    return ProjectGroup(
+    return ProjectItem(
         macId = macId,
-        path = path,
-        name = repoName?.takeIf { it.isNotBlank() } ?: path.trimEnd('/').substringAfterLast('/'),
-        state = first.toStateKind(marks = marks),
+        id = id,
+        name = first.projectName,
+        top = first.toStateKind(marks = marks),
         line = first.shownLine(),
-        sessionId = first.id,
+        terminals = size,
     )
 }
 
-/** What a group's row says of its agent: the command it asks to run, what it waits on, else what it last wrote; its first line. */
+/** What a project's row says of its agent: the command it asks to run, what it waits on, else what it last wrote. */
 private fun LiveSession.shownLine(): String {
     val said = point?.command ?: point?.excerpt ?: about ?: lastLine ?: title
     return said.orEmpty().lineSequence().firstOrNull { line -> line.isNotBlank() }?.trim().orEmpty()

@@ -1,29 +1,5 @@
 package io.thernal.otto.features.otto.wiring
 
-import io.thernal.otto.features.otto.impl.presentation.view.otto.photo.OttoPickersImpl
-import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
-import io.thernal.otto.features.otto.impl.data.repository.OttoSharedRepositoryImpl
-import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
-import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
-import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
-import io.thernal.otto.features.otto.impl.data.repository.OttoRepositoryImpl
-import io.thernal.otto.features.otto.impl.data.source.OttoLocalDataSource
-import io.thernal.otto.features.otto.impl.data.source.OttoRemoteDataSourceImpl
-import io.thernal.otto.features.otto.impl.data.repository.OttoFileRepositoryImpl
-import io.thernal.otto.features.otto.impl.data.source.OttoDao
-import io.thernal.otto.features.otto.impl.data.source.ottoDao
-import io.thernal.otto.features.otto.impl.data.source.ottoFileStorage
-import io.thernal.otto.features.otto.impl.data.source.ottoLog
-import io.thernal.otto.features.otto.impl.domain.repository.OttoFileRepository
-import io.thernal.otto.features.otto.impl.data.source.ottoScreenLock
-import io.thernal.otto.features.otto.impl.data.source.ottoSignatureVerifier
-import io.thernal.otto.features.otto.impl.data.source.ottoUriReader
-import io.thernal.otto.features.otto.impl.domain.repository.OttoRepository
-import io.thernal.otto.features.otto.api.presentation.navigation.OttoDeepLinks
-import io.thernal.otto.features.otto.impl.presentation.navigation.OttoDeepLinkHandler
-import io.thernal.otto.features.otto.impl.presentation.navigation.OttoGraphProvider
-import io.thernal.otto.features.otto.api.presentation.pane.LocalOttoPaneRenderer
-import io.thernal.otto.features.otto.impl.presentation.pane.OttoPaneRendererImpl
 import androidx.compose.runtime.ProvidedValue
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -32,13 +8,35 @@ import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.thernal.otto.core.firebase.database.api.data.RealtimeDatabase
-import io.thernal.otto.core.platform.api.data.DatabaseServerClock
 import io.thernal.otto.core.navigation.api.domain.DeepLinkBase
 import io.thernal.otto.core.navigation.api.presentation.deeplink.DeepLinkHandler
 import io.thernal.otto.core.navigation.api.presentation.navigator.NavigationGraphProvider
+import io.thernal.otto.core.platform.api.data.DatabaseServerClock
 import io.thernal.otto.core.platform.api.data.PlatformContext
 import io.thernal.otto.core.platform.api.domain.AppWork
 import io.thernal.otto.core.storage.api.data.KeyValueStore
+import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
+import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
+import io.thernal.otto.features.otto.api.presentation.navigation.OttoDeepLinks
+import io.thernal.otto.features.otto.api.presentation.pane.LocalOttoPaneRenderer
+import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
+import io.thernal.otto.features.otto.impl.data.repository.OttoFileRepositoryImpl
+import io.thernal.otto.features.otto.impl.data.repository.OttoRepositoryImpl
+import io.thernal.otto.features.otto.impl.data.repository.OttoSharedRepositoryImpl
+import io.thernal.otto.features.otto.impl.data.source.OttoDao
+import io.thernal.otto.features.otto.impl.data.source.OttoLocalDataSource
+import io.thernal.otto.features.otto.impl.data.source.OttoRemoteDataSourceImpl
+import io.thernal.otto.features.otto.impl.data.source.ottoDao
+import io.thernal.otto.features.otto.impl.data.source.ottoFileStorage
+import io.thernal.otto.features.otto.impl.data.source.ottoLog
+import io.thernal.otto.features.otto.impl.data.source.ottoUriReader
+import io.thernal.otto.features.otto.impl.domain.repository.OttoFileRepository
+import io.thernal.otto.features.otto.impl.domain.repository.OttoRepository
+import io.thernal.otto.features.otto.impl.presentation.navigation.OttoDeepLinkHandler
+import io.thernal.otto.features.otto.impl.presentation.navigation.OttoGraphProvider
+import io.thernal.otto.features.otto.impl.presentation.pane.OttoPaneRendererImpl
+import io.thernal.otto.features.otto.impl.presentation.view.otto.photo.OttoPickersImpl
 
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -67,8 +65,6 @@ interface OttoProvidersModule {
                 ottoRemoteDataSource = OttoRemoteDataSourceImpl(realtimeDatabase = realtimeDatabase),
                 ottoLocalDataSource = OttoLocalDataSource(keyValueStore = keyValueStore),
                 ottoDao = ottoDao,
-                screenLock = ottoScreenLock(platformContext = platformContext),
-                signatureVerifier = ottoSignatureVerifier(),
                 uriReader = ottoUriReader(platformContext = platformContext),
                 serverClock = DatabaseServerClock(realtimeDatabase = realtimeDatabase),
             )
@@ -90,8 +86,11 @@ interface OttoProvidersModule {
         }
 
         @Provides
-        fun provideOttoSharedRepository(ottoRepository: OttoRepository): OttoSharedRepository {
-            return OttoSharedRepositoryImpl(ottoRepository = ottoRepository)
+        fun provideOttoSharedRepository(
+            ottoRepository: OttoRepository,
+            ottoFileRepository: OttoFileRepository,
+        ): OttoSharedRepository {
+            return OttoSharedRepositoryImpl(ottoRepository = ottoRepository, ottoFileRepository = ottoFileRepository)
         }
 
         @Provides
@@ -126,8 +125,8 @@ interface OttoProvidersModule {
 
         @Provides
         @IntoSet
-        fun provideOttoDeepLinkHandler(): DeepLinkHandler {
-            return OttoDeepLinkHandler()
+        fun provideOttoDeepLinkHandler(ottoFileRepository: OttoFileRepository): DeepLinkHandler {
+            return OttoDeepLinkHandler(ottoFileRepository = ottoFileRepository)
         }
     }
 }
