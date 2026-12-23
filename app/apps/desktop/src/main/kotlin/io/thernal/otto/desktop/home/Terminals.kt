@@ -20,6 +20,7 @@ import com.jediterm.terminal.ui.TerminalWidget
 import com.jediterm.terminal.ui.TerminalWidgetListener
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider
 import com.jediterm.terminal.ui.settings.SettingsProvider
+import com.jediterm.terminal.util.CharUtils
 import com.pty4j.PtyProcess
 import com.pty4j.PtyProcessBuilder
 import com.pty4j.WinSize
@@ -234,6 +235,9 @@ private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuff
     TerminalPanel(settings, buffer, style) {
     private val trackpad = TrackpadLines()
 
+    override fun getFontToDisplay(text: CharArray, start: Int, end: Int, style: TextStyle): Font =
+        super.getFontToDisplay(text, start, end, style).orSystemsFor(text, start, end)
+
     override fun processMouseWheelEvent(event: MouseWheelEvent) {
         val lines = if (event.isShiftDown) null else trackpad.lines(event.preciseWheelRotation, event.wheelRotation, event.`when`, myCharSize.height)
         if (lines == null) {
@@ -298,8 +302,20 @@ fun ottoProgram(): String {
 
 private var cachedFont: Font? = null
 
+/**
+ * This font, or the system's monospace for a sign this one has not: Claude Code's ⏺, ✻ and ⎿ are not in JetBrains Mono,
+ * and Java looks no further than a font read from a file.
+ */
+internal fun Font.orSystemsFor(text: CharArray, start: Int, end: Int): Font {
+    val isWhole = (start until end).all { at -> text[at] < FIRST_BEYOND_ASCII || text[at] == CharUtils.DWC } ||
+        canDisplayUpTo(text, start, end).let { at -> at == -1 || text[at] == CharUtils.DWC }
+    return if (isWhole) this else Font(Font.MONOSPACED, style, size).deriveFont(size2D)
+}
+
+private const val FIRST_BEYOND_ASCII = '\u0080'
+
 /** JetBrains Mono from the design system's resources; the system's monospace if it cannot be read. */
-private fun terminalFont(): Font = cachedFont ?: run {
+internal fun terminalFont(): Font = cachedFont ?: run {
     val loader = TermHost::class.java.classLoader
     val found = listOf(
         "composeResources/otto.core.designsystem.foundation.generated.resources/font/jetbrains_mono.ttf",
