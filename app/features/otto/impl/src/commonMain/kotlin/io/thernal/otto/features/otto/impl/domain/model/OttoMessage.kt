@@ -14,7 +14,6 @@ data class OttoMessage(
     val source: String?,
     val createdAt: Long,
     val delivery: OttoDelivery,
-    val actionId: String?,
     val aboutTaskId: String? = null,
     val file: OttoFile? = null,
     val replyTo: OttoReply? = null,

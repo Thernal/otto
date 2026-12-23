@@ -29,8 +29,6 @@ pub struct Tasks {
     stored: Mutex<Option<Stored>>,
     /// `{ taskId: asks }`: the asks of a task open on this Mac now.
     asks: Mutex<HashMap<String, usize>>,
-    /// `{ actionId: taskId }`: the action cards of a task not ended yet, on whichever Mac.
-    cards: Mutex<HashMap<String, String>>,
     /// Where it is kept, when not the default (a test's).
     at: Option<std::path::PathBuf>,
 }
@@ -127,15 +125,14 @@ impl Tasks {
         self.read(|stored| stored.sessions.get(session_id).cloned()).await
     }
 
-    /// What of the task waits on the owner: its open asks and its cards not ended.
+    /// What of the task waits on the owner: its open asks.
     async fn open_asks(&self, id: &str) -> usize {
-        let asks = self.asks.lock().await.get(id).copied().unwrap_or_default();
-        asks + self.cards.lock().await.values().filter(|task| task.as_str() == id).count()
+        self.asks.lock().await.get(id).copied().unwrap_or_default()
     }
 }
 
 /// The state a task shows. Otto's own, except that a task it has not queued or closed waits while the owner is
-/// needed — its `waitingOn`, a worker waiting, an ask open or an action card not ended — and runs otherwise.
+/// needed — its `waitingOn`, a worker waiting or an ask open — and runs otherwise.
 fn derived(task: &Task, open_asks: usize) -> TaskState {
     match task.state {
         TaskState::Running | TaskState::Waiting => {
@@ -282,21 +279,6 @@ impl Daemon {
             }
         }
         if let Err(error) = self.update_task(task_id, |_| {}).await {
-            log!("tasks: {task_id}: {error:#}");
-        }
-    }
-
-    /// An action card of the task made (`opened`), or ended: a card not ended keeps the task waiting. Only a card
-    /// counted here is let go, so the end of one made without Otto changes nothing.
-    pub(super) async fn task_card(&self, task_id: &str, action_id: &str, opened: bool) {
-        if !self.assistant.is_here() {
-            return;
-        }
-        let changed = {
-            let mut cards = self.tasks.cards.lock().await;
-            if opened { cards.insert(action_id.to_owned(), task_id.to_owned()).is_none() } else { cards.remove(action_id).is_some() }
-        };
-        if changed && let Err(error) = self.update_task(task_id, |_| {}).await {
             log!("tasks: {task_id}: {error:#}");
         }
     }

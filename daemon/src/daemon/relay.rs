@@ -97,7 +97,7 @@ fn patience(name: &str) -> Duration {
         "netbirdLogin" => 150,
         // The old agent writes its handover first (2 min), then the new one starts.
         "switchAlias" => 210,
-        "newSession" | "agentClear" | "agentClose" | "tts" | "runAction" | "addTodo" => 90,
+        "newSession" | "agentClear" | "agentClose" | "tts" | "addTodo" => 90,
         _ => 30,
     })
 }
@@ -213,7 +213,7 @@ impl Daemon {
     async fn do_relay(self: &Arc<Self>, relay: Relay, path: &str, once: &str, signed: Option<&str>, last: bool) -> Result<bool> {
         // What starts or makes something is never done twice, so it goes before it is done, whatever comes of it; a
         // result's caller waits in memory, and gets it once.
-        if matches!(relay.kind, RelayKind::Start | RelayKind::Agent | RelayKind::Action | RelayKind::Result) {
+        if matches!(relay.kind, RelayKind::Start | RelayKind::Agent | RelayKind::Result) {
             self.taken.keep(once).await;
             if let Some(signed) = signed {
                 self.taken.keep(signed).await;
@@ -247,12 +247,8 @@ impl Daemon {
             RelayKind::Result => self.receive_result(&relay)?,
             // Another Mac's daemon to Otto — what became of a start, an outage, a worker gone silent: its text is the event.
             RelayKind::Event if relay.event.as_deref() == Some(NOTICE_EVENT) => {
-                if let (Some(task), Some(action)) = (&relay.task_id, &relay.action_id) {
-                    self.task_card(task, action, false).await;
-                }
                 self.tell_event(&relay.text, relay.task_id.clone(), Kind::Unknown).await;
             }
-            RelayKind::Action => self.make_relayed_action(&relay).await,
             RelayKind::File => self.take_relayed_file(&relay).await?,
             RelayKind::Event => {
                 let (Some(task_id), Some(session_id)) = (&relay.task_id, &relay.session_id) else { return Ok(true) };
@@ -435,7 +431,6 @@ impl Daemon {
             event: None,
             state: None,
             project: None,
-            action_id: None,
             file: None,
             load: None,
             by: None,

@@ -48,8 +48,8 @@
     <string name="auth_pair_failed">Couldn’t pair. Check the connection and try again.</string>
     <string name="auth_pair_again_title">Pair again with a computer</string>
     <string name="auth_pair_again_back">Back</string>
-    <string name="auth_pair_key_pinned">Paired. This computer’s key is pinned: its cards can be trusted.</string>
-    <string name="auth_pair_key_unchecked">Paired, but this computer’s key wasn’t checked, so its cards stay unverified. Scan the QR, or paste the whole link under it.</string>
+    <string name="auth_pair_key_pinned">Paired. This computer’s key is pinned.</string>
+    <string name="auth_pair_key_unchecked">Paired, but this computer’s key wasn’t checked. Scan the QR, or paste the whole link under it.</string>
 
     <string name="auth_notify_title">Let requests reach you</string>
     <string name="auth_notify_lede">Paired with your computer. A request arrives as a notification with Allow and Deny on it — you can answer without opening the app.</string>

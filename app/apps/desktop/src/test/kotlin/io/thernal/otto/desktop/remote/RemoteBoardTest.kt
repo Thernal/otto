@@ -106,6 +106,5 @@ class RemoteBoardTest {
         val id = (firebase.get("commands/m2") as JsonObject).keys.single()
         firebase.set("results/$id", """{"state":"failed","error":"no such session","updatedAt":5}""")
         assertEquals(CommandResult.Failed("no such session"), result.await())
-        assertEquals(CommandResult.Failed("A card is run from your phone"), board.command("runAction", mapOf("actionId" to "a1")))
     }
 }

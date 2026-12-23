@@ -197,9 +197,6 @@ pub struct InboxMessage {
     /// `kind: otto`: the task the message is about, also when it is in the main chat — the phone marks it with the task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub about_task_id: Option<String>,
-    /// `kind: otto`: the action card the message stands for — its place in the thread.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action_id: Option<String>,
     /// `kind: otto`: the file the message hands the owner, its bytes in `/files` until a phone takes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<ChatFile>,
@@ -1272,9 +1269,6 @@ pub struct Relay {
     pub state: Option<LiveState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
-    /// `action`: the card's id, made by Otto's daemon; a `Notice`: the card whose end, or refusal, it tells.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action_id: Option<String>,
     /// `file`: the chat message's file, written to `/files` already.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<ChatFile>,
@@ -1305,8 +1299,6 @@ pub enum RelayKind {
     Start,
     /// From a Mac to the assistant's: a worker of a task reported (`text` is the detail).
     Event,
-    /// From the assistant's Mac to another: an action card to make there (`text` is the request, as JSON).
-    Action,
     /// From a Mac to the assistant's: a file handed to the owner there, for the chat (`text` is the message's).
     File,
     /// From one computer to another: an `agentStart` for it (`text` is the command's args, as JSON).
@@ -1379,115 +1371,6 @@ pub struct Event {
 #[serde(rename_all = "lowercase")]
 pub enum EventKind {
     Ready,
-}
-
-/// `/actions/{actionId}`: a card Otto asks the owner to run — written by the daemon of the Mac it runs on.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Action {
-    pub mac_id: String,
-    pub mac: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub task_id: Option<String>,
-    pub title: String,
-    /// Otto's words on what it is for, markdown.
-    pub purpose: String,
-    pub kind: ActionKind,
-    pub run: ActionRun,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub inputs: Vec<ActionInput>,
-    /// SHA-256 of `{ kind, macId, run, inputs }` as RFC 8785 JSON, lowercase hex: the phone signs it into the run.
-    pub digest: String,
-    pub state: ActionState,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub result: Option<ActionResult>,
-    pub created_at: Millis,
-    pub expires_at: Millis,
-    pub updated_at: Millis,
-    /// The `kid` of the Mac's keys that signed it; none from a daemon without keys.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kid: Option<String>,
-    /// The Mac's sign key's ECDSA signature (DER, base64) over the card as it was made (`seal::signed_text`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub signature: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ActionKind {
-    /// A program with its arguments, in a folder.
-    Command,
-}
-
-/// What runs, as the daemon resolved it; a path in the home folder with `~`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActionRun {
-    pub program: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub args: Vec<ActionArg>,
-    pub cwd: String,
-    /// A script's text when the card was made: the copy that runs.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub script: Option<ActionScript>,
-}
-
-/// One whole argument: as it stands, or the value the owner gave an input.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ActionArg {
-    Value(String),
-    Input(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ActionScript {
-    pub sha256: String,
-    pub text: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActionInput {
-    pub id: String,
-    pub label: String,
-    pub kind: ActionInputKind,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placeholder: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub options: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ActionInputKind {
-    Text,
-    Choice,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ActionState {
-    Open,
-    Running,
-    Done,
-    Failed,
-    Declined,
-    Expired,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActionResult {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exit_code: Option<i32>,
-    /// The last 8 KB of stdout and stderr together.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output: Option<String>,
-    /// The daemon's reason: it did not start, it was killed, it expired.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    pub at: Millis,
 }
 
 /// A file sent with a relay: an APK goes through App Distribution, a small text file inline.
@@ -1572,8 +1455,6 @@ pub enum PushKind {
     /// The ask was answered elsewhere, or expired: the phone removes its notification.
     AskClosed,
     Result,
-    /// A new action card: `id` is its `actionId`.
-    Action,
 }
 
 #[cfg(test)]
@@ -1602,7 +1483,6 @@ mod tests {
             role: Some(ChatRole::Event),
             task_id: Some("t1".into()),
             about_task_id: Some("t1".into()),
-            action_id: None,
             file: None,
             reply_to: None,
             profile: None,
@@ -1696,7 +1576,6 @@ mod tests {
                 "assistant" => round_trip::<Assistant>,
                 "tasks" => round_trip::<Task>,
                 "relay" => round_trip::<Relay>,
-                "actions" => round_trip::<Action>,
                 "files" => round_trip::<OutgoingFile>,
                 "events" => round_trip::<Event>,
                 "screens" => round_trip::<Screen>,

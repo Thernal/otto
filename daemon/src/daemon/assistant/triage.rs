@@ -41,8 +41,6 @@ pub enum Kind {
     Stuck,
     /// The network is back: everything went on, or something still fails.
     Outage { failing: bool },
-    /// An action card ended — done, declined, expired — or failed, or was not made.
-    Card { failed: bool },
     /// Something to pass on to the owner, not urgent (a secret's login expiring).
     Tell,
     /// From another Mac, which says no kind: as before, at once.
@@ -69,23 +67,22 @@ pub fn urgency(kind: &Kind) -> Urgency {
         | Kind::Asks
         | Kind::Stuck
         | Kind::Outage { failing: true }
-        | Kind::Card { failed: true }
         | Kind::Unknown => Urgency::Now,
-        Kind::Card { failed: false } | Kind::Tell => Urgency::Soon,
+        Kind::Tell => Urgency::Soon,
     }
 }
 
 /// Whether the owner's chat shows the event — in its task's thread, and so in the apps' main chat too, without a push:
 /// a task done, a question or a wait, a failure. A turn that ended working or with no report, a start, an end, a
-/// passing error, a card's end, a line to pass on: Otto hears of them, the owner hears from Otto; their text stays in
+/// passing error, a line to pass on: Otto hears of them, the owner hears from Otto; their text stays in
 /// the task's thread of the archive, kept from the chat (`Archive::add_quiet`).
 pub fn shown(kind: &Kind) -> bool {
     match kind {
         Kind::Finished { report: Some(report), .. } => report.state != State::Working,
         Kind::Finished { report: None, .. } => false,
         Kind::Failed { passing } => !passing,
-        Kind::Asks | Kind::Stuck | Kind::Outage { failing: true } | Kind::Card { failed: true } | Kind::Unknown => true,
-        Kind::Ended | Kind::Started | Kind::Outage { failing: false } | Kind::Card { failed: false } | Kind::Tell => false,
+        Kind::Asks | Kind::Stuck | Kind::Outage { failing: true } | Kind::Unknown => true,
+        Kind::Ended | Kind::Started | Kind::Outage { failing: false } | Kind::Tell => false,
     }
 }
 
@@ -342,8 +339,6 @@ mod tests {
         assert_eq!(urgency(&Kind::Started), Urgency::Handled);
         assert_eq!(urgency(&Kind::Outage { failing: false }), Urgency::Handled);
         assert_eq!(urgency(&Kind::Outage { failing: true }), Urgency::Now);
-        assert_eq!(urgency(&Kind::Card { failed: false }), Urgency::Soon);
-        assert_eq!(urgency(&Kind::Card { failed: true }), Urgency::Now);
         assert_eq!(urgency(&Kind::Tell), Urgency::Soon);
         assert_eq!(urgency(&Kind::Unknown), Urgency::Now);
     }
@@ -458,8 +453,6 @@ mod tests {
             Kind::Stuck
         } else if has("The network is back") {
             Kind::Outage { failing: text.contains("Still failing") }
-        } else if has("The card") || has("declined the card") {
-            Kind::Card { failed: has(" failed") || has("was not made") }
         } else {
             Kind::Unknown
         })
@@ -633,7 +626,6 @@ mod tests {
         assert!(shown(&Kind::Failed { passing: false }));
         assert!(shown(&Kind::Stuck));
         assert!(shown(&Kind::Outage { failing: true }));
-        assert!(shown(&Kind::Card { failed: true }));
         // A worker's plain turn end, and what the daemon handles: Otto's, not the owner's.
         assert!(!finished("state: working\nchanged:\n- lane 2 goes on"));
         assert!(!finished("All done, the tests pass."));
@@ -641,7 +633,6 @@ mod tests {
         assert!(!shown(&Kind::Started));
         assert!(!shown(&Kind::Ended));
         assert!(!shown(&Kind::Outage { failing: false }));
-        assert!(!shown(&Kind::Card { failed: false }));
         assert!(!shown(&Kind::Tell));
     }
 

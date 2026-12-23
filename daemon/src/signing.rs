@@ -463,7 +463,7 @@ pub fn for_install(binary: &Path, dry_run: bool) -> Result<()> {
         }
         Ok(None) => eprintln!(
             "warning: {} stays signed ad hoc — there is no signing identity on this Mac. After the next `cargo install` \
-             the Keychain refuses this Mac's keys to the new build (its cards go unsigned) and macOS asks again for \
+             the Keychain refuses this Mac's keys to the new build (it relays nothing to your other computers then) and macOS asks again for \
              Desktop and Documents. Run `otto signing use` (an Apple Development identity, by its team) or `otto \
              signing setup` (it asks for your login keychain's password) once, then `otto install` again.",
             binary.display()

@@ -19,8 +19,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
 /// The topics a client may ask for. `tasks` is served only until the manager's own task state replaces it.
-pub const TOPICS: [&str; 15] = [
-    "live", "asks", "assistant", "chat", "limits", "resources", "load", "macs", "devices", "actions", "events", "archive", "screens", "tasks",
+pub const TOPICS: [&str; 14] = [
+    "live", "asks", "assistant", "chat", "limits", "resources", "load", "macs", "devices", "events", "archive", "screens", "tasks",
     "agreements",
 ];
 /// Changes kept for a replay.

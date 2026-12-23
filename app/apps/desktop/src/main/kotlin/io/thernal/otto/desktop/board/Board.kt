@@ -1,6 +1,5 @@
 package io.thernal.otto.desktop.board
 
-import io.thernal.otto.core.protocol.ActionDto
 import io.thernal.otto.core.protocol.AgreementDto
 import io.thernal.otto.core.protocol.ArchiveDto
 import io.thernal.otto.core.protocol.AskDto
@@ -24,7 +23,6 @@ data class Board(
     val assistants: Map<String, AssistantDto> = emptyMap(),
     val tasks: Map<String, TaskDto> = emptyMap(),
     val asks: Map<String, AskDto> = emptyMap(),
-    val actions: Map<String, ActionDto> = emptyMap(),
     /** By Mac, then by session id. */
     val live: Map<String, Map<String, LiveSessionDto>> = emptyMap(),
     /** By account id. */
@@ -61,7 +59,6 @@ fun DeskStore.toBoard(): Board {
         }.associateBy { it.macId },
         tasks = topic("tasks", TaskDto.serializer()),
         asks = topic("asks", AskDto.serializer()),
-        actions = topic("actions", ActionDto.serializer()),
         live = live,
         limits = topic("limits", LimitsDto.serializer()),
         resources = topic("resources", ResourcesDto.serializer()),

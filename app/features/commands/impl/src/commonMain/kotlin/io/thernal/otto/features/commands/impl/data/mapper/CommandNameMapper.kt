@@ -26,8 +26,6 @@ internal fun CommandName.toWireName(): String {
         CommandName.OttoInterrupt -> "ottoInterrupt"
         CommandName.OttoRenew -> "ottoRenew"
         CommandName.OttoStatus -> "ottoStatus"
-        CommandName.RunAction -> "runAction"
-        CommandName.DeclineAction -> "declineAction"
         CommandName.DeviceRename -> "deviceRename"
         CommandName.DeviceAdd -> "deviceAdd"
         CommandName.DeviceUnpair -> "deviceUnpair"

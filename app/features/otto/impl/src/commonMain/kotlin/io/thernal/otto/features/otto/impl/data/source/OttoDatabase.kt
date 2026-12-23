@@ -11,7 +11,7 @@ import io.thernal.otto.features.otto.impl.data.model.OttoMessageEntity
 import io.thernal.otto.features.otto.impl.data.model.OttoTaskEntity
 import io.thernal.otto.features.otto.impl.data.model.OttoTaskReadEntity
 
-/** The phone's copy of the chat with Otto, of its tasks, its action cards and the files it handed the owner; the Realtime Database only carries them. */
+/** The phone's copy of the chat with Otto, of its tasks and the files it handed the owner; the Realtime Database only carries them. */
 @Database(
     entities = [
         OttoMessageEntity::class,

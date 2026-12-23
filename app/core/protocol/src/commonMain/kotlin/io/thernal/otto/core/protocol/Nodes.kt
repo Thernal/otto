@@ -146,8 +146,6 @@ data class InboxMessageDto(
     val taskId: String? = null,
     /** An `otto` message's: the task it is about, also when it is in the main chat (Otto's answer to an event). */
     val aboutTaskId: String? = null,
-    /** An `otto` message's: the action card it stands for. */
-    val actionId: String? = null,
     /** An `otto` message's: the file it hands the owner, its bytes in `/files` until a phone takes them. */
     val file: ChatFileDto? = null,
     /** An `otto` owner message's: the message it answers, or the words of it the owner selected. */
@@ -305,7 +303,6 @@ data class RelayDto(
     val event: String? = null,
     val state: LiveState? = null,
     val project: String? = null,
-    val actionId: String? = null,
     val file: ChatFileDto? = null,
     val id: String? = null,
     val toMacId: String? = null,
@@ -326,9 +323,6 @@ enum class RelayKind {
 
     @SerialName("event")
     Event,
-
-    @SerialName("action")
-    Action,
 
     @SerialName("file")
     File,
@@ -707,9 +701,6 @@ enum class PushKind {
 
     @SerialName("result")
     Result,
-
-    @SerialName("action")
-    Action,
 }
 
 /**
@@ -733,7 +724,6 @@ data class ChatEntryDto(
     /** The main chat's profile (`work`); absent, `personal`. */
     val profile: String? = null,
     val source: String? = null,
-    val actionId: String? = null,
     val file: ChatFileDto? = null,
     /** Kept for its task's thread only (a worker's plain turn end): no app shows it in a chat. */
     @SerialName("quiet")

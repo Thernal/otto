@@ -35,9 +35,9 @@ pub async fn pair(new_owner: bool) -> Result<()> {
         .unwrap_or_default();
     println!("{qr}\nScan with Otto → Pair (valid until {until}).\n{url}");
     match kid {
-        Some(kid) => println!("The phone pins this Mac's keys, {kid}, as it pairs: from then on it trusts this Mac's cards."),
+        Some(kid) => println!("The phone pins this Mac's keys, {kid}, as it pairs."),
         None => println!(
-            "This Mac has no keys it can read (`otto seal show` says why): the phone pairs, but cannot trust its cards."
+            "This Mac has no keys it can read (`otto seal show` says why): the phone pairs, but pins none."
         ),
     }
     match call.next().await? {
@@ -135,7 +135,7 @@ pub async fn seal(action: String, yes: bool) -> Result<()> {
         if !std::io::stdin().is_terminal() {
             bail!("`otto seal rotate` makes every phone pair here again: run it with --yes");
         }
-        print!("New keys for this Mac: every phone must pair here again (`otto pair`) before it trusts its cards. Go on? [y/N] ");
+        print!("New keys for this Mac: every phone must pair here again (`otto pair`), and your other computers trust it again. Go on? [y/N] ");
         std::io::stdout().flush()?;
         let mut answer = String::new();
         std::io::stdin().read_line(&mut answer)?;
@@ -149,10 +149,10 @@ pub async fn seal(action: String, yes: bool) -> Result<()> {
     println!("{}This Mac's keys — kid {}", if action == "rotate" { "New keys. " } else { "" }, keys.kid);
     println!("  seal  {}\n  sign  {}", keys.seal, keys.sign);
     if action == "rotate" {
-        println!("Pair every phone here again (`otto pair`): until then they show this Mac's new cards as unverified.");
+        println!("Pair every phone here again (`otto pair`): until then they keep this Mac's old keys.");
         println!("Your other computers take nothing from this one until `otto trust {}` is run on each.", keys.kid);
     } else {
-        println!("A phone trusts them once it pairs here (`otto pair`); a card's Run sheet shows the kid it was signed with.");
+        println!("A phone pins them when it pairs here (`otto pair`); your other computers trust them by the kid (`otto trust {}` there).", keys.kid);
     }
     Ok(())
 }

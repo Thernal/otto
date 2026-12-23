@@ -35,8 +35,8 @@ const RELAY_AFTER: i64 = HOUR;
 const UPLOAD_AFTER: i64 = 10 * MINUTE;
 
 /// The shared nodes of entries, likewise.
-const SHARED: [(&str, &str, i64); 4] =
-    [("pairing", "expiresAt", 0), ("asks", "expiresAt", 0), ("results", "updatedAt", DAY), ("actions", "expiresAt", DAY)];
+const SHARED: [(&str, &str, i64); 3] =
+    [("pairing", "expiresAt", 0), ("asks", "expiresAt", 0), ("results", "updatedAt", DAY)];
 const INBOX_AFTER: i64 = 72 * HOUR;
 /// A paired device unseen for this long is told to the owner; only they unpair it.
 const DEVICE_AFTER: i64 = 30 * DAY;
@@ -342,15 +342,14 @@ mod tests {
             "pairing": pair("expiresAt"),
             "asks": pair("expiresAt"),
             "results": pair("updatedAt"),
-            "actions": pair("expiresAt"),
             "inbox": { "d1": pair("createdAt") },
             "files": pair("expiresAt"),
             "fileData": { "a": ["AA"], "b": ["BB"], "left": ["CC"] },
         })
     }
 
-    const SHARED_OLD: [&str; 8] =
-        ["pairing/a", "asks/a", "results/a", "actions/a", "inbox/d1/a", "files/a", "fileData/a", "fileData/left"];
+    const SHARED_OLD: [&str; 7] =
+        ["pairing/a", "asks/a", "results/a", "inbox/d1/a", "files/a", "fileData/a", "fileData/left"];
     const OWN_OLD: [&str; 5] = ["live/m1/a", "commands/m1/a", "audio/m1/a", "uploads/m1/a", "events/m1"];
 
     #[tokio::test]

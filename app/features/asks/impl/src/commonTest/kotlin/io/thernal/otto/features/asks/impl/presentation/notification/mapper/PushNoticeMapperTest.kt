@@ -122,15 +122,11 @@ class PushNoticeMapperTest {
     }
 
     @Test
-    fun `an action card opens Otto's chat with no key`() {
-        val notice = notice(""""kind":"action","taskId":"-OfT1","route":"otto://otto"""")
-
-        assertEquals(otto(link = "otto://otto"), notice)
-    }
-
-    @Test
     fun `a push without a route opens as before`() {
-        assertEquals(otto(link = "otto://task?id=-OfT1"), notice(""""kind":"action","taskId":"-OfT1""""))
+        assertEquals(
+            otto(link = "otto://task?id=-OfT1"),
+            notice(""""kind":"inbox","inboxKind":"otto","taskId":"-OfT1""""),
+        )
         assertEquals(
             otto(link = "otto://chat?profile=work"),
             notice(""""kind":"inbox","inboxKind":"otto","profile":"work""""),

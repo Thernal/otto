@@ -37,7 +37,6 @@ class ProtocolFixturesTest {
         "push" to PushDto.serializer(),
         "assistant" to AssistantDto.serializer(),
         "tasks" to TaskDto.serializer(),
-        "actions" to ActionDto.serializer(),
         "files" to FileDto.serializer(),
         "relay" to RelayDto.serializer(),
         "load" to LoadDto.serializer(),

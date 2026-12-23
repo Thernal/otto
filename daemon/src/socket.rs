@@ -196,7 +196,7 @@ pub enum Request {
     Panes,
     /// `otto doctor`: the daemon's health checks — the phone on USB and adb — answered with `Done`.
     Doctor,
-    /// The desktop app's feed: each node the phone reads (`macs`, `assistant`, `tasks`, `asks`, `actions`, `live`,
+    /// The desktop app's feed: each node the phone reads (`macs`, `assistant`, `tasks`, `asks`, `live`,
     /// `limits`, `resources`) as a `{"reply":"node","node":…,"value":…}` line from the daemon's local store, then
     /// again at each change.
     Watch,

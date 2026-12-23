@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -137,20 +139,19 @@ class CommandRepositoryImplTest {
     }
 
     @Test
-    fun `a command with an object in its args is signed and written with it nested`() = runTest {
+    fun `a command with a list in its args is signed and written with it nested`() = runTest {
         val args = buildJsonObject {
-            put("actionId", "-action")
-            put("digest", "6ba2")
-            put("inputs", buildJsonObject { put("version", "2.4.0") })
+            put("askId", "-ask")
+            put("answers", buildJsonArray { add("dev, prod") })
         }
-        val outcome = async { commandRepository.runJson(macId = MAC_ID, name = CommandName.RunAction, args = args) }
+        val outcome = async { commandRepository.runJson(macId = MAC_ID, name = CommandName.AskAnswer, args = args) }
         runCurrent()
 
         assertEquals(
             listOf(
-                """{"args":{"actionId":"-action","digest":"6ba2","inputs":{"version":"2.4.0"}},""" +
+                """{"args":{"answers":["dev, prod"],"askId":"-ask"},""" +
                     """"deviceId":"$DEVICE_ID","expiresAt":1793000300000,"issuedAt":1793000000000,""" +
-                    """"macId":"$MAC_ID","name":"runAction"}""",
+                    """"macId":"$MAC_ID","name":"askAnswer"}""",
             ),
             signed,
         )

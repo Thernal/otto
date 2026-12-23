@@ -16,7 +16,7 @@ interface CommandSharedRepository {
     ): CommandOutcome
 
     /**
-     * [run] for a command whose arguments are not all strings — `runAction`'s `inputs` is an object; the signed text
+     * [run] for a command whose arguments are not all strings — `askAnswer`'s `answers` is a list; the signed text
      * holds [args] nested, keys sorted at every level.
      */
     suspend fun runJson(

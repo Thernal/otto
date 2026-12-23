@@ -3,7 +3,6 @@
 
 pub mod assistant;
 mod about;
-mod action;
 mod adb;
 mod agent;
 mod agreements;
@@ -168,8 +167,7 @@ pub struct Daemon {
     host_command: tokio::sync::Mutex<Option<assistant::HostCommand>>,
     leases: lease::Leases,
     secrets: secret::Secrets,
-    actions: action::Actions,
-    /// This Mac's keys: they sign its cards, and the phone pins them when it pairs here.
+    /// This Mac's keys: they sign its relays, and the phone pins them when it pairs here.
     seal: seal::Seal,
     /// The phones and the computers this one obeys: kept here, not read from the database.
     trust: trust::Trust,
@@ -232,7 +230,6 @@ impl Daemon {
             host_command: Default::default(),
             leases: Default::default(),
             secrets: Default::default(),
-            actions: Default::default(),
             seal: seal::testing::seal(mac_id),
             trust: {
                 static RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -339,7 +336,6 @@ pub async fn run() -> Result<()> {
         host_command: Default::default(),
         leases: Default::default(),
         secrets: Default::default(),
-        actions: Default::default(),
         seal: seal::Seal::new(seal::keychain()),
         trust: Default::default(),
         adb: Default::default(),
@@ -404,7 +400,6 @@ pub async fn run() -> Result<()> {
     daemon.keep_running("finish", finish::watch);
     daemon.keep_running("stuck", stuck::watch);
     daemon.keep_running("token expiry", secret::watch_tokens);
-    daemon.keep_running("actions", action::keep);
     daemon.keep_running("adb", adb::watch);
     link::start(&daemon).await;
     daemon.keep_running("task sweep", tasks::keep_swept);
@@ -702,7 +697,6 @@ impl Daemon {
                     role: None,
                     task_id: None,
                     about_task_id: None,
-                    action_id: None,
                     file: None,
                     reply_to: None,
                     profile: None,

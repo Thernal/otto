@@ -1,12 +1,12 @@
 //! This Mac's keys (`docs/protocol` → A Mac's keys): two P-256 key pairs — `seal`, which the phone seals a secret
-//! input to (the sealed input, to come), and `sign`, which signs every card this Mac makes. Their private halves are
+//! input to (the sealed input, to come), and `sign`, which signs every relay this Mac sends. Their private halves are
 //! one Keychain item under the `macId`, which the Keychain gives without a dialog only to an `otto` signed like the
 //! one that made it, or one the owner let have them (`otto signing use`, then `otto signing keys`); the public halves and their `kid` go into `/macs` and every pairing, and
 //! the phone pins them from the pairing's QR. A Keychain that refuses this build leaves the daemon without keys —
 //! never new ones over the old, which the phones have pinned — until `otto seal rotate`.
 
 use crate::log::log;
-use crate::protocol::{Action, MacKeys};
+use crate::protocol::MacKeys;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use p256::ecdsa::signature::Signer;
@@ -99,13 +99,6 @@ impl Keys {
         secret
     }
 
-    /// Signs the card as it is made: its `kid`, then its `signature` over the rest.
-    pub fn sign_card(&self, action: &mut Action) {
-        action.kid = Some(self.public.kid.clone());
-        action.signature = None;
-        action.signature = Some(self.sign(&signed_text(action)));
-    }
-
     /// The signature of `text`, base64 DER.
     pub(super) fn sign(&self, text: &str) -> String {
         let signature: Signature = self.sign.sign(text.as_bytes());
@@ -137,18 +130,6 @@ pub(super) mod testing {
 pub fn kid(seal: &[u8], sign: &[u8], mac_id: &str) -> String {
     let hash = Sha256::new().chain_update(seal).chain_update(sign).chain_update(mac_id.as_bytes()).finalize();
     URL_SAFE_NO_PAD.encode(&hash[..KID])
-}
-
-/// What a card's signature covers: the card without `state`, `result`, `updatedAt` and `signature`, as RFC 8785
-/// JSON — what the Mac wrote when it made it.
-pub fn signed_text(action: &Action) -> String {
-    let mut fields = serde_json::to_value(action).unwrap_or_default();
-    if let Some(fields) = fields.as_object_mut() {
-        for field in ["state", "result", "updatedAt", "signature"] {
-            fields.remove(field);
-        }
-    }
-    super::command::canonical(&fields)
 }
 
 /// The keys from the store, made and kept the first time; why there are none otherwise. `true` when made now.
@@ -405,8 +386,6 @@ mod keychain {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use p256::ecdsa::VerifyingKey;
-    use p256::ecdsa::signature::Verifier;
     use std::collections::HashMap;
     use std::path::PathBuf;
 
@@ -446,15 +425,6 @@ pub mod tests {
         Keys::new(seal, sign, MAC)
     }
 
-    fn verifies(action: &Action, sign: &str) -> bool {
-        let check = || -> Option<()> {
-            let key = VerifyingKey::from_sec1_bytes(&URL_SAFE_NO_PAD.decode(sign).ok()?).ok()?;
-            let signature = Signature::from_der(&STANDARD.decode(action.signature.as_ref()?).ok()?).ok()?;
-            key.verify(signed_text(action).as_bytes(), &signature).ok()
-        };
-        check().is_some()
-    }
-
     #[test]
     fn the_test_keys_are_the_fixtures() {
         let keys = test_keys();
@@ -474,49 +444,6 @@ pub mod tests {
         assert_eq!(kid(&seal, &sign, MAC), keys.public.kid);
         assert_ne!(kid(&seal, &sign, "another-mac-id00"), keys.public.kid);
         assert_ne!(kid(&sign, &seal, MAC), keys.public.kid);
-    }
-
-    #[test]
-    fn a_card_is_signed_as_the_fixtures_are() {
-        let keys = test_keys();
-        for name in ["open-command.json", "open-script.json", "running.json", "done.json", "open-escapes.json"] {
-            let fixture: Action = serde_json::from_value(docs(&format!("actions/{name}"))).unwrap();
-            assert!(verifies(&fixture, &keys.public.sign), "{name} verifies with the fixtures' key");
-            let mut signed = fixture.clone();
-            keys.sign_card(&mut signed);
-            // RFC 6979: the same key and text give the same signature.
-            assert_eq!(signed.signature, fixture.signature, "{name}");
-            assert_eq!(signed.kid, fixture.kid, "{name}");
-        }
-    }
-
-    #[test]
-    fn what_a_card_says_is_signed_and_its_state_is_not() {
-        let keys = test_keys();
-        let mut action: Action = serde_json::from_value(docs("actions/open-command.json")).unwrap();
-        keys.sign_card(&mut action);
-        let text = signed_text(&action);
-        assert!(text.contains("\"kid\":") && text.contains("\"digest\":") && text.contains("\"title\":"));
-        assert!(!text.contains("\"state\":") && !text.contains("\"signature\":") && !text.contains("\"updatedAt\":"));
-
-        let mut ran = action.clone();
-        ran.state = crate::protocol::ActionState::Done;
-        ran.updated_at += 1;
-        assert!(verifies(&ran, &keys.public.sign), "its state changes, its signature holds");
-        for change in [
-            |action: &mut Action| action.title.push('!'),
-            |action: &mut Action| action.purpose.push('!'),
-            |action: &mut Action| action.expires_at += 1,
-            |action: &mut Action| action.mac_id.push('x'),
-            |action: &mut Action| action.run.cwd.push('x'),
-            |action: &mut Action| action.kid = Some("another".to_owned()),
-        ] {
-            let mut changed = action.clone();
-            change(&mut changed);
-            assert!(!verifies(&changed, &keys.public.sign));
-        }
-        let other = Keys::generate(MAC);
-        assert!(!verifies(&action, &other.public.sign), "another Mac's key");
     }
 
     #[test]

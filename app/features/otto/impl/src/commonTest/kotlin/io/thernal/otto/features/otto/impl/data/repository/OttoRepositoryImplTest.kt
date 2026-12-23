@@ -399,7 +399,6 @@ class OttoRepositoryImplTest {
             source = null,
             createdAt = createdAt,
             delivery = OttoDelivery.Delivered,
-            actionId = null,
             profile = profile,
             say = say,
             macId = macId,

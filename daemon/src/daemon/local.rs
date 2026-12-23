@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn asks_and_actions_belong_to_the_computer_they_name() {
+    fn asks_belong_to_the_computer_they_name() {
         let tree = json!({"k1": {"macId": "m1", "kind": "permission"}, "k2": {"kind": "question"}});
         let mut items = items_of("asks", &tree);
         items.sort_by(|a, b| a.1.cmp(&b.1));
@@ -332,7 +332,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_daemon_with_two_other_computers_holds_sixteen_streams_and_none_of_screens() {
+    async fn a_daemon_with_two_other_computers_holds_fifteen_streams_and_none_of_screens() {
         let mac = |name: &str| json!({ "name": name, "startedAt": 1, "lastSeenAt": 1 });
         let (firebase, database) = Fake::start(json!({
             "macs": { "m1": mac("this"), "m2": mac("two"), "m3": mac("three") },
@@ -355,10 +355,10 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
-        assert_eq!(daemon.firebase.open_streams(), 16);
-        assert!(daemon.firebase.open_streams() <= 14 + 3);
+        assert_eq!(daemon.firebase.open_streams(), 15);
+        assert!(daemon.firebase.open_streams() <= 13 + 3);
         assert!(database.reads().iter().all(|(path, _)| !path.starts_with("screens")), "{:?}", database.reads());
-        assert_eq!(database.reads().len(), 16);
+        assert_eq!(database.reads().len(), 15);
         assert!(daemon.state.items("screens").is_empty());
         drop(client_end);
         watching.abort();

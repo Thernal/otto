@@ -35,7 +35,7 @@ class PushChatMapperTest {
             taskId = "t1",
         )
         val main = push(kind = PushKind.Inbox, id = "-m2", sessionId = "otto", inboxKind = InboxKind.Otto)
-        val work = push(kind = PushKind.Action, id = "-a1", profile = "work")
+        val work = push(kind = PushKind.Inbox, id = "-a1", inboxKind = InboxKind.Otto, profile = "work")
         val failure = push(kind = PushKind.Inbox, id = "-m3", route = "otto://otto")
 
         assertEquals("otto:t1", task.chatKey())

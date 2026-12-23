@@ -37,13 +37,13 @@ class CanonicalJsonMapperTest {
     }
 
     @Test
-    fun `the signed text of run-action holds the inputs nested with keys sorted at every level`() {
-        val command = ProtocolJson.decodeFromString(deserializer = CommandDto.serializer(), string = RUN_ACTION)
+    fun `the signed text of ask-answer holds its answers as they are with the keys sorted`() {
+        val command = ProtocolJson.decodeFromString(deserializer = CommandDto.serializer(), string = ASK_ANSWER)
 
         assertEquals(
-            """{"args":{"actionId":"-OfT2a3b4c5d6e7f8g9h","digest":"$DIGEST","inputs":{"notes":"Fixes",""" +
-                """"version":"2.4.0"}},"deviceId":"-OfQz3Ld9rT2kWm8bX1a","expiresAt":1793101900000,""" +
-                """"issuedAt":1793101600000,"macId":"q7ZpX2mN4vB8kT1w","name":"runAction"}""",
+            """{"args":{"answers":["Only the branch","dev, prod"],"askId":"-OfQz3Ld9rT2kWm8bX1a"},""" +
+                """"deviceId":"-OfQz3Ld9rT2kWm8bX1a","expiresAt":1793000700000,"issuedAt":1793000400000,""" +
+                """"macId":"q7ZpX2mN4vB8kT1w","name":"askAnswer"}""",
             command.toSignedText(),
         )
     }
@@ -56,23 +56,20 @@ class CanonicalJsonMapperTest {
     }
 }
 
-private const val DIGEST = "6ba262b3e62cc5395cc104e84eb38954c365a5289d2c55d20038bfaccb6e0e0c"
-
-private const val RUN_ACTION = """
+private const val ASK_ANSWER = """
 {
   "macId": "q7ZpX2mN4vB8kT1w",
   "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
-  "name": "runAction",
+  "name": "askAnswer",
   "args": {
-    "actionId": "-OfT2a3b4c5d6e7f8g9h",
-    "digest": "$DIGEST",
-    "inputs": {
-      "version": "2.4.0",
-      "notes": "Fixes"
-    }
+    "askId": "-OfQz3Ld9rT2kWm8bX1a",
+    "answers": [
+      "Only the branch",
+      "dev, prod"
+    ]
   },
-  "issuedAt": 1793101600000,
-  "expiresAt": 1793101900000,
+  "issuedAt": 1793000400000,
+  "expiresAt": 1793000700000,
   "signature": "MEUCIQDexample-signature"
 }
 """

@@ -91,7 +91,6 @@ impl Daemon {
             role: None,
             task_id: None,
             about_task_id: None,
-            action_id: None,
             file: None,
             reply_to: None,
             profile: None,

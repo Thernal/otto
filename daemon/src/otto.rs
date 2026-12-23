@@ -446,20 +446,6 @@ fn ask_password() -> Result<String> {
     Ok(password)
 }
 
-/// `otto action post <card.json>`: a card as Otto would ask for it, without Otto; `otto action status <actionId>`.
-pub async fn action(action: String, target: String) -> Result<()> {
-    let (name, args) = match action.as_str() {
-        "post" => {
-            let text = std::fs::read_to_string(&target).with_context(|| format!("reading {target}"))?;
-            ("action_request", serde_json::from_str(&text).with_context(|| format!("{target} is not JSON"))?)
-        }
-        "status" => ("action_status", serde_json::json!({ "actionId": target })),
-        action => bail!("no action {action}: post <card.json>, status <actionId>"),
-    };
-    println!("{}", done(Request::Tool { name: name.to_owned(), args }).await?);
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

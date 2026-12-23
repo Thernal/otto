@@ -86,7 +86,7 @@ class AskNotifications(
 
             PushKind.Result -> Unit
 
-            PushKind.Ask, PushKind.Action, PushKind.Inbox -> {
+            PushKind.Ask, PushKind.Inbox -> {
                 // Called on the push service's worker thread, where waiting for the ask and the strings is fine.
                 val full = runBlocking { completed(push) }
                 val notice = full.toPushNotice() ?: return false

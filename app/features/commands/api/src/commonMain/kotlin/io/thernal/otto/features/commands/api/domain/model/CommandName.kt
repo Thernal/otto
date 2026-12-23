@@ -22,8 +22,6 @@ enum class CommandName {
     OttoInterrupt,
     OttoRenew,
     OttoStatus,
-    RunAction,
-    DeclineAction,
     DeviceRename,
     DeviceAdd,
     DeviceUnpair,

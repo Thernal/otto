@@ -25,7 +25,6 @@ internal enum class RemoteTopic(
     Resources("resources", "resources", Keying.KeyIsMac),
     Macs("macs", "macs", Keying.KeyIsMac),
     Devices("devices", "devices", Keying.ByChildNoMac),
-    Actions("actions", "actions", Keying.ByChild),
     Tasks("tasks", "tasks", Keying.ByChildNoMac),
     Archive("archive", "archive", Keying.MacThenKey),
     Load("load", "load", Keying.KeyIsMac, isOptional = true),

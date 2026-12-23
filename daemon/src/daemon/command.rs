@@ -193,8 +193,6 @@ pub(super) fn done_line(name: &str) -> String {
         "agentClose" => "closed",
         "interrupt" | "ottoInterrupt" => "interrupted",
         "ottoRenew" => "renewing",
-        "runAction" => "run",
-        "declineAction" => "declined",
         "addTodo" => "added",
         _ => "done",
     }
@@ -448,15 +446,6 @@ impl Daemon {
                 Ok(None)
             }
             "ottoStatus" => Ok(Some(self.assistant_status().await)),
-            "runAction" => {
-                let inputs = args.get("inputs").and_then(Value::as_object).cloned().unwrap_or_default();
-                self.run_action(text("actionId")?, text("digest")?, &inputs).await?;
-                Ok(None)
-            }
-            "declineAction" => {
-                self.decline_action(text("actionId")?).await?;
-                Ok(None)
-            }
             // A computer's own name (no `deviceId`), or a phone's.
             "deviceRename" => Ok(Some(match text("deviceId") {
                 Ok(device_id) => self.rename_device(device_id, text("name")?).await?,
@@ -673,7 +662,7 @@ fn signed_text(command: &Command) -> String {
 }
 
 /// RFC 8785: object keys sorted, no whitespace; strings and integers as `serde_json` writes them, which matches it
-/// for the values a command — or an action card — holds.
+/// for the values a command holds.
 pub(super) fn canonical(value: &Value) -> String {
     match value {
         Value::Object(fields) => {

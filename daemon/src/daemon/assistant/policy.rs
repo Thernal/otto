@@ -485,7 +485,6 @@ fn safe_command(words: &[Word], vault: &Path, in_vault: bool) -> bool {
     let globbed = args.iter().any(|word| word.glob);
     let args: Vec<&str> = args.iter().map(|word| word.text.as_str()).collect();
     match (first.text.as_str(), args.as_slice()) {
-        ("otto", ["action", "status", id]) => !globbed && !id.starts_with("--"),
         ("otto", args) => !globbed && OTTO.contains(&args),
         ("git", ["-C", at, rest @ ..]) => is_root(at, vault) && safe_git(rest),
         ("git", rest) => in_vault && safe_git(rest),
@@ -620,7 +619,6 @@ mod tests {
             "otto assistant status",
             "otto signing status",
             "otto seal show",
-            "otto action status -Nabc123",
             "otto doctor 2>&1 | tail -5",
             "ls -la ~/Desktop/Projects/Otto 2>&1 | head",
             "ls ~/Desktop/Projects/*.md >/dev/null",
@@ -673,7 +671,6 @@ mod tests {
             "otto assistant disable",
             "otto signing sign x",
             "otto seal rotate --yes",
-            "otto action post card.json",
             "otto command interrupt --arg sessionId=1",
             "otto attach ~/.zshrc",
             "otto send hi",

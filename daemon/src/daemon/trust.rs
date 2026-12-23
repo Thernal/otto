@@ -310,7 +310,7 @@ mod tests {
             assert!(!verifies_text(&relay_text(&relay), &signature, &key), "{name}");
             read += 1;
         }
-        assert!(read >= 10);
+        assert!(read >= 9);
     }
 
     fn device(key: &str) -> Device {

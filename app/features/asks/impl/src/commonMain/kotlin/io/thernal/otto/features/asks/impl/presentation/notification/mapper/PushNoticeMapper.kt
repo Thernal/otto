@@ -20,7 +20,6 @@ import kotlinx.serialization.builtins.ListSerializer
 internal fun PushDto.toPushNotice(): PushNotice? {
     return when (kind) {
         PushKind.Ask -> notice(channel = NoticeChannel.NeedsYou, actions = askActions())
-        PushKind.Action -> notice(channel = NoticeChannel.Otto, actions = NoticeActions.None)
         PushKind.Inbox -> inboxNotice()
         PushKind.AskClosed, PushKind.Result -> null
     }

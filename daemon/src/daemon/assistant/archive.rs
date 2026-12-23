@@ -31,9 +31,6 @@ pub struct Entry {
     /// Where an owner's message came from: `phone`, `terminal`, a Mac's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    /// The action card the entry stands for: its place in the thread.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action_id: Option<String>,
     /// The file the entry hands the owner (`/files`): its card in the chat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<ChatFile>,
@@ -60,7 +57,6 @@ impl Entry {
             about_task_id: None,
             profile: None,
             source: None,
-            action_id: None,
             file: None,
             quiet: false,
             say: None,
@@ -132,12 +128,6 @@ impl Archive {
     pub async fn add_quiet(&self, role: ChatRole, text: &str, task_id: &str) -> Result<Entry> {
         let task = Some(task_id.to_owned());
         self.write(Entry { about_task_id: task.clone(), quiet: true, ..Entry::new(role, text, task) }).await
-    }
-
-    /// An action card's place in the chat: an event that names it, about its task.
-    pub async fn add_card(&self, text: &str, task_id: Option<String>, action_id: &str) -> Result<Entry> {
-        let entry = Entry { about_task_id: task_id.clone(), action_id: Some(action_id.to_owned()), ..Entry::new(ChatRole::Event, text, task_id) };
-        self.write(entry).await
     }
 
     /// A file handed to the owner: Otto's message with its card, about its task, in its thread or the main chat.
@@ -275,23 +265,21 @@ mod tests {
         let archive = Archive::at(path.clone());
         let t1 = || Some("t1".to_owned());
 
-        // A task's event and card: in its thread, and about it.
+        // A task's event: in its thread, and about it.
         let event = archive.add_about(ChatRole::Event, "Worker asks.", t1(), t1()).await.unwrap();
-        let card = archive.add_card("Card: Tag the Shopfront release — run on MacBook Pro", t1(), "a1").await.unwrap();
         // Otto's answer to the event: in the main chat, about t1. The owner's words: their `taskId` alone says where.
         let answer = archive.add_about(ChatRole::Assistant, "The worker is answered.", None, t1()).await.unwrap();
         let owner = archive.add(ChatRole::Owner, "Thanks.", None, Some("phone".to_owned())).await.unwrap();
         let about = |entry: &Entry| (entry.task_id.clone(), entry.about_task_id.clone());
-        assert_eq!([&event, &card, &answer, &owner].map(about), [(t1(), t1()), (t1(), t1()), (None, t1()), (None, None)]);
-        assert_eq!(archive.add_card("Card: Back up the vault", None, "a2").await.unwrap().about_task_id, None);
+        assert_eq!([&event, &answer, &owner].map(about), [(t1(), t1()), (None, t1()), (None, None)]);
 
         let written = std::fs::read_to_string(&path).unwrap();
-        assert!(written.lines().nth(3).unwrap().contains(r#""aboutTaskId":"t1""#));
-        assert!(!written.lines().nth(4).unwrap().contains("aboutTaskId"));
+        assert!(written.lines().nth(2).unwrap().contains(r#""aboutTaskId":"t1""#));
+        assert!(!written.lines().nth(3).unwrap().contains("aboutTaskId"));
         let (all, _) = archive.page(None, None, None);
-        assert_eq!(all.len(), 6);
+        assert_eq!(all.len(), 4);
         assert_eq!((all[0].text.as_str(), about(&all[0])), ("Worker done.", (t1(), None)));
-        assert_eq!(all[1..5], [event, card, answer, owner]);
+        assert_eq!(all[1..], [event, answer, owner]);
         let _ = std::fs::remove_file(&path);
     }
 

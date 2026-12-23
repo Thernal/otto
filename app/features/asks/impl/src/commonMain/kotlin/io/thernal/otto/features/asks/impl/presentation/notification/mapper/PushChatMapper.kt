@@ -19,7 +19,7 @@ internal fun PushDto.chatKey(): String {
 }
 
 private fun PushDto.isOtto(): Boolean {
-    if (kind == PushKind.Action || inboxKind == InboxKind.Otto) {
+    if (inboxKind == InboxKind.Otto) {
         return true
     }
     // Otto's own failure lands in its chat.

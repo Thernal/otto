@@ -24,8 +24,6 @@ unset CLAUDE_CODE_SESSION_ATTENDED OTTO_TASK OTTO_ROLE TMUX TMUX_PANE
 export OTTO_START_WAIT=3 OTTO_FINISH_AFTER=1
 # Events that can wait go at once in the tests.
 export OTTO_EVENT_WINDOW=0
-# A card's minute is a second.
-export OTTO_ACTION_MINUTE=1000
 # This Mac's keys: a keychain of the test's own, its password known, never locked while the test runs.
 export OTTO_KEYCHAIN="$WORK/otto.keychain-db"
 security create-keychain -p otto-test "$OTTO_KEYCHAIN" && security unlock-keychain -p otto-test "$OTTO_KEYCHAIN" &&
@@ -970,36 +968,14 @@ expect "time inside a shell command is no silence" "$(silent_count "$hsession")"
 expect "but a wait 4 times as long is told" "$(heard 'waiting on `otto queue' 150)" 'waiting on `otto queue -- ./gradlew assembleDebug`.'
 tool worker_interrupt '{"sessionId":"'"$hsession"'"}' > /dev/null
 
-# Action cards: posted as Otto would (`otto action post`); a run is a signed runAction carrying the card's digest. A
-# card's minute is a second here (OTTO_ACTION_MINUTE).
-card_state() { for _ in $(seq ${3:-100}); do [ "$(admin actions/$1/state)" = "\"$2\"" ] && break; sleep 0.1; done; admin actions/$1/state; }
-mkdir -p act Documents
-cat > act/tag.sh <<'SH'
-#!/bin/sh
-echo "version=$1 notes=$OTTO_INPUT_NOTES card=$OTTO_ACTION"
-echo "path=$PATH"
-echo "on stderr" >&2
-SH
-chmod +x act/tag.sh
-cat > card.json <<JSON
-{"title":"Tag the release","purpose":"Tags it.","program":"~/act/tag.sh","args":[{"input":"version"}],"cwd":"~/act",
- "inputs":[{"id":"version","label":"Version","kind":"text","placeholder":"2.4.0"},
-           {"id":"notes","label":"Notes","kind":"choice","options":["Fixes","Features"]}]}
-JSON
-posted=$($BIN action post card.json 2>&1)
-expect "a card is posted" "$posted" '"state":"open"'
-a1=$(echo "$posted" | field actionId)
-card=$(admin actions/$a1)
-# verify_card <card> <sign key> — openssl's word on a card's signature, checked as the phone does: the card without
-# state, result, updatedAt and signature, as RFC 8785 JSON, against the Mac's sign key.
-verify_card() {
+# This Mac's keys sign what it relays. verify_relay <relay> <sign key> — openssl's word on a relay's signature, checked as
+# the other computer does: the relay without its signature, as RFC 8785 JSON, against this Mac's sign key.
+verify_relay() {
   python3 - "$1" "$2" <<'PY'
 import base64, json, subprocess, sys, tempfile
-card, sign = json.loads(sys.argv[1]), json.loads(sys.argv[2])
-signature = base64.b64decode(card.pop("signature", ""))
-for name in ("state", "result", "updatedAt"):
-    card.pop(name, None)
-text = json.dumps(card, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+relay, sign = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+signature = base64.b64decode(relay.pop("signature", ""))
+text = json.dumps(relay, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 point = base64.urlsafe_b64decode(sign + "=" * (-len(sign) % 4))
 der = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200") + point
 folder = tempfile.mkdtemp(dir=".")
@@ -1013,104 +989,18 @@ print("Verified OK" if run.returncode == 0 and "Verified OK" in run.stdout else 
 PY
 }
 sign_key=$(admin macs/$MAC/keys/sign)
-expect "the card is signed with this Mac's keys" "$card" '"kid":"'"$kid"'"'
-expect "openssl verifies its signature with the key in /macs" "$(verify_card "$card" "$sign_key")" "Verified OK"
-expect "a card changed in Firebase does not verify" "$(verify_card "${card/Tag the release/Wipe the disk}" "$sign_key")" "Verification Failure"
-expect "its node is written by this Mac" "$card" '"macId":"'"$MAC"'"'
-expect "with its program in the home folder as ~" "$card" '"program":"~/act/tag.sh"'
-expect "its folder" "$card" '"cwd":"~/act"'
-expect "and the script's whole text" "$card" 'notes=$OTTO_INPUT_NOTES'
-expect "it is pushed" "$(grep 'push skipped' daemon.log | grep -m1 -c '"kind":"action","id":"'"$a1"'"')" "1"
-expect "kept on the Mac, with its script's copy" "$(ls .config/otto/actions/ | grep -c -- "$a1")" "2"
-d1=$(echo "$card" | field digest)
-echo 'echo CHANGED AFTER' >> act/tag.sh
-cmd ca1 runAction '{"actionId":"'"$a1"'","digest":"0000","inputs":{"version":"2.4.0","notes":"Fixes"}}'
-expect "a run with another digest is refused" "$(result ca1)" 'its digest differs'
-cmd ca2 runAction '{"actionId":"'"$a1"'","digest":"'"$d1"'","inputs":{"version":"2.4.0"}}'
-expect "a run missing an input is refused" "$(result ca2)" 'no value for Notes'
-cmd ca3 runAction '{"actionId":"'"$a1"'","digest":"'"$d1"'","inputs":{"version":"2.4.0","notes":"Other"}}'
-expect "a choice not among its options is refused" "$(result ca3)" 'not one of its options'
-expect "the card stays open" "$(admin actions/$a1/state)" '"open"'
-cmd ca4 runAction '{"actionId":"'"$a1"'","digest":"'"$d1"'","inputs":{"version":"2.4.0","notes":"Fixes"}}' expired
-expect "an expired command runs nothing" "$(result ca4)" '"error":"expired","state":"rejected"'
-cmd ca5 runAction '{"actionId":"'"$a1"'","digest":"'"$d1"'","inputs":{"version":"2.4.0","notes":"Fixes"}}' tampered
-expect "nor one its signature does not cover" "$(result ca5)" 'the signature does not verify'
-cmd ca6 runAction '{"actionId":"'"$a1"'","digest":"'"$d1"'","inputs":{"version":"2.4.0","notes":"Fixes"}}'
-expect "the run the owner signed is taken" "$(result ca6)" '"state":"done"'
-expect "and runs to its end" "$(card_state $a1 done)" '"done"'
-out=$(admin actions/$a1/result)
-expect "with the input as its argument and in its environment" "$out" 'version=2.4.0 notes=Fixes card='"$a1"
-expect "on the fixed PATH" "$out" 'path=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin'
-expect "stderr with stdout" "$out" 'on stderr'
-expect "its exit code" "$out" '"exitCode":0'
-expect "the copy made with the card ran, not the file changed after" "$(echo "$out" | grep -c 'CHANGED AFTER')" "0"
-expect "Otto hears how it ended" "$(heard 'ran: done, exit 0')" "The card «Tag the release» ($a1) on "
-expect "as a notice that names the card" "$(admin relay/home-mac)" '"actionId":"'"$a1"'"'
-cp ca6.cmd ca6-again.cmd
-curl -s -o /dev/null -X PUT "$B/commands/$MAC/ca6.json?$NS&auth=$(tok stranger)" -d @ca6-again.cmd
-sleep 1
-expect "the same command written again runs nothing" "$(grep -c "actions: $a1 runs" daemon.log)" "1"
-cmd ca7 runAction '{"actionId":"'"$a1"'","digest":"'"$d1"'","inputs":{"version":"2.4.1","notes":"Fixes"}}'
-expect "a card runs once" "$(result ca7)" '"error":"the card is done"'
+relayed=$(admin relay/home-mac | python3 -c 'import json,sys; print(json.dumps(next(iter(json.load(sys.stdin).values())), ensure_ascii=False))')
+expect "openssl verifies a relay's signature with the key in /macs" "$(verify_relay "$relayed" "$sign_key")" "Verified OK"
+expect "a relay changed in Firebase does not verify" "$(verify_relay "${relayed/\"kind\": \"/\"kind\": \"x}" "$sign_key")" "Verification Failure"
 
-a2=$(echo '{"title":"Disk","purpose":"How full.","program":"df","args":["-h","/"]}' > card2.json; $BIN action post card2.json | field actionId)
-cmd ca8 declineAction '{"actionId":"'"$a2"'"}'
-expect "a card is declined" "$(result ca8)" '"state":"done"'
-expect "and closed" "$(card_state $a2 declined)" '"declined"'
-expect "Otto hears it" "$(heard "declined the card «Disk» ($a2)")" "The owner declined"
-d2=$(admin actions/$a2/digest | tr -d '"')
-cmd ca9 runAction '{"actionId":"'"$a2"'","digest":"'"$d2"'"}'
-expect "a declined card does not run" "$(result ca9)" '"error":"the card is declined"'
-a3=$(echo '{"title":"Soon gone","purpose":"Expires.","program":"true","minutes":1}' > card3.json; $BIN action post card3.json | field actionId)
-expect "a card not run in its time expires" "$(card_state $a3 expired 60)" '"expired"'
-expect "saying so" "$(admin actions/$a3/result/error)" 'not run within its 1 minute'
-expect "Otto hears that too" "$(heard "($a3)")" "expired: the owner did not run it"
-cmd ca10 runAction '{"actionId":"'"$a3"'","digest":"x"}'
-expect "an expired card does not run" "$(result ca10)" '"error":"the card is expired"'
-a4=$(echo '{"title":"Exits 3","purpose":"Fails.","program":"/bin/sh","args":["-c","echo half; exit 3"]}' > card4.json; $BIN action post card4.json | field actionId)
-cmd ca11 runAction '{"actionId":"'"$a4"'","digest":"'"$(admin actions/$a4/digest | tr -d '"')"'"}'
-expect "a card that exits non-zero has failed" "$(card_state $a4 failed)" '"failed"'
-expect "with its exit code and output" "$(admin actions/$a4/result)" '"exitCode":3'
-expect "Otto hears its output" "$(heard "($a4)")" "half"
-
-# A card for another Mac goes there through /relay; this Mac makes the cards relayed to it, or tells Otto why not.
-sent=$(tool action_request '{"title":"Clear the cache","purpose":"Disk is full.","program":"rm","args":["-rf","~/.gradle/caches"],"mac":"Desk Mac","taskId":"t-act"}')
-expect "a card for another Mac is relayed" "$sent" "sent to Desk Mac"
-expect "as an action relay, with its id" "$(admin relay/here)" '"kind":"action"'
-expect "carrying the card's id" "$(admin relay/here)" '"actionId":"'"$(echo "$sent" | field actionId)"'"'
-relay_in act-in '{"kind":"action","fromMacId":"home-mac","fromMac":"Otto Mac","text":"{\"title\":\"From Otto\",\"purpose\":\"Relayed.\",\"program\":\"true\"}","taskId":"t-act","actionId":"-Relayed0000000000001","createdAt":'"$now"'}'
-expect "this Mac makes a card relayed to it" "$(card_state -Relayed0000000000001 open)" '"open"'
-expect "under the id Otto's Mac gave it, in the task" "$(admin actions/-Relayed0000000000001/taskId)" '"t-act"'
-relay_in act-bad '{"kind":"action","fromMacId":"home-mac","fromMac":"Otto Mac","text":"{\"title\":\"Bad\",\"purpose\":\"Relayed.\",\"program\":\"no-such-tool\"}","taskId":"t-act","actionId":"-Relayed0000000000002","createdAt":'"$now"'}'
-expect "one it cannot make, Otto hears why" "$(heard 'was not made on')" "no program no-such-tool"
-expect "in a notice naming the card" "$(admin relay/home-mac)" '"actionId":"-Relayed0000000000002"'
-cmd ca12 declineAction '{"actionId":"-Relayed0000000000001"}'
-expect "the relayed card is declined like any" "$(card_state -Relayed0000000000001 declined)" '"declined"'
-expect "the Mac a card is relayed to signs it" "$(verify_card "$(admin actions/-Relayed0000000000001)" "$sign_key")" "Verified OK"
-
-# New keys: in /macs at once, new cards signed with them; a card signed before still verifies with the old key, but
-# a phone that pinned the old one sees another kid on the new cards — and pairs again.
+# New keys: in /macs at once; what was signed before verifies with the old key alone.
 rotated=$($BIN seal rotate --yes)
 kid2=$(admin macs/$MAC/keys/kid | tr -d '"')
 expect "otto seal rotate makes new keys" "$rotated" "New keys. This Mac's keys — kid $kid2"
 expect "with a new kid" "$([ -n "$kid2" ] && [ "$kid2" != "$kid" ] && echo new)" "new"
 expect "and says every phone pairs again" "$rotated" "Pair every phone here again"
-expect "a card signed before still verifies with the old key" "$(verify_card "$(admin actions/$a1)" "$sign_key")" "Verified OK"
-a8=$(echo '{"title":"After the rotation","purpose":"Signed anew.","program":"true"}' > card8.json; $BIN action post card8.json | field actionId)
-expect "a new card carries the new kid" "$(admin actions/$a8/kid)" "\"$kid2\""
-expect "and verifies with the new key only" "$(verify_card "$(admin actions/$a8)" "$(admin macs/$MAC/keys/sign)") / $(verify_card "$(admin actions/$a8)" "$sign_key")" "Verified OK / Verification Failure"
-cmd ca13 declineAction '{"actionId":"'"$a8"'"}'
-card_state $a8 declined > /dev/null
+expect "a relay signed before verifies with the old key only" "$(verify_relay "$relayed" "$sign_key") / $(verify_relay "$relayed" "$(admin macs/$MAC/keys/sign)")" "Verified OK / Verification Failure"
 kid=$kid2
-
-refused() { echo "$1" > bad.json; $BIN action post bad.json 2>&1; }
-expect "a password input is refused" "$(refused '{"title":"T","purpose":"P","program":"true","inputs":[{"id":"pw","label":"GitLab password","kind":"text"}]}')" "reads like a secret"
-expect "a secret input is refused" "$(refused '{"title":"T","purpose":"P","program":"true","inputs":[{"id":"s","label":"S","kind":"secret"}]}')" "the sealed input"
-expect "a folder under ~/Documents is refused" "$(refused '{"title":"T","purpose":"P","program":"true","cwd":"~/Documents"}')" "under ~/Documents"
-expect "a program that is not there is refused" "$(refused '{"title":"T","purpose":"P","program":"no-such-tool"}')" "no program no-such-tool"
-for n in 1 2 3 4; do refused '{"title":"Open '"$n"'","purpose":"P","program":"true"}' > /dev/null; done
-expect "five cards may be open" "$(refused '{"title":"Open 5","purpose":"P","program":"true"}')" '"state":"open"'
-expect "a sixth is refused" "$(refused '{"title":"Open 6","purpose":"P","program":"true"}')" "5 cards are open on"
 
 # A session the phone starts gets the same MCP protection as a worker: the project's servers nobody approved off.
 cmd c40 newSession '{"alias":"ci","cwd":"'"$WORK/proj"'","text":"Look here."}'
@@ -1320,7 +1210,7 @@ for line in f:
 PY
 watched() { grep -q "$1" watch.out; }
 expect "a watcher sees the resources node first" "$(until_ok 10 watched '"node":"resources"'; grep '"node":"resources"' watch.out | head -1)" '"node":"resources","value":'
-expect "and every other node" "$(for n in macs assistant tasks asks actions live limits; do grep -q "\"node\":\"$n\"" watch.out && printf 1; done)" "1111111"
+expect "and every other node" "$(for n in macs assistant tasks asks live limits; do grep -q "\"node\":\"$n\"" watch.out && printf 1; done)" "111111"
 now=$(python3 -c 'import time; print(int(time.time()*1000))')
 admin_put asks/deskA '{"kind":"permission","macId":"'"$MAC"'","sessionId":"s-desk","title":"Bash","text":"ls","options":[{"id":"allow","label":"Allow"},{"id":"deny","label":"Deny"}],"newField":7,"createdAt":'"$now"',"expiresAt":'"$((now + 600000))"'}'
 ask_seen() { grep '"node":"asks"' watch.out | tail -1 | grep -q "$1"; }
@@ -1391,8 +1281,6 @@ stop; start_as otto-a
 expect "the signed build is refused them, at once" "$(admin macs/$MAC/keys)" "null"
 expect "and says why" "$(grep -m1 'keys: none' daemon-signing.log)" "the Keychain does not give this build of otto its keys"
 expect "otto seal show says it too" "$(./otto-a seal show 2>&1)" "otto signing setup"
-unsigned=$(./otto-a action post card8.json | field actionId)
-expect "its cards go unsigned" "$(admin actions/$unsigned/kid) $(admin actions/$unsigned/signature)" "null null"
 rotated=$(./otto-a seal rotate --yes 2>&1)
 k2=$(admin macs/$MAC/keys/kid | tr -d '"')
 expect "otto seal rotate replaces the refused keys" "$rotated" "New keys. This Mac's keys — kid $k2"

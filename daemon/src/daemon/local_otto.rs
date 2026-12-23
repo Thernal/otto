@@ -36,8 +36,7 @@ pub const SESSION_READS: [&str; 5] = ["history", "tts", "peek", "screenWatch", "
 pub fn refused_tool(tool: &str, args: &Value, here: impl Fn(&str) -> bool) -> Option<String> {
     let elsewhere = args.get("mac").and_then(Value::as_str).filter(|mac| !mac.trim().is_empty() && !here(mac));
     let why = match tool {
-        // Cards and agreements live in the database, and a report goes to another computer.
-        "action_request" => "an action card goes through the database to the phone",
+        // Agreements live in the database, and a report goes to another computer.
         "agreement_set" => "agreements are kept in the database, between the managers",
         "relay_report" => "a report goes to another computer",
         "worker_start" | "agent_route" | "agent_open" | "agent_move" if elsewhere.is_some() => "another computer is the home Otto's to reach",
@@ -201,7 +200,6 @@ mod tests {
     #[test]
     fn a_local_otto_s_tools_stay_on_its_mac() {
         let here = |mac: &str| mac == "Work";
-        assert!(refused_tool("action_request", &json!({}), here).is_some());
         assert!(refused_tool("relay_report", &json!({ "mac": "Work" }), here).is_some());
         assert!(refused_tool("agreement_set", &json!({}), here).is_some());
         assert!(refused_tool("worker_start", &json!({ "mac": "Home" }), here).is_some());

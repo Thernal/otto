@@ -63,11 +63,6 @@ impl Daemon {
                 }
                 Ok(json!({ "taskId": id }))
             }
-            "action_request" => {
-                let request = serde_json::from_value(args.clone()).context("an action card: `title`, `purpose`, `program`, …")?;
-                self.request_action(request).await
-            }
-            "action_status" => self.action_status(needed("actionId")?).await,
             "task_update" => {
                 let state = match text("state") {
                     Some(state) => Some(serde_json::from_value::<TaskState>(json!(state)).context("`state`: queued, running, waiting, done or failed")?),

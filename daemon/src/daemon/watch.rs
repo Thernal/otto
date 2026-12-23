@@ -1,8 +1,7 @@
 //! The desktop app's older feed and its one write. `watch` streams the nodes the phone reads (`macs`, `assistant`,
-//! `tasks`, `asks`, `actions`, `live`, `limits`, `resources`) — each as one JSON value, put together from the local
+//! `tasks`, `asks`, `live`, `limits`, `resources`) — each as one JSON value, put together from the local
 //! store (`state.rs`), so it opens no Firebase listener of its own; a change reaches the watcher 250 ms after it,
-//! once for a burst. `answer` is the desktop's one write: an ask's answer, with this Mac's `macId`. Run and decline
-//! of cards stay the phone's.
+//! once for a burst. `answer` is the desktop's one write: an ask's answer, with this Mac's `macId`.
 
 use super::Daemon;
 use super::state::{Item, Msg};
@@ -16,7 +15,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 /// The nodes a watcher gets.
-pub const NODES: [&str; 8] = ["macs", "assistant", "tasks", "asks", "actions", "live", "limits", "resources"];
+pub const NODES: [&str; 7] = ["macs", "assistant", "tasks", "asks", "live", "limits", "resources"];
 const DEBOUNCE: Duration = Duration::from_millis(250);
 
 /// A node as the database holds it, put together from the store's items of its topic; null when there are none.

@@ -210,12 +210,6 @@ enum Command {
         #[arg(last = true)]
         command: Vec<String>,
     },
-    /// Action cards: `post <card.json>` puts one on the phone as Otto would (`action_request`'s arguments), `status
-    /// <actionId>` shows one.
-    Action {
-        action: String,
-        target: String,
-    },
     /// APKs from App Distribution: `install <release>` onto a leased emulator (or `--serial`).
     Apk {
         action: String,
@@ -262,7 +256,7 @@ enum Command {
     /// The owner's other computers and whether this one does what they relay to it; with the kid another prints
     /// (`otto seal show` there), trusts it.
     Trust { kid: Option<String> },
-    /// This Mac's keys, which sign its cards and which the phone pins when it pairs here: `show` prints their key id
+    /// This Mac's keys, which sign its relays and which the phone pins when it pairs here: `show` prints their key id
     /// (kid) and public halves; `rotate` makes new ones, after which every phone must pair here again.
     Seal {
         action: String,
@@ -356,7 +350,6 @@ async fn main() -> ExitCode {
             Ok(code) => return code,
             Err(error) => Err(error),
         },
-        Command::Action { action, target } => otto::action(action, target).await,
         Command::Apk { action, release, serial } => match action.as_str() {
             "install" => apk::install(release, serial).await,
             action => Err(anyhow::anyhow!("no action {action}: install")),

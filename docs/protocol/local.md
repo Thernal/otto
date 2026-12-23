@@ -11,7 +11,7 @@ phone reads Firebase. A desktop with no daemon on its computer is a remote clien
 
 `watch`, the older socket stream the desktop used, **is going**: it stays for desktop builds from before this link and is removed
 once the installed desktop uses `subscribe` (step L5). Nothing new is built on it. It sends its nodes (`macs`, `assistant`,
-`tasks`, `asks`, `actions`, `live`, `limits`, `resources`), each whole, from the daemon's local store — every one at once (`null`
+`tasks`, `asks`, `live`, `limits`, `resources`), each whole, from the daemon's local store — every one at once (`null`
 when the store holds nothing of it), then each again 250 ms after it changes — and opens no Firebase stream of its own.
 Its `assistant` is one node still: this computer's Otto, else the one changed last.
 
@@ -107,12 +107,11 @@ own. The daemon logs the number of open streams every 10 minutes.
 | `live` | `sessionId` | the computer running it | `/live/{macId}/{sessionId}` |
 | `asks` | `askId` | the computer the session runs on | `/asks/{askId}` |
 | `assistant` | `assistant` (one item per computer with an Otto) | that computer | `/assistant/{macId}`; the desktop shows the item of its own `macId` when there is one |
-| `chat` | the message's id (`<ms>-<counter>`) | where Otto runs | one chat entry, as `ottoHistory` returns it: `{ id, role, text, taskId?, aboutTaskId?, profile?, source?, actionId?, file?, replyTo?, say?, at }` |
+| `chat` | the message's id (`<ms>-<counter>`) | where Otto runs | one chat entry, as `ottoHistory` returns it: `{ id, role, text, taskId?, aboutTaskId?, profile?, source?, file?, replyTo?, say?, at }` |
 | `limits` | `accountId` | `null` | `/limits/{accountId}` |
 | `resources` | the `macId` | that computer | `/resources/{macId}` |
 | `macs` | the `macId` | that computer | `/macs/{macId}` |
 | `devices` | `deviceId` | `null` | `/devices/{deviceId}` |
-| `actions` | `actionId` | the computer it runs on | `/actions/{actionId}` |
 | `load` | the `macId` | that computer | `/load/{macId}` |
 | `archive` | `sessionId` | the computer that ran it | `/archive/{macId}/{sessionId}` |
 | `events` | the `macId` | that computer | `/events/{macId}` |
@@ -210,7 +209,7 @@ With no such connection the agent is told that no window is open. A daemon older
    (`transcribe`, `deviceAdd`, a `tell` with `uploadIds`) is `failed` — and pushes a `result` relay back.
 3. The socket reply is that result, as for a local command: `done` with the output or the same line (`sent`, `watching`, …),
    or `error`. It comes within the command's wait: 8 s for `screenWatch`, 150 s for `netbirdLogin`, 210 s for `switchAlias`,
-   90 s for `newSession`, `agentClear`, `agentClose`, `tts`, `runAction` and `addTodo`, 30 s for the rest. The desktop waits at least
+   90 s for `newSession`, `agentClear`, `agentClose`, `tts` and `addTodo`, 30 s for the rest. The desktop waits at least
    that long for the line.
 
 - **Nothing is queued.** A computer that is unknown or offline (unseen for 11 minutes) gets nothing, and without the net the
@@ -235,7 +234,7 @@ happened. A failed Firebase write is retried and never holds the local stream: t
 ### With no Firebase
 
 A computer with no service account's key works alone. Its daemon keeps the database in memory, empty at each start, and
-the link is the same in every line: `live`, `asks`, `actions`, `limits` and the rest are there, commands run, a permission is
+the link is the same in every line: `live`, `asks`, `limits` and the rest are there, commands run, a permission is
 answered from the desktop. No phone can be paired, and no other computer is seen. Anywhere, an ask is opened when someone can see it:
 a phone is paired, a desktop subscribes to `asks`, or the session's own terminal shows it too.
 

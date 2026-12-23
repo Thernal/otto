@@ -15,7 +15,7 @@ One binary, `otto`:
 | `otto mcp` | An MCP server on stdio, registered in every alias: `notify` sends the phone a note from the session that calls it, `attach_file` hands the owner a file as `otto attach` does, `tab_list`, `tab_rename`, `tab_focus` and `tab_close` see and arrange the tabs agents are shown in (`docs/protocol` → Tabs) (`speak` comes with voice). Questions need no tool: Claude's `AskUserQuestion` reaches the phone through `PermissionRequest`. A client of the daemon. |
 | `otto install [--dry-run]` | Writes and starts the daemon's LaunchAgent (`io.thernal.otto.daemon`, log `~/Library/Logs/otto/daemon.log`) and adds otto's hooks, status line and permission for its MCP tools (`mcp__otto`) to every account's `settings.json` — other keys and hooks untouched, a status line of your own kept, the first original kept as `settings.json.otto-backup` — and registers `otto mcp` in every alias with `claude mcp add-json --scope user`; Otto's skills in every alias come forward with the binary, through skill-manager (Otto's skills, below). First it signs the installed `otto` with this Mac's local code-signing identity (`otto signing`), so the Keychain and macOS privacy keep trusting every build; without one it warns and leaves `otto` signed ad hoc. Run again after every update; `otto uninstall` takes it all out. |
 | `otto signing use ["<name>"\|local]\|keys\|setup\|status\|sign [binary]` | The identity `otto install` signs `otto` with, so every build has one designated requirement instead of `cargo install`'s ad-hoc one, new each build: the Keychain gives this Mac's keys to the next build with no dialog, and macOS's Desktop and Documents grants keep matching it. `use "<name>"` chooses an Apple-issued identity — Apple Development, free from an Apple ID in Xcode — kept in `~/.config/otto/signing.json` with its team, and signs this `otto` with `identifier "io.thernal.otto" and anchor apple generic and … certificate leaf[subject.OU] = <team>`: the Keychain files the keys under the team, so a rebuild, and a build signed after the certificate is renewed, reads them. `use` alone lists the identities; `use local` goes back to the local one. `keys` reads this Mac's keys once with the Keychain's dialog allowed: Always Allow there lets every `otto` signed so have them. `setup` makes «Otto local code signing» instead, a self-signed certificate and its key in the login keychain (it asks for the login keychain's password, typed to `security`, never to otto) — but the Keychain files keys a self-signed build made under that build's code hash, so a rebuild is refused them. `status` shows how `otto` is signed; `sign` signs it as `install` does. |
-| `otto seal show\|rotate [--yes]` | This Mac's keys (`docs/protocol` → A Mac's keys): a seal and a sign P-256 key pair, made by the daemon at its first start, their private halves in the login Keychain (`io.thernal.otto.keys`, account the Mac's id; never a file), their public halves and `kid` in `/macs` and every pairing. They sign every card this Mac makes. `show` prints the `kid` and the public keys, or why the daemon has none — the Keychain refuses keys to an `otto` not signed like the one that made them, and the daemon then runs without them rather than make new ones over the old; `rotate` makes new ones, after which every phone must pair here again. |
+| `otto seal show\|rotate [--yes]` | This Mac's keys (`docs/protocol` → A Mac's keys): a seal and a sign P-256 key pair, made by the daemon at its first start, their private halves in the login Keychain (`io.thernal.otto.keys`, account the Mac's id; never a file), their public halves and `kid` in `/macs` and every pairing. They sign every relay this Mac sends to your other computers. `show` prints the `kid` and the public keys, or why the daemon has none — the Keychain refuses keys to an `otto` not signed like the one that made them, and the daemon then runs without them rather than make new ones over the old; `rotate` makes new ones, after which every phone must pair here again. |
 | `otto pair [--new-owner]` | Shows a QR the app scans to pair a phone (the desktop app opens the same pairing over the socket's op `pair`, answered as JSON `{ code, kid?, url, expiresAt }`, and draws the QR itself); the first phone's Google account becomes the owner. The QR carries this Mac's `kid`, so the phone pins its keys from what this screen shows; a phone paired already pairs again to pin them. |
 | `otto update [--yes]` | Lists the commits the clone's `main` has past this build and, once you say yes, brings the clone forward, builds and installs it (Update, below). It refuses a clone on another branch or with changes not committed. |
 | `otto devices`, `otto unpair <id>` | The paired devices. |
@@ -50,7 +50,7 @@ cargo build --release      # target/release/otto
 cargo test                 # the protocol types against ../docs/protocol/fixtures, and the rest
 firebase/test/test-rules.sh   # database rules in the emulator, Java 21+
 firebase/test/test-alone.sh   # the daemon with no Firebase and no network, as on a new computer
-firebase/test/test-daemon.sh  # the daemon against the emulator: pairing, hooks, asks, failures, outages, live, limits, commands, workers, cards, files, keys, signing (throwaway keychains)
+firebase/test/test-daemon.sh  # the daemon against the emulator: pairing, hooks, asks, failures, outages, live, limits, commands, workers, files, keys, signing (throwaway keychains)
 ```
 
 | Path | What |
@@ -62,7 +62,7 @@ firebase/test/test-daemon.sh  # the daemon against the emulator: pairing, hooks,
 | `src/tmux.rs` | the pane a session runs in, typed into to go on with it |
 | `src/install.rs` | the LaunchAgent and the hooks in the aliases' settings |
 | `src/signing.rs` | the code-signing identity `install` signs `otto` with: a chosen Apple-issued one, or the local one |
-| `src/daemon/seal.rs` | this Mac's keys: the Keychain item, the `kid`, a card's signature |
+| `src/daemon/seal.rs` | this Mac's keys: the Keychain item, the `kid`, what it signs |
 | `src/firebase/` | Firebase over REST: the service account's token, the database and its event stream, FCM |
 | `src/protocol.rs` | the database nodes and the push payload, as `../docs/protocol` defines them |
 | `firebase/` | the database rules, deployed with `firebase deploy --only database`, and their test cases |
@@ -91,7 +91,7 @@ too, still reaches the home Otto, and so do the daemon's notices and the home Ot
 session here is as on a Mac with no Otto: its asks, questions and stops go to the phone.
 
 **Notifications at a glance** (`src/daemon/glance.rs`). The app is Otto, so no push says «Otto»: its title is where it is
-from — an agent's `Project/part`, a task's title, a card's title, a computer's name — and its body a short status
+from — an agent's `Project/part`, a task's title, a computer's name — and its body a short status
 (`Finished`, `Needs you`, `Asks permission`, `Failed: rate limit`, `Stuck at a menu`), what the status is about in its
 `detail`, which the phone shows when the notification is opened out. Otto's answer and an agent's note have no status:
 their words are the body.
@@ -258,7 +258,7 @@ question, a failure, a permission ask, a worker held at start or silent wake Ott
 `eventWindowSeconds` and goes as one message.
 
 **What the owner's chat shows.** A task done (the daemon's ✓ line, or the report when Otto decides it), a question or a
-wait, a failure, a card, and Otto's own answers. A worker's plain turn end (`working`, or no report), a start, an end,
+wait, a failure, a file, and Otto's own answers. A worker's plain turn end (`working`, or no report), a start, an end,
 a passing error are Otto's alone: their text stays in the task's thread of the archive as a `quiet` entry, which
 the chat stream and the main chat's history never get; the phone gets it in the task's thread (`quiet: true` on its
 inbox message, never pushed). A turn of Otto's that answers only `-` makes no
@@ -270,7 +270,7 @@ front of them: while they are in the chat they wrote in — until 2 minutes afte
 the turn's answers, a `task_post` or a file Otto hands meanwhile, and the handoff after it are delivered without a
 push (daemon.log: `the answer not pushed`); a turn that takes longer is pushed, as they may be gone. An answer to an
 event (a worker finished, asks, waits, failed) is always pushed, also when an owner's message came into its turn; so
-are failures, asks, action cards, the daemon's ✓ line and a file another session hands over.
+are failures, asks, the daemon's ✓ line and a file another session hands over.
 
 **Where a push lands.** Every push that has somewhere to go carries a `route` — an agent's chat at its point, or Otto's chat — and `quiet` when an agent is done or Otto is ready in the background (`../docs/protocol` → Push; `daemon/route.rs`). An agent that is no task's worker and stays stuck at a menu is pushed once per menu, once nobody is at the computer.
 
@@ -435,8 +435,7 @@ Every computer — macOS, Linux or Windows — whose Claude Code sessions should
 
 6. **Pair the phone**: `otto pair` shows a QR; the app scans it after Google sign-in. The first phone's account
    becomes the owner. Every Mac on the Firebase project sends to a phone paired at one of them, but **a Mac obeys only
-   the phones paired at it**, and the phone trusts only the cards of a Mac it paired at, whose QR carries the `kid` of its
-   keys: pair at each Mac (the app's "Pair again"). Two Macs do each other's work once each trusts the other: `otto seal
+   the phones paired at it**, and the phone pins the keys of a Mac it paired at, whose QR carries their `kid`: pair at each Mac (the app's "Pair again"). Two Macs do each other's work once each trusts the other: `otto seal
    show` there, `otto trust <kid>` here, and the same the other way (`~/.config/otto/trusted.json`).
 
 7. **Check it**: `otto macs` lists this Mac, `otto devices` the phone, `otto notify "test"` reaches it,
@@ -461,7 +460,7 @@ Everything above holds, with these differences:
   enable-linger $USER`. Without systemd `otto install` stops with the reason; run `otto daemon` yourself.
 - **Keys** (the seal and sign keys, `otto seal`): the Secret Service — GNOME Keyring or KWallet — through libsecret's
   `secret-tool` (`libsecret-tools`), one item `io.thernal.otto.keys` under the `macId`. With no `secret-tool`, no D-Bus
-  session or a locked keyring the daemon has no keys and says why in `otto seal show` and `/macs`; cards go unsigned until
+  session or a locked keyring the daemon has no keys and says why in `otto seal show` and `/macs`; it relays nothing until
   it has them. There is no signing step: `otto signing` is the Mac's, and `otto install` skips it.
 - **Idle** (a session you are away from notifies the phone): `xprintidle` or GNOME's idle monitor with a display; with no
   display (`DISPLAY`, `WAYLAND_DISPLAY`) nobody is at the computer — away for as long as it runs.

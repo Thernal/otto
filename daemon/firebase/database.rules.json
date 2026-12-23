@@ -88,9 +88,6 @@
     "tasks": {
       ".read": "auth != null && root.child('owner').val() === auth.uid"
     },
-    "actions": {
-      ".read": "auth != null && root.child('owner').val() === auth.uid"
-    },
     "files": {
       ".read": "auth != null && root.child('owner').val() === auth.uid",
       "$fileId": {
@@ -117,7 +114,7 @@
           "args": {
             ".validate": "newData.hasChildren()",
             "$k": {
-              ".validate": "$k.matches(/^[A-Za-z]{1,32}$/) && ((newData.isString() && newData.val().length <= 65536) || newData.isNumber() || newData.isBoolean() || (($k === 'inputs' || $k === 'answers') && newData.hasChildren()))",
+              ".validate": "$k.matches(/^[A-Za-z]{1,32}$/) && ((newData.isString() && newData.val().length <= 65536) || newData.isNumber() || newData.isBoolean() || ($k === 'answers' && newData.hasChildren()))",
               "$j": { ".validate": "(newData.isString() && newData.val().length <= 65536) || newData.isNumber() || newData.isBoolean()" }
             }
           },

@@ -66,10 +66,6 @@ req "owner delete a computer's assistant" 401 DELETE /assistant/m1 $OWN
 req "other read tasks" 401 GET /tasks $OTH
 req "owner read tasks" 200 GET /tasks $OWN
 req "owner write tasks" 401 PUT /tasks/t1 $OWN '{"title":"x"}'
-req "other read actions" 401 GET /actions $OTH
-req "owner read actions" 200 GET /actions $OWN
-req "owner write an action" 401 PUT /actions/a1 $OWN '{"state":"done"}'
-req "owner run an action by its node" 401 PATCH /actions/a1 $OWN '{"state":"running"}'
 req "owner read relay" 401 GET /relay $OWN
 req "owner write relay" 401 PUT /relay/m1/r1 $OWN '{"text":"x"}'
 req "owner read root" 401 GET "/" $OWN
@@ -257,15 +253,13 @@ req "claim with a field of its own" 401 PUT /pairing/p4/claim $NEW "$(CLM '"extr
 req "claim with an oversized model" 401 PUT /pairing/p4/claim $NEW "$(CLM "\"model\":\"$BIG\",")"
 req "claim as the app writes it" 200 PUT /pairing/p4/claim $NEW "$(CLM '"named":"default","model":"Pixel 9",' | sed "s/\"claimedAt\":$NOW/\"claimedAt\":{\".sv\":\"timestamp\"}/")"
 # Commands, recordings and uploads hold what the app and the daemon write, and nothing else.
-CM() { echo "{\"macId\":\"m1\",\"deviceId\":\"d1\",\"name\":\"runAction\",\"args\":$1,\"issuedAt\":$NOW,\"expiresAt\":$((NOW+300000)),\"signature\":\"sig\"$2}"; }
-req "command with inputs" 200 PUT /commands/m1/s1 $OWN "$(CM '{"actionId":"a","digest":"d","inputs":{"branch":"main"}}')"
+CM() { echo "{\"macId\":\"m1\",\"deviceId\":\"d1\",\"name\":\"askAnswer\",\"args\":$1,\"issuedAt\":$NOW,\"expiresAt\":$((NOW+300000)),\"signature\":\"sig\"$2}"; }
 req "command with an ask's answers" 200 PUT /commands/m1/s1a $OWN "$(CM '{"askId":"a","answers":["Only the branch","dev, prod"]}')"
 req "command with answers nested twice" 401 PUT /commands/m1/s1b $OWN "$(CM '{"answers":[{"a":"b"}]}')"
 req "command with a number argument" 200 PUT /commands/m1/s2 $OWN "$(CM '{"limit":30}')"
 req "command with a field of its own" 401 PUT /commands/m1/s3 $OWN "$(CM '{"a":"b"}' ',"extra":"x"')"
 req "command with arguments that are a string" 401 PUT /commands/m1/s4 $OWN "$(CM '"x"')"
 req "command with a nested argument" 401 PUT /commands/m1/s5 $OWN "$(CM '{"text":{"a":"b"}}')"
-req "command with inputs nested twice" 401 PUT /commands/m1/s6 $OWN "$(CM '{"inputs":{"a":{"b":"c"}}}')"
 req "command with an odd argument name" 401 PUT /commands/m1/s7 $OWN "$(CM "{\"$(head -c 33 /dev/zero | tr '\0' 'k')\":\"v\"}")"
 req "command with an oversized signature" 401 PUT /commands/m1/s8 $OWN "$(CM '{"a":"b"}' | sed "s/\"sig\"/\"$(head -c 513 /dev/zero | tr '\0' 's')\"/")"
 req "recording with a field of its own" 401 PUT /audio/m1/s1 $OWN "$(AUD d1 audio/mp4 AAAA 41000 | sed "s/\"createdAt\":$NOW/\"createdAt\":$(python3 -c 'import time;print(int(time.time()*1000))'),\"extra\":\"x\"/")"

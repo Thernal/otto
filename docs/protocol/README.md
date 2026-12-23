@@ -45,7 +45,6 @@ of every node: `fixtures/` (see `../README.md`).
 /results/{commandId}             the command's progress and output                daemon; deleted by the phone
 /assistant/{macId}               that computer's Otto: its state                       that computer's daemon
 /tasks/{taskId}                  a task an Otto runs, with its workers, overwritten    that Otto's daemon
-/actions/{actionId}              a card Otto asks the owner to run on a computer      that computer's daemon
 /files/{fileId}                  computer → phone: a file handed to the owner          that computer's daemon; deleted by the phone that took it
 /fileData/{fileId}/{index}       that file's bytes, base64, in chunks             that computer's daemon; deleted with its file
 /relay/{macId}/{relayId}         one computer's daemon to another's                    daemons only; deleted by the reader
@@ -114,7 +113,7 @@ word twice, none in both):
 ## A computer's keys
 
 Each daemon has two P-256 key pairs of its own: **seal**, whose public half the phone seals a secret input to (the
-sealed input, to come), and **sign**, which signs every action card the computer makes. The daemon makes them the first
+sealed input, to come), and **sign**, which signs every relay the computer sends (`/relay`). The daemon makes them the first
 time it starts and keeps their private halves in the login Keychain — one generic-password item, service
 `io.thernal.otto.keys`, account the `macId`, holding the two 32-byte scalars — never in a file. The Keychain gives
 the item without a dialog only to the build of `otto` that made it, or to one its access and partition lists name:
@@ -123,7 +122,7 @@ the item without a dialog only to the build of `otto` that made it, or to one it
 and a build signed after the certificate is renewed, still reads them. (A self-signed identity, `otto signing setup`,
 is not enough: the Keychain partitions what such a build made by its code hash.) A daemon the Keychain refuses —
 `otto` signed ad hoc by `cargo install` and rebuilt since — never shows a dialog and never makes new keys over the
-old: it runs without keys, its cards unsigned, and `otto seal show` says why.
+old: it runs without keys, relays nothing, and `otto seal show` says why.
 
 Their public halves, `keys` = `{ kid, seal, sign }`:
 
@@ -137,13 +136,13 @@ Firebase alone**: it pins a computer's keys only when it pairs at that computer,
 `/macs` lets the phone see that a computer's keys changed; it never changes a pin.
 
 `otto seal show` prints this computer's `kid` and public keys, to compare with the `kid` the phone shows; `otto seal
-rotate` makes a new pair. Then the phones' pins no longer match: the computer's new cards ask for pairing again until
-each phone pairs at that computer again. A phone paired before the computer had keys has no pin, and the same holds for it.
+rotate` makes a new pair. Then the phones' pins no longer match until
+each phone pairs at that computer again, and the owner's other computers take nothing from it until it is trusted there
+again (Trust). A phone paired before the computer had keys has no pin.
 
 The fixtures' keys are test keys, never a computer's: their private scalars are the SHA-256 of `otto test seal key` and
 of `otto test sign key` (UTF-8). `macs/home.json` holds their public halves and `kid` for the fixtures' `macId`
-`q7ZpX2mN4vB8kT1w`, and the signed cards in `actions/` verify with its `sign` key — RFC 6979 makes each signature
-the same every time it is made. The relays in `relay/` verify with it too.
+`q7ZpX2mN4vB8kT1w`, and the relays in `relay/` verify with its `sign` key.
 
 ## Trust
 
@@ -187,7 +186,7 @@ ask's text among it — and read everything but sealed inputs. `SECURITY.md` say
 5. **The pin.** Once its pairing is `paired`, the phone reads `keys` from it, computes their `kid` with the
    pairing's `macId` (A computer's keys) and pins them for that `macId` only when it equals the QR's `kid`. A QR with no
    `kid`, a pairing with no `keys`, or a `kid` that differs pins nothing: the phone is paired all the same, but that
-   computer's cards stay unverified and the phone says so. As the `kid` covers the `macId`, a pairing whose keys or
+   computer's keys stay unpinned and the phone says so. As the `kid` covers the `macId`, a pairing whose keys or
    `macId` were changed in Firebase fails the same check.
 
 The owner's phone pairs at every computer it is to command, and may pair again at any time — that is how it pins a
@@ -263,7 +262,6 @@ The daemon writes each message to every paired device's inbox; one device's fail
 | `failure` | object? | `kind: failure`: `{ error, detail? }` — `error` is Claude Code's (`rate_limit`, `overloaded`, `server_error`, `unknown`, …) |
 | `messageId`, `role`, `taskId` | string? | `kind: otto` only — The chat, below |
 | `aboutTaskId` | string? | `kind: otto`: the task the message is about, also for one in the main chat — the phone marks such a message with the task; `taskId` stays the thread |
-| `actionId` | string? | `kind: otto`: the action card the message stands for — Action cards |
 | `file` | object? | `kind: otto`: the file the message hands the owner — `{ fileId, name, mime, size, title?, path? }`, `/files` below |
 | `replyTo` | object? | `kind: otto`, `role: owner`: the message it answers — The chat → Replies |
 | `say` | object? | `kind: otto`: the message as a title with its description — The manager → What Otto says |
@@ -501,12 +499,10 @@ not reach the server in 15 s is withdrawn the same way, the delete queued after 
 
 `newSession`, `agentStart` and `netbirdLogin` start something on the computer or sign it in: the phone runs them only after its owner
 confirms with biometrics or the screen lock (a phone with neither runs them as before). The daemon cannot tell; it is
-the phone's guard against someone else holding it unlocked. `runAction` asks nothing per run — the owner read the card
-and pressed Run — but is sent only from a phone with a secure lock screen (the keys a phone keeps in its keystore need
-one); on a phone without one the card says so instead of Run.
+the phone's guard against someone else holding it unlocked.
 
-`args` are strings, except `runAction`'s `inputs`, an object of strings, and `askAnswer`'s `answers`, a list of them; the
-signed text holds them nested, keys sorted at every level.
+`args` are strings, except `askAnswer`'s `answers`, a list of them; the signed text holds it nested, keys sorted at every
+level.
 
 | `name` | `args` | Does | `output` |
 |---|---|---|---|
@@ -532,8 +528,6 @@ signed text holds them nested, keys sorted at every level.
 | `ottoInterrupt` | — | stops Otto's turn | |
 | `ottoRenew` | — | renews Otto's session after its handoff | |
 | `ottoStatus` | — | | one line on Otto |
-| `runAction` | `actionId`, `digest`, `inputs?` | runs an action card (below); `inputs`: `{ inputId: value }` | |
-| `declineAction` | `actionId` | closes an action card unrun | |
 | `addTodo` | `text` | a todo in the vault's inbox (`00 Inbox/Inbox.md`), committed and pushed | |
 | `agreementSet` | `topic`, `on?` | an agreement between managers (`/agreements`): `topic` `phoneTests` or `heavyBuilds`, `on` a computer's id or name, or `own` for heavy builds; absent or empty takes it back. Any computer's daemon writes it | how it reads: "Phone tests run on Amber Otter" |
 | `transcribe` | `audioId`, `sessionId?` | the recording (`/audio`) through whisper.cpp in Azerbaijani, its prompt the names of the projects and the trade's English words; the recording deleted | the text |
@@ -653,7 +647,7 @@ The session is renewed at 04:00 daily and when half its context is used: Otto fi
 ### One per computer
 
 A computer has at most one Otto, and any number of computers may have one — the owner's home Otto, and a local one
-on another (A local Otto, below). Each keeps its own chat, tasks and cards;
+on another (A local Otto, below). Each keeps its own chat and tasks;
 "Otto's computer" in this document is the computer of the Otto concerned. What a computer sends to an Otto goes:
 
 1. with a task, to the computer that keeps it, `/tasks/{taskId}/macId` — so a worker started on a computer with its own
@@ -707,7 +701,7 @@ and nothing of what it or its workers say leaves the computer:
   the phone's or another computer's `history`, `tts`, `peek`, `screenWatch` and `gitStatus` of one are refused. A file
   it or its workers hand the owner stays on the computer: its card in the chat, no `/files`.
 - The phone's and other computers' `tell`, `ottoHistory`, `ottoStatus`, `ottoInterrupt` and `ottoRenew` for that
-  computer are rejected; so are its own `action_request`, `agreement_set`, `relay_report`, and `worker_start`,
+  computer are rejected; so are its own `agreement_set`, `relay_report`, and `worker_start`,
   `agent_route`, `agent_open` and `agent_move` on another computer.
 
 Everything else on that computer goes on as on one with no Otto: an ordinary session's asks, questions and stops go to
@@ -732,15 +726,12 @@ Every message of the chat is kept on Otto's computer, in `~/.config/otto/assista
   event are in the main chat: no `taskId`, and `aboutTaskId` the event's task.
 - **Events** — what the daemon tells Otto (a worker finished, asks, failed) is delivered too, `role: "event"`, no
   push: the task's thread shows it. An event of a task carries both `taskId` and `aboutTaskId`.
-- **Action cards** — a card Otto put up is an `event` message too, with its `actionId`: the card's place in the
-  thread. Its `text` names the card and the computer, for when the node is gone. A card of a task carries both `taskId`
-  and `aboutTaskId`.
 - **Files** — a file handed to the owner (`/files`, below) is an `assistant` message with its `file`, pushed (one
   Otto hands as it answers the owner in the chat, as its answer: not), titled with its task's title (none in the chat itself); its `text` is one line — `📎 <name> (<size>)`, then ` — <title>` when there is one —
   for a phone that does not know `file`, and the push's body. A file of a task carries both `taskId` and
   `aboutTaskId`.
 - **History** — the command `ottoHistory` (`before?`, `limit?` up to 200, `taskId?`) answers
-  `{ messages: [{ id, role, text, taskId?, aboutTaskId?, profile?, source?, actionId?, file?, replyTo?, say?, at }], before? }`, oldest first; `before` is the page's first id
+  `{ messages: [{ id, role, text, taskId?, aboutTaskId?, profile?, source?, file?, replyTo?, say?, at }], before? }`, oldest first; `before` is the page's first id
   when older ones are left. A phone backfills from it once, and keeps the whole text history itself.
 - **Replies** — the owner may answer one message of the chat, Otto's, a worker's, an event or their own, whole or
   the part they selected: `tell` carries it as `replyToId` (the message's id), `replyToText` (the words quoted),
@@ -800,91 +791,6 @@ permission prompts still reach the phone as asks. A worker working that takes no
 transcript, no token streamed — for the computer's `workerSilentMinutes` (15) is told to Otto once, with its screen;
 time inside a shell command its turn waits on, or while it holds a lease, is not counted.
 
-### `/actions/{actionId}` — `actions/`
-
-An action card is something Otto asks the owner to run on a computer: what it is for, exactly what runs, the inputs it
-takes and a Run button. The computer's daemon writes the card and runs it; the owner only reads it, and runs or declines it
-with a signed command.
-
-| Field | Type | |
-|---|---|---|
-| `macId`, `mac` | string | the computer it runs on, and its name then |
-| `taskId` | string? | the task whose thread shows it |
-| `title` | string | at most 80 characters |
-| `purpose` | string | Otto's words on what it is for, markdown, at most 1,000 characters |
-| `kind` | `command` | `builtin` — the daemon's own code — comes with the sealed input |
-| `run` | object | what runs, as the daemon resolved it — below |
-| `inputs` | array? | at most 5: `[{ id, label, kind: text \| choice, placeholder?, options? }]` — `options` (2–6) for a `choice`; a label, placeholder or option at most 80 characters |
-| `digest` | string | the card's digest, lowercase hex — below |
-| `state` | `open` \| `running` \| `done` \| `failed` \| `declined` \| `expired` | |
-| `result` | `{ exitCode?, output?, error?, at }`? | once it ran, or why it did not: `output` is the last 8 KB of stdout and stderr together; `error` the daemon's reason (it did not start, it was killed) |
-| `createdAt`, `expiresAt`, `updatedAt` | number | `expiresAt`: 30 minutes after `createdAt` unless Otto asked for longer, at most 24 h |
-| `kid` | string? | the `kid` of the computer's keys that signed it (A computer's keys) |
-| `signature` | string? | the computer's signature — below; with `kid`, absent from a card made by a daemon without keys |
-
-`run` is `{ program, args?, cwd, script? }`:
-
-- `program` — the file that runs, found by the daemon: a bare name on its `PATH` (`/usr/bin`, `/bin`, `/usr/sbin`,
-  `/sbin`, `/opt/homebrew/bin`, `/usr/local/bin`), else the path Otto gave. A path in the home folder is written
-  with `~`.
-- `args` — `[{ value } | { input }]`, at most 64, each one whole argument: a `value` as it stands (at most 4,000
-  bytes; a leading `~/` is the home folder), an `input` the value the owner gave it. No shell reads them.
-- `cwd` — the folder it runs in, `~` by default.
-- `script` — `{ sha256, text }` when the program is a script (a text file starting `#!`, at most 64 KB): its text
-  when the card was made. The daemon keeps that copy and runs it, so a change to the file after the card was made
-  changes nothing.
-
-Every input also reaches the program as `OTTO_INPUT_<ID>` (the id upper-cased). The rest of its environment is fixed:
-`HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG=en_US.UTF-8`, the `PATH` above and `OTTO_ACTION` (the card's id). Its
-stdin is closed; it runs as the daemon's child, not in tmux, and is killed with what it started after 10 minutes.
-
-**The digest** is the SHA-256 of `{ kind, macId, run, inputs }` — `inputs` left out when there are none — as RFC
-8785 JSON, taken from the card as it stands. The phone computes it from the card it shows and signs it into
-`runAction`; the daemon runs the card only when it equals its own, so the run is the one the owner read.
-
-**The signature** is ECDSA P-256 with SHA-256 (DER, base64) by the `sign` key of the computer whose card it is, over the
-card without `state`, `result`, `updatedAt` and `signature`, as RFC 8785 JSON: what the computer wrote when it made the
-card, its `kid` included; what changes as it runs is not signed. The computer that makes the card signs it — a card for
-another computer is signed there, not by Otto's. Empty `inputs` and `args` and a missing `taskId` are left out, as for
-the `digest`. A field added to cards later is signed too, and a phone that does not know it shows the card as forged:
-add one only with the app that knows it, out before the computer that writes it.
-
-**What the phone shows.** It checks each card against its pin for the card's `macId` — never against `/macs`:
-
-- **verified** — the card's `kid` is the pin's and its signature verifies with the pin's `sign` key: the card shows
-  its inputs and Run (Run on a phone with a secure lock screen, as below);
-- **no pin** — the phone has not paired at that computer since the computer has keys: pair again there to trust its cards;
-- **another key** — the card's `kid` is not the pin's: the computer's keys changed (`otto seal rotate`) or the card is not
-  the computer's; pair again at that computer;
-- **unsigned** — no `kid` or `signature`: the computer had no keys it could read (`otto seal show` there says why);
-- **forged** — the `kid` is the pin's, but the signature does not verify: the card did not come from that computer.
-
-Every card but a verified one shows what runs and its purpose, with Decline, but no inputs and no Run — a card
-nobody can vouch for asks the owner for nothing. The daemon checks a run as before (Running one): the signature
-guards what the phone shows, the digest and the device's signature what the computer runs.
-
-**Making one.** `otto action post <file.json>` at the terminal does: the file holds `action_request`'s arguments (`title`, `purpose`, `mac?` by name or id — Otto's computer by default —,
-`taskId?`, `program`, `args?` as strings or `{ input }`, `cwd?`, `inputs?`, `minutes?`). Otto itself has no tool
-for it. The daemon refuses a card that breaks a limit above; an
-input id that is not `[a-z][a-z0-9_]*` (at most 32) or not unique; an `{ input }` naming no input; a text input whose
-label, id or placeholder reads like a secret — a password, passphrase, passcode, PIN, token, key, secret, OTP, 2FA or
-credential: a secret is never typed into a card; a program that is not an executable file, or a `cwd` that is not a
-folder, or either under `~/Documents` (launchd keeps the daemon out of it); a script over 64 KB or not UTF-8; a sixth
-open card on the computer. For another computer, Otto's daemon checks what it can and relays the card (`kind: action`, below);
-that computer's daemon checks the rest and writes the node, or tells Otto why not. Either way Otto's daemon puts the card's
-message into the chat (The chat) and answers with its `actionId`. The computer whose card it is pushes `action` and keeps
-the card in `~/.config/otto/actions/`.
-
-**Running one.** `runAction` (`actionId`, `digest`, `inputs?`) is run like any command — paired device, signature,
-not expired, not run before — and then only for an `open` card of this computer before its `expiresAt`, whose digest
-equals, with a value for every input and none other: a text up to 2,000 characters, a choice one of its options. The
-card goes `running`, then `done` (exit 0) or `failed` (another exit, killed, or not started); a card runs once.
-`declineAction` closes an open card as `declined`; one not run by `expiresAt` is `expired`; one running when its
-daemon stops is `failed` when it starts again. The command's own result is `done` once the card is taken, `failed`
-with the reason otherwise — the run's outcome is on the card. Each end goes to Otto as an event in the card's task's
-thread — through `/relay` from another computer (a `Notice` with the `actionId`) — with the exit code and the output's last
-lines. A task is `waiting` while a card Otto made for it has not ended, as with an open ask.
-
 ### `/files/{fileId}` — `files/`
 
 A file Otto, a worker or any session on a computer hands the owner — a report, a proposal, a spec — to read on the phone
@@ -932,16 +838,15 @@ Written and deleted by daemons only — the service account; the rules give the 
 
 | Field | Type | |
 |---|---|---|
-| `kind` | `tell` \| `report` \| `start` \| `event` \| `action` \| `file` \| `agent` \| `command` \| `result` | `tell`: the owner's words to Otto; `report`: Otto to a computer; `start`: a worker to start there; `event`: a worker's hook, or the daemon's own notice, to Otto's computer; `action`: an action card to make there; `file`: a file handed to the owner there, written to `/files` already, for Otto's computer to put in the chat; `agent`: an `agentStart` another computer was asked to run for this one (`macId`); `command`: a command a computer's desktop sent for this one; `result`: its answer, to the sender (`local.md` → The command relay) |
+| `kind` | `tell` \| `report` \| `start` \| `event` \| `file` \| `agent` \| `command` \| `result` | `tell`: the owner's words to Otto; `report`: Otto to a computer; `start`: a worker to start there; `event`: a worker's hook, or the daemon's own notice, to Otto's computer; `file`: a file handed to the owner there, written to `/files` already, for Otto's computer to put in the chat; `agent`: an `agentStart` another computer was asked to run for this one (`macId`); `command`: a command a computer's desktop sent for this one; `result`: its answer, to the sender (`local.md` → The command relay) |
 | `fromMacId`, `fromMac` | string | |
-| `text` | string | the words; for `start` the worker's first message; for `event` the detail (its last message, the error, the permission), or the notice; for `action` the card as Otto asked for it, `action_request`'s arguments as JSON; for `agent` `agentStart`'s args without `macId`, as JSON; for `command` `{ id, name, args?, expiresAt }` as JSON — `id` made by the sender, `args` without `macId`, `expiresAt` at most 5 minutes after `createdAt`; for `result` `{ id, state: done \| failed \| rejected, output?, error? }` as JSON |
+| `text` | string | the words; for `start` the worker's first message; for `event` the detail (its last message, the error, the permission), or the notice; for `agent` `agentStart`'s args without `macId`, as JSON; for `command` `{ id, name, args?, expiresAt }` as JSON — `id` made by the sender, `args` without `macId`, `expiresAt` at most 5 minutes after `createdAt`; for `result` `{ id, state: done \| failed \| rejected, output?, error? }` as JSON |
 | `sessionId` | string? | `tell`: the session `otto send` ran in, which a report comes back to; `report`: that session; `event`: the worker |
 | `taskId` | string? | |
 | `attachments` | array? | `[{ name, kind: apk \| text, release?, packageName?, data? }]` — an APK as its App Distribution release, a text file up to 64 KB inline |
 | `cwd`, `alias`, `worktree` | string? | `start`: the folder, the account, a branch for a worktree of it |
 | `load`, `by` | string? | `start`: what the worker will hold (`light` \| `normal` \| `heavy`, absent normal) and `owner` when the owner asked for it (The manager → Load) |
 | `event`, `state`, `project` | string? | `event`: the hook, the worker's state after it (`/live`'s), its project — or `Notice`, alone |
-| `actionId` | string? | `action`: the card's id, made by Otto's daemon; a `Notice`: the card whose end, or refusal, it tells |
 | `file` | object? | `file`: the chat message's `file` (`/files`); `text` is then the message's text, and `project` the session's that sent it |
 | `createdAt` | number | |
 | `id`, `toMacId` | string | its own id, and the computer it is for: both signed |
@@ -955,8 +860,7 @@ A daemon sends no `command` to a computer it does not trust, as it could not tak
 An `event` whose `event` is `Notice` is a daemon's own word to Otto: its `text` is the event as Otto reads it, and
 its `taskId`, when set, the thread it goes to — what became of a worker started there (started, held at a start-up
 menu with its screen, or failed; how long a queued start waited), an outage there (how long the network was gone,
-what broke, what went on, what still fails), a worker that went silent mid-turn (with its screen), an action card
-that ended or was refused there (with its `actionId`). A daemon that
+what broke, what went on, what still fails), a worker that went silent mid-turn (with its screen). A daemon that
 does not know `Notice` takes it for a worker's event with no session, and drops it.
 
 An `agent` relay opens the agent as `agentStart` does on that computer; its asker gets no result, so `/events` says
@@ -966,7 +870,7 @@ An `agent` relay opens the agent as `agentStart` does on that computer; its aske
 A daemon deletes a relay once it has handled it, and handles an entry once (its id is remembered for 3 hours, across
 restarts). One that fails stays and is tried again, 8 more times over about 8 minutes, then dropped and logged; a
 `tell` waits through those tries for Otto's session to run, and on the last one is kept in its chat all the same.
-`start`, `agent`, `action` and `result` are deleted before they are handled, so they happen at most once; a `command`
+`start`, `agent` and `result` are deleted before they are handled, so they happen at most once; a `command`
 is deleted once taken and runs at most once, and its `result` is written until the database takes it (for up to an
 hour).
 
@@ -1520,29 +1424,26 @@ when `at` names one. Ids need no escaping. `otto://task` and `otto://chat` stay 
 
 ## Push — `push/`
 
-FCM data-only; every value is a string: `{ kind: inbox | ask | askClosed | result | action, id, sessionId?, askKind?,
+FCM data-only; every value is a string: `{ kind: inbox | ask | askClosed | result, id, sessionId?, askKind?,
 options?, title?, body?, detail?, expiresAt?, macId?, inboxKind?, taskId?, profile?, route?, quiet? }`. `inbox` and `ask` carry the `macId` of the computer
 they come from (an app before profiles silenced the computers that are not Otto's own in its personal mode); `inbox` also its message's
 `kind` as `inboxKind` — `otto` goes on the phone's channel for Otto's chat — and an `otto` message its `taskId`, by
 which the phone groups the notifications, and, for a message of the main chat that is not `personal`, its `profile`
 (The chat → Profiles); an `ask` with a task carries its `taskId` too. Without a `route`, a tap on either opens that
-task's thread. `action` — `{ kind, id, title, body, expiresAt, macId, taskId?, route }` — is a new action card: `id`
-its `actionId`, `title` the card's title, `body` `Needs you` and `detail` its purpose as plain text; never an input. Its `route` is
-`otto://otto`: a tap opens Otto's chat, where the card is (an app before routes opens its task's thread, else the
-chat). `result` is no longer sent (a daemon before 2026-10-29 sent one when a
+task's thread. `result` is no longer sent (a daemon before 2026-10-29 sent one when a
 command ended; the phone takes it and shows nothing). `inbox` and `ask` carry `title` and `body`; an `ask` also its
 `askKind` — the ask's `kind`, so the phone draws buttons or a reply field — and its `expiresAt`, when the phone
 removes the notification by itself; a `choice` ask also its `options`, as JSON, which become the notification's
 buttons (at most three); a `question` ask with one question that is not `multiSelect` also its `options`, each
 option's `id` and `label` being its label — the phone draws them as buttons when they fit, beside a reply field for
 its own words when there is room, and otherwise opens the app. `askClosed` — `{ kind, id }` — says the ask was answered elsewhere — at the terminal or on
-another phone — or expired: the phone removes its notification. `ask`, `askClosed` and `action` are sent with high
-priority and a TTL equal to the ask's or card's remaining time; the rest with normal priority.
+another phone — or expired: the phone removes its notification. `ask` and `askClosed` are sent with high
+priority and a TTL equal to the ask's remaining time; the rest with normal priority.
 
 **At a glance.** The app is Otto, so no push says «Otto». `title` is where it is from — an agent's `Project/part` (the
 hub and the repo's label, as its cmux tab; a project that is its own repo once), a task's title for Otto's message
-about one, a card's title, a computer's name for its own word; none for Otto's chat itself. `body` is the short
-status — `Finished` (a turn that reports done), `Needs you` (a question, a turn that ends asking, a card), `Asks
+about one, a computer's name for its own word; none for Otto's chat itself. `body` is the short
+status — `Finished` (a turn that reports done), `Needs you` (a question, a turn that ends asking), `Asks
 permission`, `Failed: rate limit` (Claude Code's error, `_` as spaces; `Failed` alone for `unknown`), `Stuck at a
 menu` — or, for a message that has none (Otto's answer, an agent's note, the daemon's word), the message. `detail` is
 what the status is about — the agent's last words, the command or path asked, the question, the error's text — plain
@@ -1571,7 +1472,6 @@ done, or Otto ready in the background — makes no sound. A push carries no list
 | `inbox`: a session's notification or note | by its state then: `ask:{id}`, `permission`, `screen`, `failure`, `result`; no `at` while working or idle | Open | `true` when `done` |
 | `inbox`: Otto ready in the background | the agent, no `at` | none | `true` |
 | `inbox`: Otto's chat; an `ask` of Otto's own; Otto's failure | `otto://otto?at={messageId}`; without `at` for the last two | an `ask`'s own | |
-| `action` | `otto://otto` | none: a tap opens the card | |
 | `askClosed`, and an `ask` of the daemon's own (a secret's approval) | none | | |
 
 An agent stuck at a menu, one that is no task's worker, is pushed once per menu, once the computer has had no keyboard
@@ -1605,7 +1505,7 @@ the markdown; a notification shows only text. Once a message has a `voiceText` (
 
 The database has no TTL: each daemon sweeps once an hour (and when it starts), so a sweep's age is the least a node lives,
 and it goes at the next sweep after. **A computer sweeps only its own `…/{macId}` nodes** — one that is off keeps them
-until it is back, or is forgotten. **The shared nodes** (pairing, inbox, ask, result, action, file, device) **are swept by
+until it is back, or is forgotten. **The shared nodes** (pairing, inbox, ask, result, file, device) **are swept by
 every computer with an Otto** (a node another deleted first is deleted again, to no effect, and each of them tells of a stale
 device once); with no computer running Otto they are not swept. A sweep reads keys (`shallow`), each entry's
 time field and a stale device's name — never a recording, a chunk or a file's data. An entry without its time field stays.
@@ -1630,7 +1530,6 @@ time field and a stale device's name — never a recording, a chunk or a file's 
 | result | phone | once read; the daemon sweeps 24 h after `updatedAt` | Otto's computer |
 | assistant | its daemon, started with no Otto; forgetting the computer | overwritten by that computer's daemon, never swept | — |
 | task | the assistant's daemon | a week after it is done or failed; the phone keeps its copy | Otto's computer |
-| action | daemon | 24 h after its `expiresAt` — the computer's copy in `~/.config/otto/actions/` too; the phone keeps its copy | Otto's computer |
 | file, its data | the phone that opened it | once it saved the file; the daemon sweeps both after `expiresAt` (14 days), and data with no file node at once — the computer's copy stays in its cache until `otto cache clean`, the phone's until it is deleted there | Otto's computer |
 | relay | the reading daemon | once read; the daemon sweeps one over 1 h old (`createdAt`) that two sweeps in a row found, so one that waited for a computer to come back is read first | its computer |
 
@@ -1642,7 +1541,7 @@ the cases in `firebase/test/cases.sh` in the emulator (Java 21+); every case pas
 Everything is closed by default. Any signed-in user may claim an open, unexpired pairing once, for their own uid,
 and read the pairing they claimed. The owner — and only the uid in `/owner`, never just `auth != null`, since anyone
 can create a Firebase Auth user with the public API key — reads `macs`, `devices`, the inboxes, `live`, `load`, `archive`, `screens`, `events` (and writes none of those five), `limits`, `resources`, `asks`,
-`results`, `assistant`, `tasks`, `actions`, `files`, `fileData`; updates their devices' `fcmToken` and `lastSeenAt`, and a device's `name` and `named` — `name` a string, trimmed, 1–40 characters, no control characters, `named` `default` or `chosen`, and no other field of `/devices`; deletes inbox messages, results, and
+`results`, `assistant`, `tasks`, `files`, `fileData`; updates their devices' `fcmToken` and `lastSeenAt`, and a device's `name` and `named` — `name` a string, trimmed, 1–40 characters, no control characters, `named` `default` or `chosen`, and no other field of `/devices`; deletes inbox messages, results, and
 a file with its data — in one write, which a node already gone does not fail — and never writes one; writes nothing of
 an ask; creates commands for a paired device, under a computer in `/macs`, carrying that computer's `macId`,
 and deletes (withdraws) them; never overwrites one. Recordings the same way: created for a paired device under a computer in

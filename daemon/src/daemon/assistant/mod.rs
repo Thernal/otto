@@ -408,7 +408,7 @@ fn answer_title(task: Option<&str>) -> String {
 /// Whether an answer of Otto's, delivered at `now`, is pushed. One to an event always is: a worker finished, asks,
 /// waits or failed — what happens while the owner is away. One to the owner's own words, or to the daemon's handoff,
 /// is not while the owner is in the chat they wrote in: until `IN_CHAT` after they wrote last (`owner_wrote_at`, 0
-/// never); a turn that takes longer may find them gone. Failures, asks and cards push by themselves, apart from this.
+/// never); a turn that takes longer may find them gone. Failures and asks push by themselves, apart from this.
 fn pushes(to_event: bool, owner_wrote_at: i64, now: i64) -> bool {
     to_event || owner_wrote_at == 0 || now - owner_wrote_at >= IN_CHAT
 }
@@ -1347,7 +1347,6 @@ impl Daemon {
             role: None,
             task_id: thread,
             about_task_id: None,
-            action_id: None,
             file: None,
             reply_to: None,
             profile: profile.filter(|_| thread_is_none),
@@ -1382,7 +1381,6 @@ impl Daemon {
             role: Some(entry.role),
             task_id: entry.task_id.clone(),
             about_task_id: entry.about_task_id.clone(),
-            action_id: entry.action_id.clone(),
             file: entry.file.clone(),
             reply_to: entry.reply_to.clone(),
             profile: entry.profile.clone(),
@@ -1549,7 +1547,6 @@ impl Daemon {
                 role: None,
                 task_id: None,
                 about_task_id: None,
-                action_id: None,
                 file: None,
                 reply_to: None,
                 profile: None,
@@ -1566,23 +1563,6 @@ impl Daemon {
         let event = triage::Event::new(&format!("The daemon told the owner: {text}"), None, triage::Urgency::Handled);
         self.event_to_otto(event, false).await;
         Ok(())
-    }
-
-    /// An action card's place in the chat: an event naming it, delivered without a push — the card pushes itself.
-    /// Not sent to Otto, which made it.
-    pub(crate) async fn post_card(&self, text: &str, task_id: Option<String>, action_id: &str) {
-        if !self.assistant.is_here() {
-            return;
-        }
-        match self.assistant.archive.add_card(text, task_id, action_id).await {
-            Ok(entry) => {
-                let message = self.chat_message(&entry, String::new()).await;
-                if let Err(error) = self.deliver(&message, false).await {
-                    log!("assistant: delivering a card: {error:#}");
-                }
-            }
-            Err(error) => log!("assistant: archiving a card: {error:#}"),
-        }
     }
 
     /// A file handed to the owner (`outgoing.rs`): its card in the chat, in its task's thread, pushed as an answer of
@@ -1610,25 +1590,11 @@ impl Daemon {
     }
 
     /// Something for Otto from the daemon itself, with its task if it has one: here an event; on a Mac Otto does not
-    /// run on, relayed to Otto's.
+    /// run on, relayed to Otto's — without its kind, which the relay has no field for: there it is `Unknown`.
     pub(crate) async fn notice(&self, task_id: Option<String>, text: String, kind: triage::Kind) {
-        self.notice_about(task_id, text, None, kind).await;
-    }
-
-    /// How an action card ended, or why it was not made: a notice that carries the card, so Otto's Mac stops
-    /// counting it against its task.
-    pub(crate) async fn action_notice(&self, task_id: Option<String>, action_id: &str, text: String, kind: triage::Kind) {
-        self.notice_about(task_id, text, Some(action_id.to_owned()), kind).await;
-    }
-
-    /// On another Mac the kind is not relayed (the relay has no field for it): Otto's Mac takes it as `Unknown`.
-    async fn notice_about(&self, task_id: Option<String>, text: String, action_id: Option<String>, kind: triage::Kind) {
         log!("assistant: {}", text.lines().next().unwrap_or_default());
         let mac_id = match self.manager_of(task_id.as_deref()).await {
             Ok(Manager::Here) => {
-                if let (Some(task), Some(action)) = (&task_id, &action_id) {
-                    self.task_card(task, action, false).await;
-                }
                 self.tell_event(&text, task_id, kind).await;
                 return;
             }
@@ -1639,7 +1605,6 @@ impl Daemon {
         let relay = crate::protocol::Relay {
             task_id,
             event: Some(NOTICE_EVENT.to_owned()),
-            action_id,
             ..self.envelope(crate::protocol::RelayKind::Event, text)
         };
         if let Err(error) = self.relay_to(&mac_id, relay).await {
@@ -1970,7 +1935,7 @@ every brief: you get the block, `worker_history` the rest. Routine does not come
 reports done and verified has its task closed by the daemon and the owner told in a line, with its links; one that goes on by \
 itself (`working`), one that started, a passing failure — these come as lines under «Handled by the daemon \
 meanwhile» with your next message, the owner's too, one short line per worker: nothing to do for them, but answer \
-the owner knowing them. The owner's chat shows a task done, a question or a wait, a failure, a card and your answers — \
+the owner knowing them. The owner's chat shows a task done, a question or a wait, a failure, a file and your answers — \
 never a worker's plain turn end: do not pass routine on to them. When a task's done should come to you instead (a report \
 to relay, the next worker to start), set its `next` (`task_create`, `task_update`). Your answer to an event reaches \
 the owner in the main chat, titled with its task: say the outcome briefly; when it needs no word to them, write \

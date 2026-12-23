@@ -102,11 +102,8 @@ class RemoteDesk internal constructor(
      * Runs command [name] with [args] on computer [macId], signed: written under `/commands/{macId}`, then its result
      * awaited at `/results/{id}` (30 s for the computer to take it, 5 minutes to finish). Never throws.
      */
-    suspend fun command(macId: String, name: String, args: Map<String, String>): CommandResult = if (name == RUN_ACTION) {
-        CommandResult.Failed("A card is run from your phone")
-    } else {
+    suspend fun command(macId: String, name: String, args: Map<String, String>): CommandResult =
         signedCommand(macId, name, buildJsonObject { args.forEach { (field, value) -> put(field, value) } })
-    }
 
     private suspend fun signedCommand(macId: String, name: String, args: JsonObject): CommandResult = try {
         val issuedAt = now()
@@ -218,7 +215,6 @@ class RemoteDesk internal constructor(
     }
 }
 
-private const val RUN_ACTION = "runAction"
 private const val CONFIG_FILE = "desktop-remote.json"
 private const val IDENTITY_FILE = "desktop-identity.json"
 private const val CHECK_MS = 3_000L
