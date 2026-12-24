@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -41,10 +42,11 @@ import kotlin.math.roundToInt
 /**
  * A terminal that runs elsewhere, drawn cell by cell as its program drew it. The room it has is told in cells
  * ([onSize]), the keyboard's height left out, so that its program is not drawn anew each time the keyboard comes; while
- * it is up, the part around the cursor shows. A swipe moves the text at once and tells by how many lines ([onScroll],
- * negative toward older ones); it stays there while a frame that shows it may come ([isScrolling]). Two fingers change
- * the text's size ([onTextSize]), a tap is [onTap], a long press selects. [typed]: what was typed and is not in the
- * frame yet.
+ * it is up, the part around the cursor shows. A swipe goes through the lines known here, [history] and what was written
+ * since: [scroll] is where, one for each terminal. More of them, or anew, are asked for with [onHistory]. A program that
+ * gives none ([isScrolledThere]) is told by how many lines to scroll ([onScroll], negative toward older ones). Two fingers
+ * change the text's size ([onTextSize]), a tap is [onTap], a long press selects. [typed]: what was typed and is not in
+ * the frame yet.
  */
 @Composable
 fun OtTerminalScreen(
@@ -57,12 +59,25 @@ fun OtTerminalScreen(
     onTextSize: (Float) -> Unit,
     modifier: Modifier = Modifier,
     typed: OtTerminalTyped = OtTerminalTyped(),
-    isScrolling: Boolean = false,
+    scroll: OtTerminalScroll = remember { OtTerminalScroll() },
+    history: OtTerminalHistory? = null,
+    onHistory: (lines: Int) -> Unit = {},
+    isScrolledThere: Boolean = false,
 ) {
     val colors = OtTheme.colors
     val own = OtTerminalColors(ground = colors.background01, cursor = colors.content01, typed = colors.content03)
-    val wheel = rememberTerminalWheel(isScrolling = isScrolling, onScroll = onScroll)
-    val drawing = rememberTerminalDrawing(frame = frame, typed = typed, colors = colors, onMoved = wheel::moved)
+    val drawing = rememberTerminalDrawing(
+        frame = frame,
+        typed = typed,
+        colors = colors,
+        history = history,
+        scroll = scroll,
+    )
+    SideEffect {
+        scroll.isTold = isScrolledThere
+        scroll.onTold = onScroll
+    }
+    OtTerminalAsks(scroll = scroll, drawing = drawing, history = history, onHistory = onHistory)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnTextSize by rememberUpdatedState(onTextSize)
     // The size under the fingers, the kept one after they leave.
@@ -102,17 +117,20 @@ fun OtTerminalScreen(
         }
         val style = terminalStyle(code = OtTheme.type.code, size = drawnSize.sp)
         val cell = rememberTerminalCell(style)
-        SideEffect { wheel.lineHeight = cell.height }
         val height = shown.rows * cell.height
         val hidden = (height - constraints.maxHeight).coerceAtLeast(0f)
         // The end shows, unless the cursor is above it; whole lines, so none is cut at the top.
         val above = min(ceil(hidden / cell.height), ((shown.cursor?.y ?: shown.rows) - 1f).coerceAtLeast(0f))
         val top = above * cell.height
+        SideEffect {
+            scroll.lineHeight = cell.height
+            scroll.hidden = above.toInt().coerceAtMost(drawing.past.moving)
+        }
 
         SelectionContainer(
             modifier = Modifier
                 .fillMaxSize()
-                .scrollable(state = wheel.state, orientation = Orientation.Vertical)
+                .scrollable(state = scroll.state, orientation = Orientation.Vertical)
                 .pointerInput(Unit) { detectTapGestures(onTap = { currentOnTap() }) },
         ) {
             Column(
@@ -139,7 +157,7 @@ fun OtTerminalScreen(
                         colors = own,
                     )
                 }
-                OtTerminalMoving(wheel = wheel, drawing = drawing, lineHeight = cell.height, line = line)
+                OtTerminalMoving(scroll = scroll, drawing = drawing, lineHeight = cell.height, line = line)
                 for (index in drawing.past.moving until shown.rows) {
                     key(index) {
                         line(index, drawing.rows.getOrNull(index) ?: BlankTerminalRow)
@@ -150,16 +168,42 @@ fun OtTerminalScreen(
     }
 }
 
-/** The lines the program scrolls, as far from their place as the finger pulled them; those it uncovers when known. */
+/**
+ * Asks for the lines over the screen as the finger goes for them: when there are none, when some between them are not
+ * known, and for all there may be when it comes near the first.
+ */
+@Composable
+private fun OtTerminalAsks(
+    scroll: OtTerminalScroll,
+    drawing: OtTerminalDrawing,
+    history: OtTerminalHistory?,
+    onHistory: (lines: Int) -> Unit,
+) {
+    val currentOnHistory by rememberUpdatedState(onHistory)
+    val lines by rememberUpdatedState(history?.lines ?: OT_TERMINAL_HISTORY)
+    val isKnown by rememberUpdatedState(history?.cols == drawing.frame.cols && drawing.past.isWhole)
+    LaunchedEffect(scroll) {
+        snapshotFlow {
+            when {
+                !scroll.state.isScrollInProgress -> null
+                !isKnown -> lines
+                scroll.left < HISTORY_AHEAD && lines < HISTORY_MOST -> HISTORY_MOST
+                else -> null
+            }
+        }.collect { asked -> asked?.let { currentOnHistory(it) } }
+    }
+}
+
+/** The lines the program scrolls, as far from their place as [scroll] is; those over them are drawn when in sight. */
 @Composable
 private fun OtTerminalMoving(
-    wheel: OtTerminalWheel,
+    scroll: OtTerminalScroll,
     drawing: OtTerminalDrawing,
     lineHeight: Float,
     line: @Composable (index: Int, row: OtTerminalRow) -> Unit,
 ) {
     val past = drawing.past
-    val lines by remember(wheel, past) { derivedStateOf { wheel.lines(past) } }
+    val lines by remember(scroll, past) { derivedStateOf { scroll.lines(past) } }
     Box(
         modifier = Modifier
             .height(with(LocalDensity.current) { (past.moving * lineHeight).toDp() })
@@ -168,7 +212,7 @@ private fun OtTerminalMoving(
         Column(
             modifier = Modifier
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                .offset { IntOffset(x = 0, y = ((lines.first + wheel.shift(past)) * lineHeight).roundToInt()) },
+                .offset { IntOffset(x = 0, y = scroll.offset(past = past, lines = lines)) },
         ) {
             for (index in lines) {
                 // By the line, not by its place: one that moved is not drawn anew.
@@ -182,6 +226,11 @@ private fun OtTerminalMoving(
 
 /** The terminal's text size to begin with, in `sp`: about 57 characters across a phone. */
 const val OT_TERMINAL_TEXT = 11.5f
+
+/** So many lines are asked for when a terminal opens; all there may be once a swipe has only [HISTORY_AHEAD] left. */
+const val OT_TERMINAL_HISTORY = 600
+private const val HISTORY_MOST = 2000
+private const val HISTORY_AHEAD = 200
 
 private const val TEXT_SMALLEST = 6f
 private const val TEXT_LARGEST = 20f

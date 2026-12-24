@@ -102,6 +102,10 @@ pub struct View {
 }
 
 
+/// How long a program may take to draw itself into a taller window, and between two looks at whether it did.
+const DRAWS_WITHIN: Duration = Duration::from_millis(1500);
+const DRAWN_LOOK: Duration = Duration::from_millis(30);
+
 /// Turns of the wheel go to a program this far apart, also those of two commands: Claude Code moves one line a turn, but
 /// takes closer ones, or many in one read, for a quick hand and goes ever further (measured 2026-12-24: 3 turns every
 /// 60 ms moved 3 lines at first and 20 after a second; 24 turns one by one, 30 ms apart, moved 24, two by two 27).
@@ -521,6 +525,56 @@ impl Pane {
             self.tmux(&["send-keys", "-t", &self.id, "-N", &count, key]).await?;
         } else {
             return Ok(Some(history));
+        }
+        Ok(None)
+    }
+
+    /// The last `lines` lines of what the pane's program wrote, its screen among them, with their colours. tmux keeps
+    /// those of a plain program. One that holds the whole screen and scrolls by itself keeps them alone (Claude Code): its
+    /// window is made that high for a moment, and it draws them all, the end as it was (measured 2026-12-24: 1,000 lines in
+    /// 0.6 s). `None` when it cannot be asked: a split, or a program that has nothing more to draw.
+    pub async fn past(&self, lines: u32) -> Result<Option<String>> {
+        let format = "#{alternate_on} #{mouse_any_flag} #{mouse_button_flag} #{mouse_standard_flag} #{pane_height}";
+        let shown = self.tmux(&["display-message", "-p", "-t", &self.id, format]).await?;
+        let mut fields = shown.split_whitespace().map(str::parse::<u32>);
+        let mut next = || fields.next().and_then(Result::ok).context("tmux did not say how the pane is");
+        let (full, any, button, standard, rows) = (next()?, next()?, next()?, next()?, next()?);
+        if full == 0 {
+            let start = format!("-{}", lines.saturating_sub(rows));
+            return Ok(Some(tidy(&self.tmux(&["capture-pane", "-p", "-e", "-N", "-t", &self.id, "-S", &start]).await?)));
+        }
+        let size = self.size().await?;
+        if any + button + standard == 0 || !size.alone() || lines <= size.rows {
+            return Ok(None);
+        }
+        let taller = self.resize(size.columns, lines).await;
+        let drawn = match taller {
+            Ok(()) => self.drawn_below(rows).await,
+            Err(error) => Err(error),
+        };
+        // Whatever came of it, the window is as it was again.
+        if self.resize(size.columns, size.rows).await.is_err() {
+            self.resize(size.columns, size.rows).await?;
+        }
+        drawn
+    }
+
+    async fn resize(&self, columns: u32, rows: u32) -> Result<()> {
+        self.tmux(&["resize-window", "-t", &self.id, "-x", &columns.to_string(), "-y", &rows.to_string()]).await?;
+        Ok(())
+    }
+
+    /// The pane's text once its program drew below its first `rows` lines; `None` when it does not.
+    async fn drawn_below(&self, rows: u32) -> Result<Option<String>> {
+        let start = rows.to_string();
+        let until = Instant::now() + DRAWS_WITHIN;
+        while Instant::now() < until {
+            tokio::time::sleep(DRAWN_LOOK).await;
+            if !self.tmux(&["capture-pane", "-p", "-t", &self.id, "-S", &start]).await?.trim().is_empty() {
+                // It may be in the middle of it.
+                tokio::time::sleep(DRAWN_LOOK * 2).await;
+                return Ok(Some(tidy(&self.tmux(&["capture-pane", "-p", "-e", "-N", "-t", &self.id]).await?)));
+            }
         }
         Ok(None)
     }

@@ -18,7 +18,7 @@ use super::background::Use;
 use super::state::Src;
 use super::watch::apply;
 use crate::log::{log, now_ms};
-use crate::protocol::{Screen, ScreenCursor};
+use crate::protocol::{Screen, ScreenCursor, ScreenPast};
 use crate::tmux::{Pane, Size, View};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -48,6 +48,9 @@ const ROWS: RangeInclusive<u32> = 5..=200;
 const REDRAW: Duration = Duration::from_millis(500);
 /// The most a frame's `text` holds, in bytes.
 const TEXT_MOST: usize = 32 * 1024;
+/// How many lines `screenPast` gives, and the most its `text` holds, in bytes.
+const PAST: RangeInclusive<u32> = 50..=2000;
+const PAST_MOST: usize = 512 * 1024;
 
 pub struct Screens {
     held: Mutex<Held>,
@@ -281,6 +284,21 @@ impl Daemon {
         Ok(())
     }
 
+    /// `screenPast`: the last `lines` lines a watched session's program wrote, for its watcher to scroll by itself. No look
+    /// falls into the moment its window may be higher.
+    pub(super) async fn screen_past(&self, session_id: &str, lines: &str) -> Result<String> {
+        let lines = within("lines", lines, &PAST)?;
+        let mut held = self.screens.held.lock().await;
+        // Its size is kept first: a daemon stopped in between puts it back.
+        self.screens.fit(&mut held, session_id).await?;
+        let pane = held.watches.get(session_id).context("nobody watches this session's screen")?.pane.clone();
+        let cols = pane.size().await?.pane_columns;
+        let text = pane.past(lines).await;
+        held.count(&pane);
+        let text = clip(text?.context("its program does not give what it wrote before")?, PAST_MOST);
+        Ok(serde_json::to_string(&ScreenPast { text, cols })?)
+    }
+
     /// The computer `session_id` runs on when it is not this one: the one the desktop names (`macId`), else the one
     /// whose `/live` lists it.
     pub(super) async fn screen_elsewhere(&self, session_id: &str, named: Option<&str>) -> Option<String> {
@@ -331,9 +349,11 @@ impl Daemon {
             }
             *fitted = Some(asked.clone());
         }
+        // Still held: `screenPast` makes the window higher for a moment, and that is no frame.
+        let view = asked.0.view(back).await;
         drop(held);
-        let mut view = asked.0.view(back).await.ok()?;
-        view.text = clip(view.text);
+        let mut view = view.ok()?;
+        view.text = clip(view.text, TEXT_MOST);
         Some((view, database))
     }
 
@@ -397,17 +417,17 @@ fn within(name: &str, size: &str, sizes: &RangeInclusive<u32>) -> Result<u32> {
     })
 }
 
-/// `text` cut to `TEXT_MOST` bytes: its colours go first, then the oldest (top) lines; a last line longer than that
+/// `text` cut to `most` bytes: its colours go first, then the oldest (top) lines; a last line longer than that
 /// keeps its end.
-fn clip(mut text: String) -> String {
-    if text.len() <= TEXT_MOST {
+fn clip(mut text: String, most: usize) -> String {
+    if text.len() <= most {
         return text;
     }
     text = plain(&text);
-    if text.len() <= TEXT_MOST {
+    if text.len() <= most {
         return text;
     }
-    let mut from = text.len() - TEXT_MOST;
+    let mut from = text.len() - most;
     while !text.is_char_boundary(from) {
         from += 1;
     }
@@ -738,6 +758,59 @@ mod tests {
         }
     }
 
+    async fn past(rig: &Rig, id: &str, lines: &str) -> Result<Value> {
+        let args = json!({ "sessionId": id, "lines": lines });
+        let past = rig.daemon.run_command("screenPast", args.as_object().unwrap(), None).await?;
+        Ok(serde_json::from_str(&past.unwrap())?)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_a_plain_program_wrote_before_is_tmuxs() {
+        let Some(rig) = rig("screen-past") else { return };
+        window(&rig, "long", "seq 1 200; exec cat").await;
+        assert!(past(&rig, "long", "100").await.is_err(), "nobody watches it");
+        watch(&rig, "long", "50").await;
+        let long = past(&rig, "long", "100").await.unwrap();
+        let lines: Vec<_> = long["text"].as_str().unwrap().lines().map(str::to_owned).collect();
+        assert_eq!((&long["cols"], lines.last().map(String::as_str)), (&json!(50), Some("200")));
+        assert!((90..=100).contains(&lines.len()), "{}", lines.len());
+        for lines in ["49", "2001", "all"] {
+            assert!(past(&rig, "long", lines).await.is_err(), "{lines}");
+        }
+    }
+
+    /// As Claude Code: the whole screen, the end of its text on it, drawn anew at each size.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_program_that_scrolls_by_itself_draws_its_past_and_no_frame_shows_that() {
+        let Some(rig) = rig("screen-tall") else { return };
+        let draws = r#"exec perl -e '$| = 1; print "\e[?1049h\e[?1000h\e[?1006h";
+            sub draw { my ($n) = split / /, `stty size`; print "\e[H\e[2J", join("\n", 1001 - $n .. 999, "end") }
+            $SIG{WINCH} = \&draw; draw(); sleep 1 while 1'"#;
+        let pane = window(&rig, "tall", draws).await;
+        let args = json!({ "sessionId": "tall", "cols": "50", "rows": "20" });
+        rig.daemon.run_command("screenWatch", args.as_object().unwrap(), None).await.expect("watched");
+        until("the frame", || held(&rig, "tall").is_some_and(|screen| screen["rows"] == 20)).await;
+        let (screens, _) = rig.daemon.state.subscribe(Some(vec!["screens".to_owned()]), None);
+
+        let tall = past(&rig, "tall", "600").await.unwrap();
+        let lines: Vec<_> = tall["text"].as_str().unwrap().lines().map(str::to_owned).collect();
+        assert_eq!((lines.len(), lines[0].as_str(), lines[599].as_str()), (600, "401", "end"));
+        assert!(sizes(&pane).starts_with("50x20 50x20 "), "{}", sizes(&pane));
+        let seen = changes(&screens, Duration::from_millis(500)).await;
+        assert!(seen.iter().all(|screen| screen["rows"] == 20), "{seen:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_program_with_nothing_more_to_draw_says_so() {
+        let Some(rig) = rig("screen-still") else { return };
+        let pane = window(&rig, "still", r"printf '\033[?1049h\033[?1000hready'; exec sleep 60").await;
+        watch(&rig, "still", "50").await;
+        until("its size", || sizes(&pane).starts_with("50x")).await;
+        let before = sizes(&pane);
+        assert!(past(&rig, "still", "600").await.is_err());
+        assert_eq!(sizes(&pane), before);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn a_program_that_takes_the_mouse_gets_the_wheel() {
         let Some(rig) = rig("screen-wheel") else { return };
@@ -927,15 +1000,15 @@ mod tests {
 
     #[test]
     fn a_frame_keeps_its_newest_16_kb() {
-        assert_eq!(clip("a\nb".to_owned()), "a\nb");
+        assert_eq!(clip("a\nb".to_owned(), TEXT_MOST), "a\nb");
         let lines: Vec<String> = (0..1000).map(|number| format!("{number:04} {}", "é".repeat(20))).collect();
-        let cut = clip(lines.join("\n"));
+        let cut = clip(lines.join("\n"), TEXT_MOST);
         assert!(cut.len() <= TEXT_MOST && cut.len() > TEXT_MOST - 100, "{}", cut.len());
         assert!(cut.starts_with(|first: char| first.is_ascii_digit()) && cut.ends_with(&lines[999]), "whole lines, the newest");
         assert!(lines.join("\n").ends_with(&cut));
-        let coloured = clip(format!("{}\nlast", "\u{1b}[38;5;208mx".repeat(TEXT_MOST / 10)));
+        let coloured = clip(format!("{}\nlast", "\u{1b}[38;5;208mx".repeat(TEXT_MOST / 10)), TEXT_MOST);
         assert_eq!(coloured, format!("{}\nlast", "x".repeat(TEXT_MOST / 10)));
-        let long = clip(format!("top\n{}", "é".repeat(TEXT_MOST)));
+        let long = clip(format!("top\n{}", "é".repeat(TEXT_MOST)), TEXT_MOST);
         assert!(long.len() <= TEXT_MOST && long.chars().all(|char| char == 'é'));
     }
 }

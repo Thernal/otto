@@ -20,74 +20,128 @@ import kotlin.test.assertTrue
 /** A swipe over a terminal, on its picture: what the owner's eye follows while its computer is still far away. */
 class OtTerminalSwipeTest {
     private var frame by mutableStateOf(screen(first = 100))
-    private var isScrolling by mutableStateOf(false)
+    private var history by mutableStateOf<OtTerminalHistory?>(null)
+    private var isScrolledThere by mutableStateOf(false)
     private val told = mutableListOf<Int>()
+    private val asked = mutableListOf<Int>()
+    private val scroll = OtTerminalScroll()
     private var time = 0L
 
     @Test
-    fun `the text goes with the finger and stays there when its frame comes`() {
+    fun `the text goes with the finger and nothing else moves it`() {
+        history = history(first = 1, last = 129)
         val scene = terminal()
         try {
-            val before = scene.picture()
+            val before = scene.picture(looks = 30)
             val height = before.lineHeight()
-            // The finger goes down by five lines; the gesture takes the first pixels to begin.
-            scene.touch(PointerEventType.Press, y = START)
-            var y = START
-            while (told.sum() > -SWIPED) {
-                y += 2f
-                scene.touch(PointerEventType.Move, y = y)
-                scene.picture(looks = 1)
-                assertTrue(y < HEIGHT, "the swipe told of ${told.sum()} lines")
-            }
-            val pulled = scene.picture(looks = 2)
-            val by = pulled.movedFrom(before)
-            assertTrue(by in SWIPED * height..(SWIPED + 1) * height, "the text went $by pixels, a line has $height")
-            assertEquals(before.prompt(height), pulled.prompt(height), "the prompt moved")
+            val by = scene.swipe(pixels = SWIPED * height, before = before)
+            val swiped = scene.picture(looks = 2)
+            assertEquals(before.prompt(height), swiped.prompt(height), "the prompt moved")
+            assertTrue(swiped.isDrawn(line = 0, height = height), "the lines it uncovered are blank")
 
-            frame = screen(first = 100 - SWIPED)
-            val landed = scene.picture(looks = 20)
-            assertEquals(by, landed.movedFrom(before), "the text jumped as its frame came")
-
-            // Back over lines that were shown: they are there with no frame at all.
-            repeat(SWIPED * height / 2) {
-                y -= 2f
-                scene.touch(PointerEventType.Move, y = y)
-                scene.picture(looks = 1)
+            // Its program writes on, line by line and then a screen at once, and its lines come anew.
+            repeat(4) { more ->
+                frame = screen(first = 101 + more)
+                assertEquals(by, scene.picture(looks = 5).movedFrom(before), "the text moved as more was written")
             }
-            val back = scene.picture(looks = 2)
-            assertTrue(back.movedFrom(before) in 0..height, "the text went ${back.movedFrom(before)} pixels")
-            assertTrue(back.isDrawn(line = MOVING - 1, height = height), "the lines it came back over are blank")
+            frame = screen(first = 200)
+            assertEquals(by, scene.picture(looks = 5).movedFrom(before), "the text moved as another screen came")
+            history = history(first = 1, last = 229)
+            assertEquals(by, scene.picture(looks = 30).movedFrom(before), "the text moved as its lines came anew")
+            assertEquals(emptyList(), told, "its computer was told")
+
+            scroll.toEnd()
+            assertTrue(scroll.isAtEnd)
+            assertTrue(scene.picture(looks = 2).movedFrom(before) != by, "it did not go back to the end")
         } finally {
             scene.close()
         }
     }
 
     @Test
-    fun `the text stays where the finger left it until its frame comes, and goes back when none does`() {
+    fun `a flung text flies one way and stays where it stops`() {
+        history = history(first = 1, last = 129)
+        val scene = terminal()
+        try {
+            scene.picture(looks = 30)
+            var y = START
+            scene.touch(PointerEventType.Press, y = y)
+            repeat(8) {
+                y += 12f
+                scene.picture(looks = 1)
+                scene.touch(PointerEventType.Move, y = y)
+            }
+            scene.touch(PointerEventType.Release, y = y)
+            val left = List(200) {
+                scene.picture(looks = 1)
+                scroll.left
+            }
+            assertEquals(left.sortedDescending(), left, "it went back")
+            assertTrue(left.first() - left.last() > SWIPED, "it did not fly: $left")
+            assertEquals(1, left.takeLast(20).distinct().size, "it does not stop")
+            assertEquals(emptyList(), told)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `lines not known here are asked for, all there may be near the first`() {
         val scene = terminal()
         try {
             val before = scene.picture()
             val height = before.lineHeight()
             scene.touch(PointerEventType.Press, y = START)
+            scene.touch(PointerEventType.Move, y = START + SWIPED * height)
+            scene.touch(PointerEventType.Move, y = START + (SWIPED + 1) * height)
+            assertEquals(0, scene.picture().movedFrom(before), "it went where no line is known")
+            assertEquals(listOf(OT_TERMINAL_HISTORY), asked)
+
+            history = history(first = 1, last = 129)
+            scene.picture(looks = 30)
+            assertEquals(listOf(OT_TERMINAL_HISTORY, 2000), asked)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `a program that gives no lines is told, and its text moves in its frames alone`() {
+        isScrolledThere = true
+        val scene = terminal()
+        try {
+            val before = scene.picture()
+            val height = before.lineHeight()
             var y = START
+            scene.touch(PointerEventType.Press, y = y)
             while (told.sum() > -SWIPED) {
                 y += 2f
                 scene.touch(PointerEventType.Move, y = y)
-                scene.picture(looks = 1)
+                assertEquals(0, scene.picture(looks = 1).movedFrom(before), "the text moved by itself")
+                assertTrue(y < HEIGHT, "the swipe told of ${told.sum()} lines")
             }
-            // It rests there first, so that it does not fly on.
-            scene.picture(looks = 20)
-            scene.touch(PointerEventType.Release, y = y)
-            isScrolling = true
-            val by = scene.picture(looks = 2).movedFrom(before)
-            // Two seconds: a slow network.
-            assertEquals(by, scene.picture(looks = 125).movedFrom(before), "the text went back before its frame came")
-
-            isScrolling = false
-            assertEquals(0, scene.picture(looks = 80).movedFrom(before), "nothing came, and the text stayed away")
-            assertTrue(by >= SWIPED * height)
+            frame = screen(first = 100 - SWIPED)
+            assertEquals(SWIPED * height, scene.picture().movedFrom(before))
         } finally {
             scene.close()
+        }
+    }
+
+    /** The finger goes down until the text went [pixels] at least, and stays there; how far the text went. */
+    private fun ImageComposeScene.swipe(
+        pixels: Int,
+        before: Bitmap,
+    ): Int {
+        var y = START
+        touch(PointerEventType.Press, y = y)
+        while (true) {
+            val moved = picture(looks = 1).movedFrom(before)
+            if (moved >= pixels) {
+                return moved
+            }
+            y += 2f
+            touch(PointerEventType.Move, y = y)
+            assertTrue(y < HEIGHT, "the text went $moved pixels")
         }
     }
 
@@ -98,7 +152,10 @@ class OtTerminalSwipeTest {
                     frame = frame,
                     textSize = OT_TERMINAL_TEXT,
                     isFocused = false,
-                    isScrolling = isScrolling,
+                    scroll = scroll,
+                    history = history,
+                    onHistory = { lines -> asked += lines },
+                    isScrolledThere = isScrolledThere,
                     onSize = { _, _ -> },
                     onScroll = { lines -> told += lines },
                     onTap = {},
@@ -164,6 +221,19 @@ class OtTerminalSwipeTest {
         height: Int,
     ): Boolean {
         return lines().subList(line * height, (line + 1) * height).distinct().size > 2
+    }
+
+    private fun history(
+        first: Int,
+        last: Int,
+    ): OtTerminalHistory {
+        val rule = "─".repeat(COLS)
+        val lines = (first..last).map { n -> "line of text $n" } + listOf(rule, "❯ ", rule)
+        return OtTerminalHistory(
+            text = lines.joinToString(separator = "\n"),
+            cols = COLS,
+            lines = OT_TERMINAL_HISTORY,
+        )
     }
 
     private fun screen(first: Int): OtTerminalFrame {

@@ -10,6 +10,7 @@ import io.thernal.otto.core.firebase.database.testing.FakeRealtimeDatabase
 import io.thernal.otto.features.commands.api.domain.model.CommandName
 import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
+import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.data.source.FakeHistoryLocalDataSource
 import io.thernal.otto.features.sessions.impl.data.source.SessionRemoteDataSourceImpl
 import kotlin.test.Test
@@ -71,6 +72,22 @@ class SessionArchiveRepositoryTest {
                 mapOf("sessionId" to "s1", "before" to "8b21"),
             )
         }
+    }
+
+    @Test
+    fun `the lines over a screen are its text and width, none when its computer has none to give`() = runTest {
+        answers("""{"text":"one\ntwo","cols":57}""")
+        val past = sessionRepository.screenPast(macId = "mac-a", sessionId = "s1", lines = 600)
+
+        assertEquals(ScreenPast(text = "one\ntwo", cols = 57), past)
+        verifySuspend {
+            commandSharedRepository.run("mac-a", CommandName.ScreenPast, mapOf("sessionId" to "s1", "lines" to "600"))
+        }
+
+        everySuspend { commandSharedRepository.run(any(), any(), any()) } returns CommandOutcome.Failed("no command")
+        assertEquals(null, sessionRepository.screenPast(macId = "mac-a", sessionId = "s1", lines = 600))
+        everySuspend { commandSharedRepository.run(any(), any(), any()) } returns CommandOutcome.Unanswered
+        assertFailsWith<Failure> { sessionRepository.screenPast(macId = "mac-a", sessionId = "s1", lines = 600) }
     }
 
     @Test

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import io.thernal.otto.core.designsystem.components.clipboard.rememberDsPasteText
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalScroll
 import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
@@ -32,10 +33,16 @@ internal fun GroupTerminal(
     onIntent: (GroupIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scroll = remember(group.selected) { OtTerminalScroll() }
+    // What is typed is seen: at the terminal's end.
+    val onTyped = { intent: GroupIntent ->
+        scroll.toEnd()
+        onIntent(intent)
+    }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val paste = rememberDsPasteText { text -> onIntent(GroupIntent.Paste(text = text)) }
+    val paste = rememberDsPasteText { text -> onTyped(GroupIntent.Paste(text = text)) }
     var isAttaching by remember { mutableStateOf(false) }
     val pickers = LocalOttoPickers.current
     val pickPhoto = pickers.rememberPhotoPicker { photo -> onIntent(GroupIntent.AttachPhoto(photo = photo)) }
@@ -57,8 +64,8 @@ internal fun GroupTerminal(
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             GroupInput(
                 focusRequester = focus,
-                onType = { text -> onIntent(GroupIntent.Type(text = text)) },
-                onKey = { key -> onIntent(GroupIntent.Press(key = key)) },
+                onType = { text -> onTyped(GroupIntent.Type(text = text)) },
+                onKey = { key -> onTyped(GroupIntent.Press(key = key)) },
                 onFocus = { isFocused = it },
             )
             GroupScreen(
@@ -66,6 +73,7 @@ internal fun GroupTerminal(
                 isFocused = isFocused,
                 onIntent = onIntent,
                 onTap = openKeyboard,
+                scroll = scroll,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -84,7 +92,13 @@ internal fun GroupTerminal(
                 isAttaching = isAttaching,
             ),
             onAttach = { isAttaching = !isAttaching }.takeIf { pickPhoto != null || pickFile != null },
-            onIntent = onIntent,
+            onIntent = { intent ->
+                if (intent is GroupIntent.Press) {
+                    onTyped(intent)
+                } else {
+                    onIntent(intent)
+                }
+            },
             onPaste = paste,
             onKeyboard = {
                 if (isKeyboardUp) {

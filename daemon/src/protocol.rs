@@ -1357,6 +1357,13 @@ pub struct ScreenCursor {
     pub y: u32,
 }
 
+/// `screenPast`'s output: the last lines a watched session's program wrote, its screen among them, as a frame's `text`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenPast {
+    pub text: String,
+    pub cols: u32,
+}
+
 /// `/events/{macId}`: the latest thing done in the background, which the apps show as a line with its link.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event {

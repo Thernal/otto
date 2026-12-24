@@ -8,7 +8,9 @@ import io.thernal.otto.core.protocol.ArchiveSearchDto
 import io.thernal.otto.core.protocol.FoldersListDto
 import io.thernal.otto.core.protocol.HubsListDto
 import io.thernal.otto.core.protocol.ProtocolJson
+import io.thernal.otto.core.protocol.ScreenPastDto
 import io.thernal.otto.features.commands.api.domain.model.CommandName
+import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
 import io.thernal.otto.features.sessions.api.domain.model.Account
 import io.thernal.otto.features.sessions.api.domain.model.AccountLimits
@@ -41,6 +43,7 @@ import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.Agreement
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
+import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.domain.model.StartedAgent
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import kotlin.time.Duration.Companion.seconds
@@ -200,6 +203,31 @@ class SessionRepositoryImpl(
                 .map { hit -> hit.toArchivedAgent(macId = macId) }
         } catch (unreadable: SerializationException) {
             throw Failure(message = "The computer's search results are unreadable", cause = unreadable)
+        }
+    }
+
+    override suspend fun screenPast(
+        macId: String,
+        sessionId: String,
+        lines: Int,
+    ): ScreenPast? {
+        val outcome = commandSharedRepository.run(
+            macId = macId,
+            name = CommandName.ScreenPast,
+            args = mapOf(SESSION_ID to sessionId, LINES to lines.toString()),
+        )
+        // Its computer said no: the program gives none, or its Otto does not know the command yet.
+        if (outcome is CommandOutcome.Failed) {
+            return null
+        }
+        return try {
+            val past = ProtocolJson.decodeFromString(
+                deserializer = ScreenPastDto.serializer(),
+                string = outcome.toOutput(),
+            )
+            ScreenPast(text = past.text, cols = past.cols)
+        } catch (unreadable: SerializationException) {
+            throw Failure(message = "The computer's screen is unreadable", cause = unreadable)
         }
     }
 
@@ -370,6 +398,7 @@ private fun HistoryDto.trimmed(): HistoryDto {
 private val RetryDelay = 30.seconds
 
 private const val SESSION_ID = "sessionId"
+private const val LINES = "lines"
 private const val BEFORE = "before"
 private const val AFTER = "after"
 private const val QUERY = "q"

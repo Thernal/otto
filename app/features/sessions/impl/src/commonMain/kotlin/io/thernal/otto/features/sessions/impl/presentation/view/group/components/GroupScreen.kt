@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -15,6 +16,7 @@ import com.composables.icons.lucide.Lucide
 import io.thernal.otto.core.designsystem.components.ot.OtIconButton
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalScreen
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalScroll
 import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
@@ -34,6 +36,7 @@ internal fun GroupScreen(
     onIntent: (GroupIntent) -> Unit,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
+    scroll: OtTerminalScroll = remember(group.selected) { OtTerminalScroll() },
 ) {
     Box(modifier = modifier) {
         // Laid out before its first frame too: the room it has is what its computer draws that frame in.
@@ -42,7 +45,10 @@ internal fun GroupScreen(
             textSize = group.textSize,
             typed = group.typed,
             isFocused = isFocused,
-            isScrolling = group.isScrolling,
+            scroll = scroll,
+            history = group.history,
+            isScrolledThere = group.isScrolledThere,
+            onHistory = { lines -> onIntent(GroupIntent.LookBack(lines = lines)) },
             onSize = { cols, rows -> onIntent(GroupIntent.Resize(cols = cols, rows = rows)) },
             onScroll = { lines -> onIntent(GroupIntent.Scroll(steps = lines)) },
             onTap = onTap,
@@ -69,11 +75,16 @@ internal fun GroupScreen(
             )
         }
         val back = group.frame?.back ?: 0
-        if (back > 0) {
+        if (back > 0 || !scroll.isAtEnd) {
             OtIconButton(
                 icon = Lucide.ArrowDownToLine,
                 label = stringResource(Res.string.group_to_end),
-                onClick = { onIntent(GroupIntent.ScrollToEnd) },
+                onClick = {
+                    scroll.toEnd()
+                    if (back > 0) {
+                        onIntent(GroupIntent.ScrollToEnd)
+                    }
+                },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(OtSpace.s12)

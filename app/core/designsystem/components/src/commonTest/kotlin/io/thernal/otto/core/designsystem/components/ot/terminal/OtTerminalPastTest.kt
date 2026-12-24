@@ -3,35 +3,47 @@ package io.thernal.otto.core.designsystem.components.ot.terminal
 import androidx.compose.ui.text.AnnotatedString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class OtTerminalPastTest {
     @Test
-    fun `lines gone past are known when the text comes back`() {
-        val end = lines(11..20)
-        val further = lines(8..17)
-        val up = OtTerminalPast(moving = 10).after(before = end, by = 3, moving = 10)
+    fun `lines that went up are over the screen and keep their numbers`() {
+        val past = OtTerminalPast(moving = 10).after(before = lines(1..10), by = -3, moving = 10)
 
-        assertEquals(3, moved(end, further))
-        assertEquals(listOf("line 18", "line 19", "line 20"), up.newer.map { row -> row.plain })
-        assertEquals(emptyList(), up.older)
-        assertEquals("line 18", up.line(index = 10, rows = further)?.plain)
-        assertEquals("line 8", up.line(index = 0, rows = further)?.plain)
+        assertEquals(listOf("line 1", "line 2", "line 3"), past.older.map { row -> row.plain })
+        assertEquals(3, past.first)
+        assertEquals("line 3", past.line(index = -1, rows = lines(4..13))?.plain)
+        assertEquals("line 4", past.line(index = 0, rows = lines(4..13))?.plain)
+        assertEquals(null, past.line(index = -4, rows = lines(4..13)))
 
-        val down = up.after(before = further, by = -3, moving = 10)
-        assertEquals(listOf("line 8", "line 9", "line 10"), down.older.map { row -> row.plain })
-        assertEquals(emptyList(), down.newer)
-        assertEquals("line 10", down.line(index = -1, rows = end)?.plain)
-        assertEquals(null, down.line(index = -4, rows = end))
-        // The same line keeps its number.
-        assertEquals(0, down.first)
+        val back = past.after(before = lines(4..13), by = 1, moving = 10)
+        assertEquals(listOf("line 1", "line 2"), back.older.map { row -> row.plain })
+        assertEquals(2, back.first)
     }
 
     @Test
-    fun `a prompt that grows takes lines off the end`() {
-        val past = OtTerminalPast(moving = 5).after(before = lines(1..5), by = 0, moving = 3)
+    fun `another text goes under the one before, and what was between is missing`() {
+        val past = OtTerminalPast(moving = 5).after(before = lines(1..5), by = null, moving = 5)
 
-        assertEquals(listOf("line 4", "line 5"), past.newer.map { row -> row.plain })
-        assertEquals(emptyList(), past.older)
+        assertEquals(lines(1..5), past.older)
+        assertEquals(5, past.first)
+        assertFalse(past.isWhole)
+
+        val whole = past.with(history = lines(1..40) + rows("────────────", "❯ "), rows = lines(36..40))
+        assertEquals(lines(1..35), whole.older)
+        assertTrue(whole.isWhole)
+    }
+
+    @Test
+    fun `the lines above are those over the screen's own, the last such place`() {
+        val history = rows("", "") + lines(1..5) + lines(1..5) + rows("", "")
+        val past = OtTerminalPast(moving = 5).with(history = history, rows = lines(1..5))
+
+        assertEquals(lines(1..5), past.older)
+        // Written on meanwhile, so far that nothing is the same.
+        val other = OtTerminalPast(moving = 3).with(history = lines(1..9), rows = lines(20..22))
+        assertEquals(lines(1..6), other.older)
     }
 
     @Test
@@ -50,6 +62,7 @@ class OtTerminalPastTest {
         assertEquals(null, moved(lines(1..10), lines(50..60)))
         assertEquals(0, moved(lines(1..10), lines(1..9) + rows("✻ Working")))
         assertEquals(-2, moved(lines(1..10), lines(3..10) + rows("new", "newer")))
+        assertEquals(3, moved(lines(11..20), lines(8..17)))
     }
 
     private fun moved(

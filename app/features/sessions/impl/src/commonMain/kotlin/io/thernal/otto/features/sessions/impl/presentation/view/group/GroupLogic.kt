@@ -1,7 +1,9 @@
 package io.thernal.otto.features.sessions.impl.presentation.view.group
 
+import io.thernal.otto.core.designsystem.components.ot.terminal.OT_TERMINAL_HISTORY
 import io.thernal.otto.core.designsystem.components.ot.terminal.OT_TERMINAL_TEXT
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalHistory
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.core.domain.safecall.safeCall
 import io.thernal.otto.core.presentation.api.logic.Logic
@@ -63,8 +65,8 @@ import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
  * A project's agents, each its terminal — or, as [place] says, one session alone: the shown one's screen, which
- * its computer draws at the phone's size for as long as the page is shown and asked again every 10 seconds; what is
- * typed and scrolled there, in order, and the answers to its asks.
+ * its computer draws at the phone's size for as long as the page is shown and asked again every 10 seconds, with the
+ * lines over it to scroll through here; what is typed there, in order, and the answers to its asks.
  */
 internal class GroupLogic(
     private val place: GroupPlace,
@@ -107,8 +109,14 @@ internal class GroupLogic(
     /** Lines were scrolled and wait a moment for the next ones. */
     private var isScrolling = false
 
-    /** Goes up with every scroll and every answer to one: the last one's frame is waited for. */
-    private var scrolls = 0
+    /** The lines over each terminal's screen, as last given. */
+    private val histories = mutableMapOf<String, OtTerminalHistory>()
+
+    /** The terminal, and its width, whose lines were asked for since it was opened. */
+    private var lookedBack: Pair<String, Int>? = null
+
+    /** Those whose lines are on their way. */
+    private val lookingBack = mutableSetOf<String>()
 
     /** Told already that what is on its way did not get there. */
     private var isFailureTold = false
@@ -148,6 +156,8 @@ internal class GroupLogic(
                     frame = frameOf(next.selected),
                     isStale = seen != next.selected,
                     isUnreached = isUnreached && selected == next.selected,
+                    history = histories[next.selected],
+                    isScrolledThere = isScrolledThere && selected == next.selected,
                     askId = next.askId,
                     answers = next.answers,
                 )
@@ -178,6 +188,8 @@ internal class GroupLogic(
                         isStale = seen != intent.sessionId,
                         isUnreached = false,
                         typed = outbox.typed(intent.sessionId),
+                        history = histories[intent.sessionId],
+                        isScrolledThere = isScrolledThere && selected == intent.sessionId,
                     )
                 }
             }
@@ -202,6 +214,8 @@ internal class GroupLogic(
 
             GroupIntent.HoldAlt -> setState { copy(isAlt = !isAlt) }
 
+            is GroupIntent.LookBack -> state.selected?.let { id -> lookBack(sessionId = id, lines = intent.lines) }
+
             is GroupIntent.Scroll -> scroll(steps = intent.steps)
 
             GroupIntent.ScrollToEnd -> scroll(steps = state.frame?.back ?: 0)
@@ -209,6 +223,7 @@ internal class GroupLogic(
             is GroupIntent.Resize -> {
                 size.value = intent
                 lastScreenRepository.keepSize(cols = intent.cols, rows = intent.rows)
+                lookBackOnce()
             }
 
             is GroupIntent.ResizeText -> {
@@ -263,10 +278,47 @@ internal class GroupLogic(
             },
         )
         if (screen.sessionId == state.selected) {
+            if (seen != screen.sessionId) {
+                lookedBack = null
+            }
             seen = screen.sessionId
             val frame = screen.toTerminalFrame()
             // Together: what was typed leaves as the frame that holds it comes.
             setState { copy(frame = frame, isStale = false, isUnreached = false, typed = typedOver(frame)) }
+            lookBackOnce()
+        }
+    }
+
+    /** Before the finger goes there, so that a swipe has the lines at once; anew for another width. */
+    private fun Scope.lookBackOnce() {
+        val sessionId = state.selected ?: return
+        val cols = state.frame?.cols ?: return
+        val opened = sessionId to cols
+        if (!state.isStale && lookedBack != opened && size.value?.cols == cols) {
+            lookedBack = opened
+            lookBack(sessionId = sessionId, lines = OT_TERMINAL_HISTORY)
+        }
+    }
+
+    /** One that does not come is asked for again by the next swipe. */
+    private fun Scope.lookBack(
+        sessionId: String,
+        lines: Int,
+    ) {
+        if (!lookingBack.add(sessionId)) {
+            return
+        }
+        launch {
+            val past = safeCall {
+                sessionRepository.screenPast(macId = place.macId, sessionId = sessionId, lines = lines)
+            }
+            lookingBack -= sessionId
+            past.onSuccess { given ->
+                given?.let { histories[sessionId] = OtTerminalHistory(text = it.text, cols = it.cols, lines = lines) }
+                if (state.selected == sessionId) {
+                    setState { copy(history = histories[sessionId], isScrolledThere = given == null) }
+                }
+            }
         }
     }
 
@@ -305,9 +357,7 @@ internal class GroupLogic(
             outbox.add(GroupOutbox.Item.Scroll(sessionId = sessionId, steps = next))
             left -= next
         }
-        scrolls++
-        setState { copy(isScrolling = true) }
-        // The text is under the finger already: its lines go together a few at a time, not each in a send of its own.
+        // They go together a few at a time, not each in a send of its own.
         if (!isScrolling) {
             isScrolling = true
             launch {
@@ -337,9 +387,6 @@ internal class GroupLogic(
             launch {
                 val done = send(item)
                 outbox.landed(item)
-                if (item is GroupOutbox.Item.Scroll) {
-                    awaitScrolled()
-                }
                 if (done != null) {
                     sent(item = item, at = done.at)
                 } else {
@@ -349,17 +396,6 @@ internal class GroupLogic(
                     isFailureTold = false
                 }
                 sendOut()
-            }
-        }
-    }
-
-    /** Its computer scrolled, or could not: a frame that shows it comes now, or there was nothing more that way. */
-    private fun Scope.awaitScrolled() {
-        val known = ++scrolls
-        launch {
-            delay(ScrollShowsWithin)
-            if (known == scrolls && !outbox.isScrolling) {
-                setState { copy(isScrolling = false) }
             }
         }
     }
@@ -382,9 +418,6 @@ internal class GroupLogic(
     private fun Scope.failed() {
         outbox.clear()
         showTyped()
-        if (!outbox.isScrolling) {
-            setState { copy(isScrolling = false) }
-        }
         if (!isFailureTold) {
             isFailureTold = true
             emit(GroupEffect.Failed(reason = Res.string.sessions_not_sent.ui()))
@@ -482,9 +515,6 @@ internal class GroupLogic(
 
 /** What is scrolled within this goes in one send. */
 private val ScrollsEvery = 60.milliseconds
-
-/** The frame with the scrolled lines is here within this after its computer's answer, or none will be. */
-private val ScrollShowsWithin = 700.milliseconds
 
 /** A watch is repeated this often; the computer stops writing 20 seconds after the last. */
 private val WatchEvery = 10.seconds

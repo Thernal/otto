@@ -10,6 +10,8 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalHistory
+import io.thernal.otto.core.domain.failure.Failure
 import io.thernal.otto.core.presentation.api.string.ui
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.asks.api.domain.model.Ask
@@ -29,6 +31,7 @@ import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
+import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupEffect
@@ -70,6 +73,13 @@ class GroupLogicTest {
             ),
         )
     }
+
+    init {
+        everySuspend { sessionRepository.screenPast(any(), any(), any()) } calls { (_: String, _: String, lines: Int) ->
+            ScreenPast(text = "$lines lines", cols = 57)
+        }
+    }
+
     private val askSharedRepository = mock<AskSharedRepository> {
         every { asks() } returns asks
         everySuspend { answer(any(), any()) } returns true
@@ -414,21 +424,45 @@ class GroupLogicTest {
     }
 
     @Test
-    fun `what was scrolled is awaited for a moment after its computer's answer`() = runTest {
-        storeTest(GroupState(), logic(first = "idle")) {
+    fun `the lines over an opened terminal come with it, and more when a swipe asks`() = runTest {
+        storeTest(GroupState(), logic()) {
+            val shown = subscribe()
+            send(GroupIntent.Resize(cols = 57, rows = 43))
             skipAll()
-            send(GroupIntent.Scroll(steps = -1))
-            assertEquals(true, state.isScrolling)
-            advance(600)
-            skipAll()
-            send(GroupIntent.Scroll(steps = -1))
-            advance(600)
-            skipAll()
-            assertEquals(true, state.isScrolling)
+            assertEquals(OtTerminalHistory(text = "600 lines", cols = 57, lines = 600), state.history)
 
-            advance(300)
+            send(GroupIntent.LookBack(lines = 2000))
             skipAll()
-            assertEquals(false, state.isScrolling)
+            assertEquals("2000 lines", state.history?.text)
+            assertEquals(false, state.isScrolledThere)
+
+            send(GroupIntent.Select(sessionId = "idle"))
+            skipAll()
+            assertEquals(null, state.history)
+            shown.cancel()
+        }
+    }
+
+    @Test
+    fun `a program that gives no lines scrolls at its computer, and one not heard of is asked again`() = runTest {
+        var isHeard = false
+        everySuspend { sessionRepository.screenPast(any(), any(), any()) } calls {
+            if (!isHeard) {
+                throw Failure(message = "The computer did not answer")
+            }
+            null
+        }
+        storeTest(GroupState(), logic()) {
+            val shown = subscribe()
+            send(GroupIntent.Resize(cols = 57, rows = 43))
+            skipAll()
+            assertEquals(null to false, state.history to state.isScrolledThere)
+
+            isHeard = true
+            send(GroupIntent.LookBack(lines = 600))
+            skipAll()
+            assertEquals(true, state.isScrolledThere)
+            shown.cancel()
         }
     }
 

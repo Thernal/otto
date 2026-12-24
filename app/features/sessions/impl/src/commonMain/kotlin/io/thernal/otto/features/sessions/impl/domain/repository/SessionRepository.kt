@@ -8,6 +8,7 @@ import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.Agreement
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
+import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.domain.model.StartedAgent
 import kotlinx.coroutines.flow.Flow
 
@@ -17,6 +18,16 @@ interface SessionRepository : SessionSharedRepository {
         macId: String,
         sessionId: String,
     ): Flow<AgentScreen?>
+
+    /**
+     * The last [lines] lines the program of a watched session wrote; `null` when it gives none. Throws when its computer
+     * does not answer.
+     */
+    suspend fun screenPast(
+        macId: String,
+        sessionId: String,
+        lines: Int,
+    ): ScreenPast?
 
     /** Every computer's closed agents, the last closed first. */
     fun archive(): Flow<List<ArchivedAgent>>

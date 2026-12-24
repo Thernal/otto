@@ -39,7 +39,7 @@ const AGAIN: Duration = Duration::from_secs(1);
 const AGAIN_MOST: Duration = Duration::from_secs(30);
 /// What a watched terminal sends as it is used: run as soon as the command is verified, with its result written once,
 /// after. Nothing waits for the database in between.
-const AT_ONCE: [&str; 5] = ["agentInput", "agentKeys", "agentScroll", "askAnswer", "screenWatch"];
+const AT_ONCE: [&str; 6] = ["agentInput", "agentKeys", "agentScroll", "askAnswer", "screenPast", "screenWatch"];
 /// What must reach a session's pane in the order it was written.
 const IN_ORDER: [&str; 3] = ["agentInput", "agentKeys", "agentScroll"];
 const RUN_TESTS: &str = "Run the project's tests and tell me the result.";
@@ -526,6 +526,7 @@ impl Daemon {
                 }
                 Ok(None)
             }
+            "screenPast" => Ok(Some(self.screen_past(text("sessionId")?, text("lines")?).await?)),
             "hubsList" => Ok(Some(self.hubs_list().await?)),
             "foldersList" => Ok(Some(super::folders::list(args.get("path").and_then(Value::as_str)).await?)),
             "archiveSearch" => Ok(Some(self.search_archive(text("q")?).await?)),

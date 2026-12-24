@@ -43,7 +43,12 @@ sealed interface GroupIntent {
 
     data object HoldAlt : GroupIntent
 
-    /** The terminal's text by so many lines; negative toward older ones. */
+    /** The last [lines] lines of the shown terminal, to scroll through. */
+    data class LookBack(
+        val lines: Int,
+    ) : GroupIntent
+
+    /** The terminal's text by so many lines at its computer; negative toward older ones. */
     data class Scroll(
         val steps: Int,
     ) : GroupIntent

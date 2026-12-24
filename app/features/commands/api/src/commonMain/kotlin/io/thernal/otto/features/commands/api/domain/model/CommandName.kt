@@ -45,6 +45,9 @@ enum class CommandName {
     AgentScroll,
     AgentType,
     ScreenWatch,
+
+    /** The lines over a watched terminal's screen: `sessionId`, `lines`; its output is the text with its width. */
+    ScreenPast,
     AgentStart,
     HubsList,
 

@@ -2,19 +2,30 @@ package io.thernal.otto.core.designsystem.components.ot.terminal
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.AnnotatedString
+import kotlin.math.abs
 
 /**
- * The lines a terminal's text went past, so that a swipe back finds them before its computer draws them again.
- * A program scrolls all its lines but its prompt: [moving] is how many from the top. [older] are the known ones above
- * them, [newer] those below, each from the top down. [first] numbers the first moving line: a line keeps its number
- * while it moves.
+ * What a terminal's program wrote before, its screen at the end, as its computer gave it once: [text] with its colours,
+ * at [cols] wide. [lines]: how many were asked for.
+ */
+@Immutable
+data class OtTerminalHistory(
+    val text: String,
+    val cols: Int,
+    val lines: Int,
+)
+
+/**
+ * The lines over a terminal's screen, for a swipe to go through. A program scrolls all its lines but its prompt:
+ * [moving] is how many from the top. [older] are the known ones above them, from the top down. [first] numbers the first
+ * moving line: a line keeps its number while it moves. [isWhole]: none is missing between them.
  */
 @Immutable
 internal data class OtTerminalPast(
     val moving: Int,
     val first: Int = 0,
     val older: List<OtTerminalRow> = emptyList(),
-    val newer: List<OtTerminalRow> = emptyList(),
+    val isWhole: Boolean = true,
 ) {
     /** The line [index] lines under the first moving one, of a frame of [rows]; `null` for one never seen. */
     fun line(
@@ -24,27 +35,39 @@ internal data class OtTerminalPast(
         return when {
             index < 0 -> older.getOrNull(older.size + index)
             index < moving -> rows.getOrNull(index)
-            else -> newer.getOrNull(index - moving)
+            else -> null
         }
     }
 
-    /** After the text of [before] went [by] lines down (up when negative) and [moving] of its lines move now. */
+    /**
+     * After the text of [before] went [by] lines down (up when negative) and [moving] of its lines move now; `null`:
+     * another text came, so all of it went up, and what was between them is not known.
+     */
     fun after(
         before: List<OtTerminalRow>,
-        by: Int,
+        by: Int?,
         moving: Int,
     ): OtTerminalPast {
-        val lines = List(this.moving) { index -> before.getOrNull(index) ?: BlankTerminalRow }
-        val goneUp = lines.take((-by).coerceAtLeast(0))
-        val goneDown = lines.drop((moving - by).coerceAtLeast(0))
-        val cameDown = by.coerceAtLeast(0)
-        val cameUp = (moving - (this.moving + by)).coerceAtLeast(0)
+        val down = by ?: -this.moving
+        val goneUp = List((-down).coerceIn(0, this.moving)) { index -> before.getOrNull(index) ?: BlankTerminalRow }
         return OtTerminalPast(
             moving = moving,
-            first = first - by,
-            older = (older.dropLast(cameDown) + goneUp).takeLast(KNOWN_MOST),
-            newer = (goneDown + newer.drop(cameUp)).take(KNOWN_MOST),
+            first = first - down,
+            older = (older.dropLast(down.coerceAtLeast(0)) + goneUp).takeLast(KNOWN_MOST),
+            isWhole = isWhole && by != null,
         )
+    }
+
+    /** With the lines above the frame of [rows] as [history] has them. */
+    fun with(
+        history: List<OtTerminalRow>,
+        rows: List<OtTerminalRow>,
+    ): OtTerminalPast {
+        val text = history.map { row -> row.plain.trimEnd() }
+        val screen = rows.take(moving).map { row -> row.plain.trimEnd() }
+        // Written on since: the end of it is still the nearest there is.
+        val above = placeOf(lines = screen, text = text, near = text.size) ?: (text.size - moving).coerceAtLeast(0)
+        return copy(older = history.take(above).dropWhile { row -> row.plain.isBlank() }, isWhole = true)
     }
 }
 
@@ -73,39 +96,53 @@ internal fun linesMoved(
 ): Int? {
     val old = before.take(was).map { row -> row.plain.trimEnd() }
     val new = after.take(now).map { row -> row.plain.trimEnd() }
+    return placeOf(lines = old, text = new, near = 0)
+}
+
+/**
+ * Where in [text] the first of [lines] is, before its start when negative: where the most of them are the same, half of
+ * those written in both at least; the nearest to [near] among equals. `null` when they are not there.
+ */
+internal fun placeOf(
+    lines: List<String>,
+    text: List<String>,
+    near: Int,
+): Int? {
     var best: Int? = null
     var most = 0
-    // The nearest first, so that among equals it wins.
-    for (way in 0 until maxOf(old.size, new.size)) {
-        for (by in setOf(way, -way)) {
-            val (both, same) = compared(old = old, new = new, by = by)
-            if (same > most && same >= SAME_LEAST && same * 2 >= both) {
-                best = by
-                most = same
-            }
+    for (place in 1 - lines.size until text.size) {
+        val same = sameAt(place = place, lines = lines, text = text)
+        val isBetter = when {
+            same < SAME_LEAST -> false
+            same == most -> best?.let { known -> abs(place - near) < abs(known - near) } ?: true
+            else -> same > most
+        }
+        if (isBetter) {
+            best = place
+            most = same
         }
     }
     return best
 }
 
-/** Of the lines written in both when [new] is [by] lines further down than [old]: how many, and how many the same. */
-private fun compared(
-    old: List<String>,
-    new: List<String>,
-    by: Int,
-): Pair<Int, Int> {
+/** How many of [lines] are the same in [text] from [place] on; none when fewer than half of those written in both are. */
+private fun sameAt(
+    place: Int,
+    lines: List<String>,
+    text: List<String>,
+): Int {
     var both = 0
     var same = 0
-    for (index in maxOf(0, -by) until minOf(old.size, new.size - by)) {
-        val line = old[index]
-        if (line.isNotEmpty() && new[index + by].isNotEmpty()) {
+    for (index in maxOf(0, -place) until minOf(lines.size, text.size - place)) {
+        val line = lines[index]
+        if (line.isNotEmpty() && text[index + place].isNotEmpty()) {
             both++
-            if (line == new[index + by]) {
+            if (line == text[index + place]) {
                 same++
             }
         }
     }
-    return both to same
+    return same.takeIf { it * 2 >= both } ?: 0
 }
 
 /** A line across, as a prompt's box begins with; a corner or a word on it may be there. */
@@ -121,7 +158,7 @@ internal val BlankTerminalRow = OtTerminalRow(
     grounds = emptyList(),
 )
 
-private const val KNOWN_MOST = 500
+private const val KNOWN_MOST = 3000
 private const val MOVING_LEAST = 3
 private const val SAME_LEAST = 2
 private const val RULE_LEAST = 10

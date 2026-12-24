@@ -484,7 +484,7 @@ A computer's daemon reads only its own `/commands/{macId}` and runs a command on
 and still in `/devices`, the signature verifies with the key it was trusted by, it has not expired, its `expiresAt` is at most 5 minutes after its `issuedAt` and its id was not
 run before (ids are remembered for 10 minutes, across restarts). It writes the `running` (or `rejected`) result first
 and only then deletes the command: while that write fails, the command stays and is tried again. What a watched
-terminal sends as it is used (`agentInput`, `agentKeys`, `agentScroll`, `screenWatch`), and `askAnswer`, get no `running`: they run as soon
+terminal sends as it is used (`agentInput`, `agentKeys`, `agentScroll`, `screenWatch`, `screenPast`), and `askAnswer`, get no `running`: they run as soon
 as they are verified, and their `done` or `failed` is written right after. The first three run in the order they were written,
 one session's one after another. The daemon takes a command from the event stream itself, and hears there which devices
 are left; it asks the database only while that stream is down. The signed text is the command without `signature`, as RFC 8785 JSON: keys sorted, no spaces, and
@@ -534,7 +534,7 @@ level.
 | `tts` | `sessionId`, `messageId` | reads one of the session's messages aloud, in Azerbaijani — a `history` message's `id` | JSON: `{ mime, durationMs, data }` |
 | `deviceAdd` | `deviceId`, `publicKey`, `name`, `platform` | adds a desktop as a device, from its QR (Pairing → A desktop with no daemon) | the name |
 | `askAnswer` | `askId`, and `optionId`, `text` or `answers` | answers an open ask of this computer (`/asks`): `optionId` one of its options, `text` the owner's own words, `answers` one string per question | |
-| `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentKeys`, `agentInput`, `agentAttach`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `hubsList`, `foldersList` | | the manager's commands — The manager → Commands | |
+| `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentKeys`, `agentInput`, `agentAttach`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `screenPast`, `hubsList`, `foldersList` | | the manager's commands — The manager → Commands | |
 
 The commands that type need the session in tmux or in Claude Code's background (`/live`'s `tmux`), idle for `send`,
 `continue` and `runTests`, and its window showing it; otherwise they are `failed` with the reason. `history` reads the transcript: `role` is `user`, `assistant`, `tool` (a tool call: its
@@ -1164,6 +1164,7 @@ Commands like any other (`/commands`): signed, `args` strings. `macId` of the co
 | `archiveSearch` | `q` | searches this computer's archive: names, results and messages | JSON: `{ results: [{ sessionId, hit?, …the archive entry }] }`, newest first |
 | `archiveOpen` | `sessionId`, `before?`, `limit?` | a page of a closed agent's chat, as `history` | JSON: `{ messages, before? }` |
 | `screenWatch` | `sessionId`, `cols`, `rows?`, `via?` | starts or keeps up its screen, the pane `cols` wide (20 to 300) and, when given, `rows` high (5 to 200); `via` `phone` \| `desktop` says who watches (The screen) | |
+| `screenPast` | `sessionId`, `lines` | the last `lines` lines (50 to 2000) the program of a watched screen wrote, the screen among them, at the width it has: tmux's own for a plain program; one that scrolls by itself (Claude Code) draws them into its window, made that high for a moment, which no frame shows. `failed` when nobody watches it or its program has no more to draw | JSON: `{ text, cols }`, `text` as a frame's, at most 512 KB |
 | `hubsList` | — | the repos of the vault's project hubs | JSON: `{ repos: [{ hub, name, path, remote?, present?, account? }] }`; `present`: `false` when it must be cloned |
 | `foldersList` | `path?` | the folders in a folder of this computer, the home folder when absent, by name; hidden ones and files are left out, and so is what is past 500 (`cut`) | JSON: `{ path, parent?, folders: [{ name, repo? }], cut? }`; `repo`: `true` for a git checkout |
 
@@ -1375,6 +1376,9 @@ stops, gives the pane its size back and deletes the node.
 - **`cursor`** is `{ x, y }`, its column and row from the top left, 0 first; absent while the program hides it. **`back`**
   is how many lines further up than the pane itself the frame is, after `agentScroll`; absent at its end. Any key or text
   brings it back to the end.
+- **Scrolling** is the watcher's own: `screenPast` gives it the lines above the screen, it puts the frames after them and
+  moves through them with nothing sent. `agentScroll` is for a program that gives none, and for a daemon older than
+  `screenPast`.
 - **Who gets it.** A signed command (`/commands`: a phone, or a desktop in Remote mode) reads Firebase: its frames are
   written to the node, whatever its `via` says. The desktop on the computer that runs the agent asks over the local
   socket (`local.md`) and gets the frames there alone: **nothing is written to Firebase** for it — absent `via` on the
