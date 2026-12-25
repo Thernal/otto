@@ -28,6 +28,11 @@ object HomeChords {
     val Otto = DeskChord(Key.Zero)
     val Settings = DeskChord(Key.Comma)
     val Minimise = letter(Key.M)
+    val TextBigger = DeskChord(Key.Equals)
+    val TextSmaller = DeskChord(Key.Minus)
+
+    /** ⌘0 is Otto's. */
+    val TextActual = DeskChord(Key.Zero, isAlt = true)
     val NextTab = tabStep(Key.DirectionRight)
     val PreviousTab = tabStep(Key.DirectionLeft)
     private val digits = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
@@ -60,7 +65,8 @@ fun DeskChord.after(words: String): String = "$words  ${label()}"
 
 /**
  * Whether [event], read before any component hears it, presses this: the whole chord, nothing more held. The Azeri
- * layout has Ü where others have W, and W is on none of its keys.
+ * layout has Ü where others have W, and W is on none of its keys. Plus is = with or without
+ * Shift, and the number pad's plus and minus are as good.
  */
 fun DeskChord.isPressedBy(
     event: KeyEvent,
@@ -74,8 +80,15 @@ fun DeskChord.isPressedBy(
         event.isControlDown == isCommand && event.isAltDown == (isAlt || isControl) && !event.isMetaDown
     }
     val code = key.nativeKeyCode
-    val isKey = event.keyCode == code || (code == KeyEvent.VK_W && event.extendedKeyCode == AZERI_W)
-    return isHeld && isKey && event.isShiftDown == isShift
+    val isKey = event.keyCode == code || event.keyCode in SAME_KEYS[code].orEmpty() || event.extendedKeyCode == AZERI_KEYS[code]
+    return isHeld && isKey && (event.isShiftDown == isShift || code == KeyEvent.VK_EQUALS)
 }
 
-private val AZERI_W = KeyEvent.getExtendedKeyCodeForChar('ü'.code)
+private val AZERI_KEYS = mapOf(
+    KeyEvent.VK_W to 'ü',
+).mapValues { (_, letter) -> KeyEvent.getExtendedKeyCodeForChar(letter.code) }
+
+private val SAME_KEYS = mapOf(
+    KeyEvent.VK_EQUALS to setOf(KeyEvent.VK_PLUS, KeyEvent.VK_ADD),
+    KeyEvent.VK_MINUS to setOf(KeyEvent.VK_SUBTRACT),
+)

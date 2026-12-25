@@ -70,6 +70,7 @@ fun HomeWindow(
     val colors = OtTheme.colors
     val terminals = remember { TermHost(colors = { colors }, onEnd = { key -> state.dropShell(key) }, canStart = startsTerminals) }
     DisposableEffect(Unit) { onDispose { terminals.closeAll() } }
+    SideEffect { terminals.textSize = state.textSize }
     val nowMs by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(TICK_MS)

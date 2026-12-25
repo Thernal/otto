@@ -20,7 +20,10 @@ import com.composables.icons.lucide.PanelTop
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.SquareTerminal
+import com.composables.icons.lucide.Type
 import com.composables.icons.lucide.X
+import com.composables.icons.lucide.ZoomIn
+import com.composables.icons.lucide.ZoomOut
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
 import io.thernal.otto.desktop.desk.DeskChord
 import io.thernal.otto.desktop.desk.DeskEntry
@@ -306,6 +309,34 @@ private fun viewEntries(
             menu = DeskMenu.View,
             run = state::toggleStats,
             chord = HomeChords.Stats,
+        ),
+        DeskEntry(
+            id = "text-bigger",
+            label = "Bigger text",
+            icon = Lucide.ZoomIn,
+            group = DeskGroup.View,
+            menu = DeskMenu.View,
+            run = { state.growText(1) },
+            chord = HomeChords.TextBigger,
+            isDividedAbove = true,
+        ),
+        DeskEntry(
+            id = "text-smaller",
+            label = "Smaller text",
+            icon = Lucide.ZoomOut,
+            group = DeskGroup.View,
+            menu = DeskMenu.View,
+            run = { state.growText(-1) },
+            chord = HomeChords.TextSmaller,
+        ),
+        DeskEntry(
+            id = "text-actual",
+            label = "Actual size",
+            icon = Lucide.Type,
+            group = DeskGroup.View,
+            menu = DeskMenu.View,
+            run = state::resetText,
+            chord = HomeChords.TextActual,
         ),
     )
 }

@@ -64,6 +64,27 @@ class HomeKeysTest {
     }
 
     @Test
+    fun `the text grows by a point, within its bounds, and is kept`() {
+        press("text-bigger")
+        assertEquals(HomeState.TEXT_SIZE + 1, HomeState(prefs).textSize)
+        repeat(40) { press("text-smaller") }
+        assertTrue(state.textSize >= 8f)
+        press("text-actual")
+        assertEquals(HomeState.TEXT_SIZE, state.textSize)
+    }
+
+    @Test
+    fun `plus is pressed with Shift or without, and on the number pad`() {
+        val meta = InputEvent.META_DOWN_MASK
+        assertTrue(HomeChords.TextBigger.isPressedBy(key(KeyEvent.VK_EQUALS, meta), HostOs.MacOs))
+        assertTrue(HomeChords.TextBigger.isPressedBy(key(KeyEvent.VK_EQUALS, meta or InputEvent.SHIFT_DOWN_MASK), HostOs.MacOs))
+        assertTrue(HomeChords.TextBigger.isPressedBy(key(KeyEvent.VK_ADD, meta), HostOs.MacOs))
+        assertTrue(HomeChords.TextSmaller.isPressedBy(key(KeyEvent.VK_SUBTRACT, meta), HostOs.MacOs))
+        assertFalse(HomeChords.TextSmaller.isPressedBy(key(KeyEvent.VK_MINUS, 0), HostOs.MacOs))
+        assertEquals("⌘+", HomeChords.TextBigger.label(HostOs.MacOs))
+    }
+
+    @Test
     fun `a folded section's rows have no key`() {
         state.openSections[SECTION_WAITING] = false
         assertEquals(listOf("asking", "finished", "working"), entries().filter { it.id.startsWith("row-") }.map { it.label })

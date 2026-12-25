@@ -158,6 +158,10 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     var sideWidth by mutableStateOf(prefs.getFloat("sideWidth", SIDE_WIDTH).dp)
     var statsWidth by mutableStateOf(prefs.getFloat("statsWidth", STATS_WIDTH).dp)
 
+    /** The size of the terminals' text, in points; a file read here grows with it. */
+    var textSize by mutableStateOf(prefs.getFloat("textSize", TEXT_SIZE).coerceIn(TEXT_LEAST, TEXT_MOST))
+        private set
+
     /** The left terminal's share of a group's page when two stand side by side. */
     var splitShare by mutableStateOf(prefs.getFloat("splitShare", HALF))
 
@@ -210,6 +214,17 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         prefs.putFloat("statsWidth", statsWidth.value)
         prefs.putFloat("splitShare", splitShare)
         prefs.put("shares", sectionShares.entries.joinToString(",") { "${it.key}=${it.value}" })
+    }
+
+    /** Makes the text [steps] points bigger, or smaller when negative. */
+    fun growText(steps: Int) = keepTextSize(textSize + steps)
+
+    /** Gives the text the size it began with. */
+    fun resetText() = keepTextSize(TEXT_SIZE)
+
+    private fun keepTextSize(size: Float) {
+        textSize = size.coerceIn(TEXT_LEAST, TEXT_MOST)
+        prefs.putFloat("textSize", textSize)
     }
 
     /** Names [key] [name]; a blank name gives it back its own. */
@@ -409,14 +424,19 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         toast = HomeToast(text, undo)
     }
 
-    private companion object {
+    companion object {
+        /** The design's own size of a terminal's text. */
+        const val TEXT_SIZE = 12.5f
+        private const val TEXT_LEAST = 8.5f
+        private const val TEXT_MOST = 28.5f
+
         // Only the latest marks are kept: an old one names a finish no agent has any more.
-        const val MARKS_KEPT = 400
-        const val PAST_KEPT = 20
-        const val DOUBLE_CLICK_MS = 400L
-        const val SIDE_WIDTH = 256f
-        const val STATS_WIDTH = 288f
-        const val HALF = 0.5f
+        private const val MARKS_KEPT = 400
+        private const val PAST_KEPT = 20
+        private const val DOUBLE_CLICK_MS = 400L
+        private const val SIDE_WIDTH = 256f
+        private const val STATS_WIDTH = 288f
+        private const val HALF = 0.5f
     }
 }
 

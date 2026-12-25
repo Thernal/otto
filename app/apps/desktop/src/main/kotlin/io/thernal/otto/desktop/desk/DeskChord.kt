@@ -49,6 +49,8 @@ data class DeskChord(
         Key.RightBracket -> "]"
         Key.Period -> "."
         Key.Comma -> ","
+        Key.Equals -> "+"
+        Key.Minus -> "−"
         Key.Enter -> enterName(os)
         Key.DirectionRight -> "→"
         Key.DirectionLeft -> "←"

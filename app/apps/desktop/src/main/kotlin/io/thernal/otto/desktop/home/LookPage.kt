@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Lucide
@@ -51,10 +54,14 @@ fun LookPage(look: HomeLook, data: HomeData, state: HomeState, modifier: Modifie
                     value = withContext(Dispatchers.IO) { runCatching { File(look.path.expandHome()).readText() }.getOrNull() }
                 }.value
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                    OtDocument(
-                        text ?: "",
-                        Modifier.widthIn(max = DOCUMENT_WIDTH).fillMaxWidth().padding(horizontal = OtSpace.s32, vertical = OtSpace.s24),
-                    )
+                    val density = LocalDensity.current
+                    val growth = state.textSize / HomeState.TEXT_SIZE
+                    CompositionLocalProvider(LocalDensity provides Density(density = density.density, fontScale = density.fontScale * growth)) {
+                        OtDocument(
+                            text ?: "",
+                            Modifier.widthIn(max = DOCUMENT_WIDTH * growth).fillMaxWidth().padding(horizontal = OtSpace.s32, vertical = OtSpace.s24),
+                        )
+                    }
                 }
             }
             else -> Spacer(Modifier.fillMaxSize())

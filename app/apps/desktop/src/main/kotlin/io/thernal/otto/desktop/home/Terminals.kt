@@ -62,8 +62,12 @@ sealed interface TermSpec {
     data class Shell(override val title: String, val folder: String, val command: String? = null) : TermSpec
 }
 
-/** The design's terminal: its sixteen colours on the page's ground, the body's grey, JetBrains Mono at 12.5. */
-private class OttoSettings(private val colors: OtColors, private val font: Font) : DefaultSettingsProvider() {
+/** The design's terminal: its sixteen colours on the page's ground, the body's grey, JetBrains Mono at [textSize]. */
+private class OttoSettings(
+    private val colors: OtColors,
+    private val font: Font,
+    var textSize: Float,
+) : DefaultSettingsProvider() {
     private fun Color.jedi() = com.jediterm.core.Color(toArgb() and 0xFFFFFF)
 
     private val palette = object : ColorPalette() {
@@ -75,9 +79,9 @@ private class OttoSettings(private val colors: OtColors, private val font: Font)
 
     override fun getTerminalColorPalette(): ColorPalette = palette
 
-    override fun getTerminalFont(): Font = font
+    override fun getTerminalFont(): Font = font.deriveFont(textSize)
 
-    override fun getTerminalFontSize(): Float = 12.5f
+    override fun getTerminalFontSize(): Float = textSize
 
     override fun getLineSpacing(): Float = 1.25f
 
@@ -146,6 +150,8 @@ class TermSession internal constructor(val spec: TermSpec, val widget: JediTermW
 
     fun focus() = SwingUtilities.invokeLater { widget.terminalPanel.requestFocusInWindow() }
 
+    internal fun resizeText(size: Float) = (widget as? OttoTermWidget)?.resizeText(size)
+
     /** Types [text] into it, as if from the keyboard. */
     fun type(text: String) = runCatching { widget.ttyConnector?.write(text) }
 }
@@ -156,6 +162,14 @@ class TermSession internal constructor(val spec: TermSpec, val widget: JediTermW
  */
 class TermHost(private val colors: () -> OtColors, private val onEnd: (String) -> Unit, private val canStart: Boolean = true) {
     private val sessions = mutableMapOf<String, TermSession>()
+
+    /** The size of every terminal's text, those started later too. */
+    var textSize: Float = HomeState.TEXT_SIZE
+        set(size) {
+            if (size == field) return
+            field = size
+            sessions.values.forEach { it.resizeText(size) }
+        }
 
     fun session(key: String, spec: TermSpec): TermSession? {
         if (!canStart) return null
@@ -195,7 +209,7 @@ class TermHost(private val colors: () -> OtColors, private val onEnd: (String) -
             .setInitialColumns(120)
             .setInitialRows(40)
             .start()
-        val widget = OttoTermWidget(OttoSettings(colors(), terminalFont()))
+        val widget = OttoTermWidget(OttoSettings(colors = colors(), font = terminalFont(), textSize = textSize))
         widget.ttyConnector = PtyConnector(
             process = process,
             name = spec.title,
@@ -220,7 +234,12 @@ class TermHost(private val colors: () -> OtColors, private val onEnd: (String) -
  * JediTerm's widget without its scrollbar: the wheel and the keys still scroll (the terminal's own model), only the
  * bar that drew a white strip at the terminal's right is gone.
  */
-private class OttoTermWidget(settings: DefaultSettingsProvider) : JediTermWidget(TERM_COLUMNS, TERM_ROWS, settings) {
+private class OttoTermWidget(private val settings: OttoSettings) : JediTermWidget(TERM_COLUMNS, TERM_ROWS, settings) {
+    fun resizeText(size: Float) {
+        settings.textSize = size
+        (terminalPanel as OttoTermPanel).refont()
+    }
+
     override fun createScrollBar(): JScrollBar = JScrollBar().apply {
         isVisible = false
         preferredSize = Dimension(0, 0)
@@ -234,6 +253,12 @@ private class OttoTermWidget(settings: DefaultSettingsProvider) : JediTermWidget
 private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuffer, style: StyleState) :
     TerminalPanel(settings, buffer, style) {
     private val trackpad = TrackpadLines()
+
+    /** Takes the settings' font again: the program gets the columns and rows that now fit. */
+    fun refont() {
+        reinitFontAndResize()
+        repaint()
+    }
 
     override fun getFontToDisplay(text: CharArray, start: Int, end: Int, style: TextStyle): Font =
         super.getFontToDisplay(text, start, end, style).orSystemsFor(text, start, end)
