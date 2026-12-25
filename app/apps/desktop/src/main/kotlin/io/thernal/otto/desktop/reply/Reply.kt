@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.thernal.otto.core.protocol.reply.ReplyLine
+import io.thernal.otto.core.protocol.reply.replyLines
 
 /** A message of an agent. */
 data class SaidMessage(val id: String, val text: String)

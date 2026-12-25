@@ -13,6 +13,7 @@ import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalHistory
 import io.thernal.otto.core.domain.failure.Failure
 import io.thernal.otto.core.presentation.api.string.ui
+import io.thernal.otto.core.protocol.reply.replyLines
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.asks.api.domain.model.Ask
 import io.thernal.otto.features.asks.api.domain.model.AskDecision
@@ -31,6 +32,8 @@ import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.data.repository.LastScreenRepositoryImpl
+import io.thernal.otto.features.sessions.impl.data.repository.SessionNotesRepositoryImpl
+import io.thernal.otto.features.sessions.impl.domain.model.SaidMessage
 import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
@@ -40,6 +43,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.G
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupPlace
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesIntent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
@@ -48,6 +52,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import otto.features.sessions.impl.generated.resources.Res
+import otto.features.sessions.impl.generated.resources.group_notes_asked_first
 import otto.features.sessions.impl.generated.resources.sessions_not_sent
 import otto.features.sessions.impl.generated.resources.sessions_unanswered
 
@@ -95,6 +100,8 @@ class GroupLogicTest {
 
     private val lastScreenRepository = LastScreenRepositoryImpl()
 
+    private val sessionNotesRepository = SessionNotesRepositoryImpl()
+
     private val waitingMarkRepository = mock<WaitingMarkRepository> {
         every { marks() } returns flowOf(WaitingMarks())
         everySuspend { mark(any(), any(), any()) } returns Unit
@@ -119,6 +126,7 @@ class GroupLogicTest {
             waitingMarkRepository = waitingMarkRepository,
             terminalTextRepository = terminalTextRepository,
             lastScreenRepository = lastScreenRepository,
+            sessionNotesRepository = sessionNotesRepository,
             ottoSharedRepository = ottoSharedRepository,
         )
     }
@@ -205,6 +213,36 @@ class GroupLogicTest {
                 )
             }
             shown.cancel()
+        }
+    }
+
+    @Test
+    fun `comments wait while the agent asks and stay with the agent they are for`() = runTest {
+        everySuspend { sessionRepository.said(any(), any(), any()) } returns listOf(
+            SaidMessage(id = "m1", lines = replyLines("First.\nSecond.")),
+        )
+        storeTest(GroupState(), logic(first = "perm")) {
+            skipAll()
+            send(GroupIntent.Note(GroupNotesIntent.Choose))
+            advance(100)
+            send(GroupIntent.Note(GroupNotesIntent.Write(line = 1)))
+            send(GroupIntent.Note(GroupNotesIntent.Type(text = "Why?")))
+            send(GroupIntent.Note(GroupNotesIntent.Keep))
+            skipAll()
+            assertEquals(listOf(1), state.notes.drafts.toList())
+
+            send(GroupIntent.Note(GroupNotesIntent.SendAll))
+            expectEffect(GroupEffect.Failed(reason = Res.string.group_notes_asked_first.ui()))
+            verifySuspend(VerifyMode.not) { commandSharedRepository.run(any(), CommandName.AgentType, any()) }
+
+            send(GroupIntent.Select(sessionId = "idle"))
+            skipAll()
+            assertEquals(emptyList(), state.notes.drafts.toList())
+            assertEquals(false, state.notes.isChoosing)
+
+            send(GroupIntent.Select(sessionId = "perm"))
+            skipAll()
+            assertEquals(listOf(1), state.notes.drafts.toList())
         }
     }
 

@@ -1,6 +1,7 @@
 package io.thernal.otto.core.designsystem.components.ot.terminal
 
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.thernal.otto.core.designsystem.foundation.ot.OtDevice
 import io.thernal.otto.core.designsystem.foundation.ot.OtThemeProvider
 import org.jetbrains.skia.Bitmap
@@ -25,6 +27,11 @@ class OtTerminalSwipeTest {
     private val told = mutableListOf<Int>()
     private val asked = mutableListOf<Int>()
     private val scroll = OtTerminalScroll()
+    private val chosen = mutableListOf<Int>()
+    private var taps = 0
+    private var sight: OtTerminalSight? = null
+    private var marks by mutableStateOf(OtTerminalMarks())
+    private var height by mutableStateOf(HEIGHT)
     private var time = 0L
 
     @Test
@@ -127,6 +134,66 @@ class OtTerminalSwipeTest {
         }
     }
 
+    @Test
+    fun `a line keeps its number while the terminal is scrolled and written on, and a tap gives the one under it`() {
+        history = history(first = 1, last = 129)
+        marks = OtTerminalMarks(isChoosing = true)
+        val scene = terminal()
+        try {
+            val before = scene.picture(looks = 40)
+            val height = before.lineHeight()
+            fun numberOf(text: String): Int = checkNotNull(sight).let { seen -> seen.first + seen.rows.indexOf(text) }
+            assertTrue("❯" !in checkNotNull(sight).rows, "the prompt is not to be chosen")
+            val number = numberOf(text = "line of text 105")
+            scene.tap(y = 5.5f * height)
+            assertEquals(listOf(number), chosen)
+
+            scene.swipe(pixels = SWIPED * height, before = before)
+            scene.touch(PointerEventType.Release, y = START)
+            frame = screen(first = 103)
+            scene.picture(looks = 60)
+            assertEquals(number, numberOf(text = "line of text 105"))
+            scene.tap(y = (MOVING + 1.5f) * height)
+            assertEquals(listOf(number), chosen, "the prompt was chosen")
+            assertEquals(0, taps, "a tap was the terminal's own too")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `a chosen line the keyboard would hide stays in sight until it is let go`() {
+        history = history(first = 1, last = 129)
+        marks = OtTerminalMarks(isChoosing = true)
+        height = HEIGHT
+        val scene = terminal()
+        try {
+            scene.picture(looks = 40)
+            val number = checkNotNull(sight).let { seen -> seen.first + seen.rows.indexOf("line of text 102") }
+            marks = OtTerminalMarks(
+                byLine = mapOf(number to OtTerminalMark(kind = OtTerminalMark.Kind.Chosen)),
+                isChoosing = true,
+            )
+            height = HEIGHT / 3
+            scene.picture(looks = 40)
+            assertTrue(!scroll.isAtEnd, "it is under the keyboard")
+            marks = OtTerminalMarks()
+            height = HEIGHT
+            scene.picture(looks = 10)
+            assertTrue(scroll.isAtEnd, "it did not go back")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun ImageComposeScene.tap(y: Float) {
+        touch(PointerEventType.Press, y = y)
+        picture(looks = 2)
+        touch(PointerEventType.Release, y = y)
+        // A second tap may follow for this long.
+        picture(looks = 40)
+    }
+
     /** The finger goes down until the text went [pixels] at least, and stays there; how far the text went. */
     private fun ImageComposeScene.swipe(
         pixels: Int,
@@ -158,9 +225,12 @@ class OtTerminalSwipeTest {
                     isScrolledThere = isScrolledThere,
                     onSize = { _, _ -> },
                     onScroll = { lines -> told += lines },
-                    onTap = {},
+                    onTap = { taps++ },
+                    marks = marks,
+                    onSight = { seen -> sight = seen },
+                    onLine = { number -> chosen += number },
                     onTextSize = {},
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().height(height.dp),
                 )
             }
         }

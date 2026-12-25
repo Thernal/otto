@@ -25,6 +25,7 @@ import io.thernal.otto.features.sessions.impl.data.repository.LastScreenReposito
 import io.thernal.otto.features.sessions.impl.data.repository.PermissionModeRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.ReadingRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.RecordingRepositoryImpl
+import io.thernal.otto.features.sessions.impl.data.repository.SessionNotesRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.SessionRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.SlashCommandRepositoryImpl
 import io.thernal.otto.features.sessions.impl.data.repository.SpeechRepositoryImpl
@@ -41,6 +42,7 @@ import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenReposi
 import io.thernal.otto.features.sessions.impl.domain.repository.PermissionModeRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.ReadingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.RecordingRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.SessionNotesRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SlashCommandRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SpeechRepository
@@ -103,6 +105,13 @@ interface SessionsProvidersModule {
         @SingleIn(AppScope::class)
         fun provideLastScreenRepository(): LastScreenRepository {
             return LastScreenRepositoryImpl()
+        }
+
+        /** One for the app: the comments on a terminal left are there when it is opened again. */
+        @Provides
+        @SingleIn(AppScope::class)
+        fun provideSessionNotesRepository(): SessionNotesRepository {
+            return SessionNotesRepositoryImpl()
         }
 
         @Provides

@@ -25,6 +25,7 @@ import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.SessionNotesRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
 import io.thernal.otto.features.sessions.impl.presentation.view.group.attach.GroupAttachLogic
@@ -44,6 +45,8 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.model.Grou
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupPlace
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.SCROLL_MOST
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.GroupNotesLogic
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesIntent
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.toImmutableList
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.group_not_renamed
+import otto.features.sessions.impl.generated.resources.group_notes_asked_first
 import otto.features.sessions.impl.generated.resources.sessions_not_sent
 
 /**
@@ -68,6 +72,7 @@ import otto.features.sessions.impl.generated.resources.sessions_not_sent
  * its computer draws at the phone's size for as long as the page is shown and asked again every 10 seconds, with the
  * lines over it to scroll through here; what is typed there, in order, and the answers to its asks.
  */
+@Suppress("LongParameterList", "TooManyFunctions") // Each repository its own, each intent a function.
 internal class GroupLogic(
     private val place: GroupPlace,
     private val sessionRepository: SessionRepository,
@@ -76,6 +81,7 @@ internal class GroupLogic(
     private val waitingMarkRepository: WaitingMarkRepository,
     private val terminalTextRepository: TerminalTextRepository,
     private val lastScreenRepository: LastScreenRepository,
+    sessionNotesRepository: SessionNotesRepository,
     ottoSharedRepository: OttoSharedRepository,
 ) : Logic<GroupState, GroupIntent, GroupEffect> {
     private typealias Scope = StoreScope<GroupState, GroupEffect>
@@ -88,6 +94,18 @@ internal class GroupLogic(
         ),
         get = GroupState::attach,
         set = { attach -> copy(attach = attach) },
+        onEffect = { effect: GroupEffect -> emit(effect) },
+    )
+
+    private val notes = Slice(
+        logic = GroupNotesLogic(
+            macId = place.macId,
+            sessionRepository = sessionRepository,
+            commandSharedRepository = commandSharedRepository,
+            sessionNotesRepository = sessionNotesRepository,
+        ),
+        get = GroupState::notes,
+        set = { notes -> copy(notes = notes) },
         onEffect = { effect: GroupEffect -> emit(effect) },
     )
 
@@ -124,6 +142,7 @@ internal class GroupLogic(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun Scope.onStart() {
         attach.attach(this)
+        notes.attach(this)
         val group = combine(
             sessionRepository.sessions(),
             askSharedRepository.asks(),
@@ -162,6 +181,7 @@ internal class GroupLogic(
                     answers = next.answers,
                 )
             }
+            notes.postIntent(GroupNotesIntent.Show(sessionId = next.selected))
         }
         observe(terminalTextRepository.size()) { kept -> setState { copy(textSize = kept ?: OT_TERMINAL_TEXT) } }
         val shown = group.map { next -> next.selected }.distinctUntilChanged().filterNotNull()
@@ -192,6 +212,7 @@ internal class GroupLogic(
                         isScrolledThere = isScrolledThere && selected == intent.sessionId,
                     )
                 }
+                notes.postIntent(GroupNotesIntent.Show(sessionId = intent.sessionId))
             }
 
             is GroupIntent.Rename -> rename(sessionId = intent.sessionId, name = intent.name)
@@ -209,6 +230,8 @@ internal class GroupLogic(
             is GroupIntent.AttachFile -> state.selected?.let { id ->
                 attach.postIntent(GroupAttachIntent.File(sessionId = id, file = intent.file))
             }
+
+            is GroupIntent.Note -> note(intent = intent.intent)
 
             GroupIntent.HoldCtrl -> setState { copy(isCtrl = !isCtrl) }
 
@@ -232,6 +255,16 @@ internal class GroupLogic(
             }
 
             is GroupIntent.Answer -> answer(reply = intent.reply)
+        }
+    }
+
+    /** Typed into a question's menu, a comment would answer it: it waits. */
+    private fun Scope.note(intent: GroupNotesIntent) {
+        val isSend = intent is GroupNotesIntent.SendOne || intent == GroupNotesIntent.SendAll
+        if (isSend && state.isAsking) {
+            emit(GroupEffect.Failed(reason = Res.string.group_notes_asked_first.ui()))
+        } else {
+            notes.postIntent(intent)
         }
     }
 
@@ -286,6 +319,9 @@ internal class GroupLogic(
             // Together: what was typed leaves as the frame that holds it comes.
             setState { copy(frame = frame, isStale = false, isUnreached = false, typed = typedOver(frame)) }
             lookBackOnce()
+            if (before?.text != screen.text) {
+                notes.postIntent(GroupNotesIntent.Drawn)
+            }
         }
     }
 

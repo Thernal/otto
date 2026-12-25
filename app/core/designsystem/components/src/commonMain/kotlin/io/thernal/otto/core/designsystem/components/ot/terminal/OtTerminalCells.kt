@@ -73,6 +73,7 @@ internal fun OtTerminalLine(
     cursor: OtTerminalCursorState?,
     colors: OtTerminalColors,
     modifier: Modifier = Modifier,
+    mark: OtTerminalMarkStyle? = null,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = CACHE)
     val density = LocalDensity.current
@@ -96,6 +97,9 @@ internal fun OtTerminalLine(
                         maxLines = 1,
                     )
                 }
+                val sign = mark?.sign?.let { sign ->
+                    measurer.measure(text = sign, style = style.copy(color = mark.ink), softWrap = false, maxLines = 1)
+                }
                 onDrawBehind {
                     row.grounds.forEach { ground ->
                         drawRect(
@@ -110,9 +114,28 @@ internal fun OtTerminalLine(
                     if (cursor != null) {
                         drawCursor(cursor = cursor, typed = typed, cell = cell, colors = colors)
                     }
+                    if (mark != null) {
+                        drawMark(mark = mark, sign = sign, cell = cell, colors = colors)
+                    }
                 }
             },
     )
+}
+
+/** The row washed in the mark's colour, or gone back; its sign takes the first cell, whatever is in it. */
+private fun DrawScope.drawMark(
+    mark: OtTerminalMarkStyle,
+    sign: TextLayoutResult?,
+    cell: OtTerminalCell,
+    colors: OtTerminalColors,
+) {
+    if (sign != null) {
+        drawRect(color = colors.ground, size = Size(width = cell.width, height = size.height))
+    }
+    drawRect(color = mark.wash)
+    if (sign != null) {
+        drawText(sign)
+    }
 }
 
 private fun TextMeasurer.glyph(

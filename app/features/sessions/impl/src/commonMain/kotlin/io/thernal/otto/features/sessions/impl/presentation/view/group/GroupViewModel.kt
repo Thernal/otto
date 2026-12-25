@@ -11,6 +11,7 @@ import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepo
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.SessionNotesRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.TerminalTextRepository
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupEffect
@@ -28,6 +29,7 @@ class GroupViewModel(
     waitingMarkRepository: WaitingMarkRepository,
     terminalTextRepository: TerminalTextRepository,
     lastScreenRepository: LastScreenRepository,
+    sessionNotesRepository: SessionNotesRepository,
     ottoSharedRepository: OttoSharedRepository,
 ) : ViewModel(),
     StoreOwner<GroupState, GroupIntent, GroupEffect> {
@@ -42,6 +44,7 @@ class GroupViewModel(
             waitingMarkRepository = waitingMarkRepository,
             terminalTextRepository = terminalTextRepository,
             lastScreenRepository = lastScreenRepository,
+            sessionNotesRepository = sessionNotesRepository,
             ottoSharedRepository = ottoSharedRepository,
         ),
     )

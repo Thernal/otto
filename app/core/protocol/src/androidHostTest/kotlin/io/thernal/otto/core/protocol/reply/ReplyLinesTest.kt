@@ -1,4 +1,4 @@
-package io.thernal.otto.desktop.reply
+package io.thernal.otto.core.protocol.reply
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** What an agent said, found again on its terminal's screen, and the message its comments make. */
-class ReplyLineTest {
+class ReplyLinesTest {
     private val lines = replyLines(
         """
         ## What I propose
@@ -74,26 +74,46 @@ class ReplyLineTest {
     fun `scrolled to the middle, a row that stands twice is the one beside its neighbours`() {
         assertEquals(listOf(5, 6), linesShown(listOf("    );", "    create table b ("), lines))
         assertEquals(listOf(6, 7), linesShown(listOf("    create table b (", "    );"), lines))
-        assertEquals(listOf<Int?>(null, null), linesShown(listOf("future.", "  a row"), lines), "a few words are found only below the line they go on")
+        assertEquals(
+            listOf<Int?>(null, null),
+            linesShown(listOf("future.", "  a row"), lines),
+            "a few words are found only below the line they go on",
+        )
     }
 
     @Test
     fun `a line cut by the screen's top is found, and words within a line elsewhere are not a part of it`() {
-        assertEquals(listOf(1, 2), linesShown(listOf("  newest row whose start is not in the future.", "  - a row is never updated, only added"), lines))
-        assertEquals(listOf<Int?>(null, null), linesShown(listOf("❯ ok", "  newest row whose start is not in the future."), lines))
+        assertEquals(
+            listOf(1, 2),
+            linesShown(
+                listOf("  newest row whose start is not in the future.", "  - a row is never updated, only added"),
+                lines,
+            ),
+        )
+        assertEquals(
+            listOf<Int?>(null, null),
+            linesShown(listOf("❯ ok", "  newest row whose start is not in the future."), lines),
+        )
     }
 
     @Test
     fun `the owner's words and the input are not the agent's, though it wrote the same`() {
         val said = replyLines("❯\n❯ ok\nOpus 5.6 is here")
         val rule = "─".repeat(40)
-        assertEquals(listOf(1, null, null, null, null, null), linesShown(listOf("  ❯ ok", "❯ ok", rule, "❯ ", rule, "  Opus 5.6 is here"), said))
+        assertEquals(
+            listOf(1, null, null, null, null, null),
+            linesShown(listOf("  ❯ ok", "❯ ok", rule, "❯ ", rule, "  Opus 5.6 is here"), said),
+        )
     }
 
     @Test
     fun `a long session's screen is matched at once`() {
-        val long = List(8_000) { ReplyLine("line $it of the session, with some words", "line $it of the session, with some words") }
-        val rows = List(30) { "  line ${5_000 + it} of the session, with some words" } + List(20) { "  ⎿ a command's output, row $it" }
+        val long = List(
+            8_000,
+        ) { ReplyLine("line $it of the session, with some words", "line $it of the session, with some words") }
+        val rows = List(
+            30,
+        ) { "  line ${5_000 + it} of the session, with some words" } + List(20) { "  ⎿ a command's output, row $it" }
         linesShown(rows, long)
         val began = System.nanoTime()
         val shown = linesShown(rows, long)
@@ -113,7 +133,13 @@ class ReplyLineTest {
     @Test
     fun `the message quotes each line with its comment, the owner's words first`() {
         val comments = listOf("## What I propose" to "Good.", "- a row" to "Why never? ")
-        assertEquals("On what you wrote:\n\n> ## What I propose\nGood.\n\n> - a row\nWhy never?", commentsMessage(comments))
-        assertEquals("Start.\n\nOn what you wrote:\n\n> ## What I propose\nGood.", commentsMessage(comments.take(1), "Start. "))
+        assertEquals(
+            "On what you wrote:\n\n> ## What I propose\nGood.\n\n> - a row\nWhy never?",
+            commentsMessage(comments),
+        )
+        assertEquals(
+            "Start.\n\nOn what you wrote:\n\n> ## What I propose\nGood.",
+            commentsMessage(comments.take(1), "Start. "),
+        )
     }
 }

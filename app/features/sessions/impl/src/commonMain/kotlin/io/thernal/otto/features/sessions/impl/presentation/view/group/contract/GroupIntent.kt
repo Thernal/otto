@@ -4,6 +4,7 @@ import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedPhoto
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupKey
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesIntent
 
 sealed interface GroupIntent {
     data class Select(
@@ -36,6 +37,11 @@ sealed interface GroupIntent {
 
     data class AttachFile(
         val file: OttoSharedFile,
+    ) : GroupIntent
+
+    /** Something about the comments on what the shown agent said. */
+    data class Note(
+        val intent: GroupNotesIntent,
     ) : GroupIntent
 
     /** Ctrl is held for the next character, or let go. */

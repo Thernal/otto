@@ -48,6 +48,9 @@ enum class CommandName {
 
     /** The lines over a watched terminal's screen: `sessionId`, `lines`; its output is the text with its width. */
     ScreenPast,
+
+    /** What an agent said, whole: `sessionId`, `after?`; its output is the messages. */
+    Replies,
     AgentStart,
     HubsList,
 

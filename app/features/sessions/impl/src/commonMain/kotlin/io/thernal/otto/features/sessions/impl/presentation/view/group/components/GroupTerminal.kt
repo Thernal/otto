@@ -22,6 +22,7 @@ import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesIntent
 
 /**
  * The shown session's terminal, typed at directly: a tap brings the keyboard. Under it the answers to what it asks and
@@ -60,6 +61,15 @@ internal fun GroupTerminal(
         keyboard?.show()
         Unit
     }
+    val onNote = { intent: GroupNotesIntent ->
+        // The field goes with it, and the keyboard with the field.
+        if (intent == GroupNotesIntent.Keep || intent is GroupNotesIntent.SendOne ||
+            intent == GroupNotesIntent.SendAll
+        ) {
+            focusManager.clearFocus()
+        }
+        onIntent(GroupIntent.Note(intent = intent))
+    }
     Column(modifier = modifier) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             GroupInput(
@@ -77,8 +87,19 @@ internal fun GroupTerminal(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (group.notes.writing != null) {
+            GroupNoteWriting(notes = group.notes, onIntent = onNote)
+            return@Column
+        }
         if (group.answers.isNotEmpty()) {
             GroupAnswers(answers = group.answers, onAnswer = { reply -> onIntent(GroupIntent.Answer(reply = reply)) })
+        }
+        if (group.notes.drafts.isNotEmpty() && !group.isAsking) {
+            // A question's answers stand where the comments would.
+            GroupNoteDrafts(notes = group.notes, onIntent = onNote)
+        }
+        if (group.notes.isChoosing) {
+            GroupNoteHint(isReading = group.notes.isReading)
         }
         GroupAttachLine(attach = group.attach)
         if (isAttaching) {
@@ -90,6 +111,7 @@ internal fun GroupTerminal(
                 isAlt = group.isAlt,
                 isKeyboardUp = isKeyboardUp,
                 isAttaching = isAttaching,
+                isCommenting = group.notes.isChoosing,
             ),
             onAttach = { isAttaching = !isAttaching }.takeIf { pickPhoto != null || pickFile != null },
             onIntent = { intent ->
@@ -98,6 +120,10 @@ internal fun GroupTerminal(
                 } else {
                     onIntent(intent)
                 }
+            },
+            onComment = {
+                focusManager.clearFocus()
+                onNote(GroupNotesIntent.Choose)
             },
             onPaste = paste,
             onKeyboard = {

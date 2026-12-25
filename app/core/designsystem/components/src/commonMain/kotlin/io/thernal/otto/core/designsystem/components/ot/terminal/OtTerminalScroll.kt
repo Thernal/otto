@@ -28,6 +28,9 @@ class OtTerminalScroll {
     /** Less than a line, so not told yet. */
     private var rest = 0f
 
+    /** Where it was before [reveal] moved it, and where that left it. */
+    private var revealed: Pair<Float?, Float?>? = null
+
     val isAtEnd: Boolean get() = top == null
 
     internal val state = ScrollableState { delta -> turn(lines = delta / lineHeight) * lineHeight }
@@ -58,6 +61,55 @@ class OtTerminalScroll {
             past.first - to
         }
         return to - from
+    }
+
+    /** Goes up as far as the line numbered [line] needs to be in sight; [conceal] goes back. */
+    internal fun reveal(line: Int) {
+        val from = past.first - shift(past)
+        val to = (line - hidden - REVEALED_UNDER).toFloat()
+        if (isTold || to >= from) {
+            return
+        }
+        val before = revealed.let { last ->
+            if (last == null) {
+                top
+            } else {
+                last.first
+            }
+        }
+        turn(lines = from - to)
+        revealed = before to top
+    }
+
+    /** Back from where [reveal] went, unless it was scrolled since. */
+    internal fun conceal() {
+        revealed?.let { (before, after) ->
+            if (top == after) {
+                top = before
+            }
+        }
+        revealed = null
+    }
+
+    /** The number of the line [y] pixels under the top of the first moving one, as scrolled; `null` for one that does not move. */
+    internal fun lineAt(y: Float): Int? {
+        if (y < 0f || y >= past.moving * lineHeight) {
+            return null
+        }
+        return past.first + floor(y / lineHeight - shift(past)).toInt()
+    }
+
+    /** The lines in sight and some around them, as many as there are. */
+    internal fun sight(drawing: OtTerminalDrawing): OtTerminalSight {
+        val lines = lines(drawing.past)
+        val first = maxOf(lines.first - AROUND, -drawing.past.older.size)
+        val last = minOf(lines.last + AROUND, drawing.past.moving - 1)
+        return OtTerminalSight(
+            first = drawing.past.first + first,
+            rows = (first..last).map { index ->
+                drawing.past.line(index = index, rows = drawing.rows)?.plain?.trimEnd().orEmpty()
+            },
+        )
     }
 
     /** [next] is drawn from now on. What came anew over the end may have more or fewer lines: the one looked at stays. */
@@ -112,3 +164,9 @@ class OtTerminalScroll {
 
 /** So many of the lines in sight are looked for when the ones above the screen come anew. */
 private const val SEEN = 20
+
+/** A line that is broken over the edge of what is in sight is known by its other rows. */
+private const val AROUND = 30
+
+/** So many lines are over a revealed one. */
+private const val REVEALED_UNDER = 3

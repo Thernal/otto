@@ -8,6 +8,7 @@ import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.Agreement
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
+import io.thernal.otto.features.sessions.impl.domain.model.SaidMessage
 import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.domain.model.StartedAgent
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,16 @@ interface SessionRepository : SessionSharedRepository {
         sessionId: String,
         lines: Int,
     ): ScreenPast?
+
+    /**
+     * All that the agent said in its session, the oldest first; only what came after the message [after] when that is
+     * given. Throws with the computer's reason when it did not tell.
+     */
+    suspend fun said(
+        macId: String,
+        sessionId: String,
+        after: String?,
+    ): List<SaidMessage>
 
     /** Every computer's closed agents, the last closed first. */
     fun archive(): Flow<List<ArchivedAgent>>

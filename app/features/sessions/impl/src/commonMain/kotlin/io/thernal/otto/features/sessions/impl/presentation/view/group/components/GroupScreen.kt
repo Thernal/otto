@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -17,10 +20,12 @@ import io.thernal.otto.core.designsystem.components.ot.OtIconButton
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalScreen
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalScroll
+import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalSight
 import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupIntent
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesIntent
 import org.jetbrains.compose.resources.stringResource
 import otto.features.sessions.impl.generated.resources.Res
 import otto.features.sessions.impl.generated.resources.group_empty
@@ -38,6 +43,10 @@ internal fun GroupScreen(
     modifier: Modifier = Modifier,
     scroll: OtTerminalScroll = remember(group.selected) { OtTerminalScroll() },
 ) {
+    val notes = group.notes
+    var sight by remember(group.selected) { mutableStateOf<OtTerminalSight?>(null) }
+    val shown = rememberLinesShown(notes = notes, sight = sight)
+    val isMarked = notes.isChoosing || notes.comments.isNotEmpty()
     Box(modifier = modifier) {
         // Laid out before its first frame too: the room it has is what its computer draws that frame in.
         OtTerminalScreen(
@@ -53,6 +62,13 @@ internal fun GroupScreen(
             onScroll = { lines -> onIntent(GroupIntent.Scroll(steps = lines)) },
             onTap = onTap,
             onTextSize = { size -> onIntent(GroupIntent.ResizeText(size = size)) },
+            marks = remember(notes, shown) { notes.toMarks(shown = shown) },
+            onSight = { seen: OtTerminalSight -> sight = seen }.takeIf { isMarked },
+            onLine = { number ->
+                shown.near(number = number)?.let { line ->
+                    onIntent(GroupIntent.Note(intent = GroupNotesIntent.Write(line = line)))
+                }
+            },
             modifier = Modifier.fillMaxSize().alpha(
                 if (group.isStale) {
                     STALE
@@ -75,7 +91,8 @@ internal fun GroupScreen(
             )
         }
         val back = group.frame?.back ?: 0
-        if (back > 0 || !scroll.isAtEnd) {
+        // While a comment is written its line is held in sight.
+        if (notes.writing == null && (back > 0 || !scroll.isAtEnd)) {
             OtIconButton(
                 icon = Lucide.ArrowDownToLine,
                 label = stringResource(Res.string.group_to_end),

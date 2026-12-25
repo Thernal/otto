@@ -42,6 +42,7 @@ internal fun CommandName.toWireName(): String {
         CommandName.AgentType -> "agentType"
         CommandName.ScreenWatch -> "screenWatch"
         CommandName.ScreenPast -> "screenPast"
+        CommandName.Replies -> "replies"
         CommandName.AgentStart -> "agentStart"
         CommandName.HubsList -> "hubsList"
         CommandName.FoldersList -> "foldersList"

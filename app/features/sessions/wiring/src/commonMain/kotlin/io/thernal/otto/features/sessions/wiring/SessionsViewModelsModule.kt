@@ -19,6 +19,7 @@ import io.thernal.otto.features.sessions.impl.domain.repository.LastScreenReposi
 import io.thernal.otto.features.sessions.impl.domain.repository.PermissionModeRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.ReadingRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.RecordingRepository
+import io.thernal.otto.features.sessions.impl.domain.repository.SessionNotesRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SlashCommandRepository
 import io.thernal.otto.features.sessions.impl.domain.repository.SpeechRepository
@@ -83,6 +84,7 @@ interface SessionsViewModelsModule {
             waitingMarkRepository: WaitingMarkRepository,
             terminalTextRepository: TerminalTextRepository,
             lastScreenRepository: LastScreenRepository,
+            sessionNotesRepository: SessionNotesRepository,
             ottoSharedRepository: OttoSharedRepository,
         ): ManualViewModelAssistedFactory {
             return GroupViewModel.Factory { place ->
@@ -95,6 +97,7 @@ interface SessionsViewModelsModule {
                     waitingMarkRepository = waitingMarkRepository,
                     terminalTextRepository = terminalTextRepository,
                     lastScreenRepository = lastScreenRepository,
+                    sessionNotesRepository = sessionNotesRepository,
                     ottoSharedRepository = ottoSharedRepository,
                 )
             }

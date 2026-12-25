@@ -31,6 +31,7 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtDark
 import io.thernal.otto.core.designsystem.foundation.ot.OtDevice
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.foundation.ot.OtThemeProvider
+import io.thernal.otto.core.protocol.reply.linesShown
 import io.thernal.otto.desktop.home.DeskOverlays
 import io.thernal.otto.desktop.home.HomeState
 import io.thernal.otto.desktop.home.HomeTerm

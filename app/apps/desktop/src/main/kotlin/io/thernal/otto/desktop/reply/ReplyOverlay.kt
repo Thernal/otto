@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import io.thernal.otto.core.designsystem.components.ot.OtTooltip
 import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
+import io.thernal.otto.core.protocol.reply.ReplyLine
+import io.thernal.otto.core.protocol.reply.inputRow
+import io.thernal.otto.core.protocol.reply.linesShown
 import io.thernal.otto.desktop.home.HomeTerm
 import io.thernal.otto.desktop.home.SwingOpenings
 import io.thernal.otto.desktop.home.TermLook

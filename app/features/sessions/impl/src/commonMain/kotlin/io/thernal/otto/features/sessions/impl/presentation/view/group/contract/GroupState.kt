@@ -8,6 +8,7 @@ import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.features.sessions.impl.presentation.view.group.attach.contract.GroupAttachState
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupTab
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -17,7 +18,7 @@ import kotlinx.collections.immutable.persistentListOf
  * the first; [isStale] while it is an earlier look's; [isUnreached] when its computer does not answer), what was typed
  * to it and is not in the frame yet ([typed]), the lines over its screen ([history]), or that its computer alone can
  * scroll them ([isScrolledThere]), and the answers to what it asks ([askId]). [isCtrl] and [isAlt] are held for the next character; [attach] is a photo or a file
- * on its way into a terminal.
+ * on its way into a terminal, [notes] the comments on what the agent said.
  */
 @Immutable
 data class GroupState(
@@ -39,4 +40,9 @@ data class GroupState(
     val answers: ImmutableList<GroupReply> = persistentListOf(),
     val isSending: Boolean = false,
     val attach: GroupAttachState = GroupAttachState(),
-)
+    val notes: GroupNotesState = GroupNotesState(),
+) {
+    /** The shown agent waits for an answer: what is typed there gives it. */
+    val isAsking: Boolean
+        get() = askId != null || tabs.any { tab -> tab.sessionId == selected && tab.state.isOwners }
+}

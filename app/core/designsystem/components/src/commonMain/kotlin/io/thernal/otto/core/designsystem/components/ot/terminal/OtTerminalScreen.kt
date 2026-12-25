@@ -38,6 +38,9 @@ import io.thernal.otto.core.designsystem.foundation.theme.DsPreview
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 
 /**
  * A terminal that runs elsewhere, drawn cell by cell as its program drew it. The room it has is told in cells
@@ -46,7 +49,8 @@ import kotlin.math.roundToInt
  * since: [scroll] is where, one for each terminal. More of them, or anew, are asked for with [onHistory]. A program that
  * gives none ([isScrolledThere]) is told by how many lines to scroll ([onScroll], negative toward older ones). Two fingers
  * change the text's size ([onTextSize]), a tap is [onTap], a long press selects. [typed]: what was typed and is not in
- * the frame yet.
+ * the frame yet. What is in sight is told to [onSight], where someone reads it; [marks] stand on its lines, and while
+ * one is to be chosen a tap is [onLine].
  */
 @Composable
 fun OtTerminalScreen(
@@ -63,6 +67,9 @@ fun OtTerminalScreen(
     history: OtTerminalHistory? = null,
     onHistory: (lines: Int) -> Unit = {},
     isScrolledThere: Boolean = false,
+    marks: OtTerminalMarks = NoMarks,
+    onSight: ((OtTerminalSight) -> Unit)? = null,
+    onLine: (number: Int) -> Unit = {},
 ) {
     val colors = OtTheme.colors
     val own = OtTerminalColors(ground = colors.background01, cursor = colors.content01, typed = colors.content03)
@@ -78,7 +85,10 @@ fun OtTerminalScreen(
         scroll.onTold = onScroll
     }
     OtTerminalAsks(scroll = scroll, drawing = drawing, history = history, onHistory = onHistory)
+    OtTerminalSees(scroll = scroll, drawing = drawing, onSight = onSight)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLine by rememberUpdatedState(onLine)
+    val isChoosing by rememberUpdatedState(marks.isChoosing)
     val currentOnTextSize by rememberUpdatedState(onTextSize)
     // The size under the fingers, the kept one after they leave.
     var size by remember(textSize) { mutableFloatStateOf(textSize) }
@@ -127,11 +137,24 @@ fun OtTerminalScreen(
             scroll.hidden = above.toInt().coerceAtMost(drawing.past.moving)
         }
 
+        val currentTop by rememberUpdatedState(top)
+        LaunchedEffect(scroll, marks.chosen, above) {
+            marks.chosen?.let(scroll::reveal) ?: scroll.conceal()
+        }
+
         SelectionContainer(
             modifier = Modifier
                 .fillMaxSize()
                 .scrollable(state = scroll.state, orientation = Orientation.Vertical)
-                .pointerInput(Unit) { detectTapGestures(onTap = { currentOnTap() }) },
+                .pointerInput(scroll) {
+                    detectTapGestures { at ->
+                        if (isChoosing) {
+                            scroll.lineAt(y = at.y + currentTop)?.let { number -> currentOnLine(number) }
+                        } else {
+                            currentOnTap()
+                        }
+                    }
+                },
         ) {
             Column(
                 modifier = Modifier
@@ -155,6 +178,10 @@ fun OtTerminalScreen(
                             )
                         },
                         colors = own,
+                        mark = marks.styleOf(
+                            number = (drawing.past.first + index).takeIf { index < drawing.past.moving },
+                            colors = colors,
+                        ),
                     )
                 }
                 OtTerminalMoving(scroll = scroll, drawing = drawing, lineHeight = cell.height, line = line)
@@ -194,6 +221,25 @@ private fun OtTerminalAsks(
     }
 }
 
+/** Tells what is in sight, a few times a second at most, as it is drawn anew or scrolled. */
+@Composable
+private fun OtTerminalSees(
+    scroll: OtTerminalScroll,
+    drawing: OtTerminalDrawing,
+    onSight: ((OtTerminalSight) -> Unit)?,
+) {
+    val current by rememberUpdatedState(drawing)
+    val currentOnSight by rememberUpdatedState(onSight)
+    if (onSight != null) {
+        LaunchedEffect(scroll) {
+            snapshotFlow { scroll.sight(current) }.conflate().collect { sight ->
+                currentOnSight?.invoke(sight)
+                delay(SeesEvery)
+            }
+        }
+    }
+}
+
 /** The lines the program scrolls, as far from their place as [scroll] is; those over them are drawn when in sight. */
 @Composable
 private fun OtTerminalMoving(
@@ -229,6 +275,8 @@ const val OT_TERMINAL_TEXT = 11.5f
 
 /** So many lines are asked for when a terminal opens; all there may be once a swipe has only [HISTORY_AHEAD] left. */
 const val OT_TERMINAL_HISTORY = 600
+private val SeesEvery = 120.milliseconds
+private val NoMarks = OtTerminalMarks()
 private const val HISTORY_MOST = 2000
 private const val HISTORY_AHEAD = 200
 

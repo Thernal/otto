@@ -13,6 +13,7 @@ import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalFrame
 import io.thernal.otto.core.designsystem.components.ot.terminal.OtTerminalTyped
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.testing.PhoneShots
+import io.thernal.otto.core.protocol.reply.replyLines
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedFile
 import io.thernal.otto.features.otto.api.domain.model.OttoSharedPhoto
 import io.thernal.otto.features.otto.api.presentation.picker.LocalOttoPickers
@@ -31,6 +32,7 @@ import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.G
 import io.thernal.otto.features.sessions.impl.presentation.view.group.contract.GroupState
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupReply
 import io.thernal.otto.features.sessions.impl.presentation.view.group.model.GroupTab
+import io.thernal.otto.features.sessions.impl.presentation.view.group.notes.contract.GroupNotesState
 import io.thernal.otto.features.sessions.impl.presentation.view.load.LoadContent
 import io.thernal.otto.features.sessions.impl.presentation.view.load.contract.LoadCallbacks
 import io.thernal.otto.features.sessions.impl.presentation.view.load.preview.LoadStatePreviewProvider
@@ -40,6 +42,10 @@ import io.thernal.otto.features.sessions.impl.presentation.view.newagent.model.N
 import io.thernal.otto.features.sessions.impl.presentation.view.newagent.preview.NewAgentStatePreviewProvider
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 
 /** The agents' screens as a phone draws them, for a look beside the design; see [PhoneShots]. */
 class SessionsShotTest {
@@ -90,6 +96,42 @@ class SessionsShotTest {
                 callbacks = callbacks,
             )
         }
+    }
+
+    @Test
+    fun `comments on what the agent said`() {
+        fun shoot(
+            name: String,
+            keyboard: Int = 0,
+            notes: GroupNotesState,
+        ) = shots.shoot(name, keyboard = keyboard) {
+            GroupContent(
+                state = rememberUpdatedState(NotesSample.copy(notes = notes)),
+                onIntent = {},
+                callbacks = GroupCallbacks(onBack = {}, onChat = {}, onNewAgent = {}),
+            )
+        }
+        val lines = replyLines(Said).toImmutableList()
+        val kept = GroupNotesState(
+            lines = lines,
+            isChoosing = true,
+            comments = persistentMapOf(
+                1 to "Which cache? There are two of them.",
+                4 to "Two releases, not one: half of the phones update late.",
+            ),
+            drafts = persistentListOf(1, 4),
+        )
+        shoot("notes-choose", notes = GroupNotesState(lines = lines, isChoosing = true))
+        shoot("notes-write", keyboard = 300, notes = kept.copy(writing = 4, drafts = persistentListOf(1)))
+        shoot(
+            "notes-kept",
+            notes = kept.copy(
+                sent = persistentSetOf(2),
+                isChoosing = false,
+                comments = (kept.comments + (2 to "ok")).toImmutableMap(),
+            ),
+        )
+        shoot("notes-list", notes = kept.copy(isListed = true))
     }
 
     @Test
@@ -197,6 +239,51 @@ private val GroupSample = GroupState(
     ),
     askId = "1",
     answers = persistentListOf(GroupReply.Permit(isAllowed = false), GroupReply.Permit(isAllowed = true)),
+)
+
+private val Said = """
+    The limit is decided in **two places** today:
+
+    - the server, in `card_limits`
+    - the cache on the phone, which is asked first and may be a day old
+
+    ## What I propose
+
+    Keep the old columns for one release and write to both, then drop them. The cache asks for what changed since it was last read.
+""".trimIndent()
+
+private val NotesSample = GroupState(
+    title = "Shopfront",
+    tabs = persistentListOf(
+        GroupTab("1", "Card limits", OtStateKind.Done),
+        GroupTab("2", "Checkout", OtStateKind.Work),
+    ),
+    selected = "1",
+    frame = OtTerminalFrame(
+        text = """
+            ❯ where is the limit decided?
+
+            ⏺ The limit is decided in two places today:
+
+              - the server, in card_limits
+              - the cache on the phone, which is asked first and may
+                be a day old
+
+              What I propose
+
+              Keep the old columns for one release and write to
+              both, then drop them. The cache asks for what changed
+              since it was last read.
+
+            ⏺ Bash(cargo test limits)
+              ⎿  test result: ok. 24 passed; 0 failed
+
+            ✻ Worked for 12s
+        """.trimIndent() + "\n".repeat(19) + "─".repeat(57) + "\n❯ \n" + "─".repeat(57) + "\n  Opus · context 22%",
+        cols = 57,
+        rows = 40,
+        cursor = OtTerminalFrame.Cursor(x = 2, y = 36),
+    ),
 )
 
 private object SamplePickers : OttoPickers {

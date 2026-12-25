@@ -3,13 +3,14 @@ package io.thernal.otto.desktop.reply
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
 import io.thernal.otto.core.daemon.CommandResult
+import io.thernal.otto.core.protocol.ProtocolJson
+import io.thernal.otto.core.protocol.RepliesDto
+import io.thernal.otto.core.protocol.reply.commentsMessage
 import io.thernal.otto.desktop.home.HomeState
 import io.thernal.otto.desktop.home.HomeTerm
 import io.thernal.otto.desktop.home.TermKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** What the agents said, by their terminal's key: read from the daemon, commented on over the terminal, sent back through it. */
 @Stable
@@ -19,7 +20,6 @@ class Replies(
     private val command: suspend (String, Map<String, String>) -> CommandResult,
 ) {
     private val held = mutableStateMapOf<String, Reply>()
-    private val json = Json { ignoreUnknownKeys = true }
 
     /** What [term] said, once it was read. */
     fun of(term: HomeTerm): Reply? = held[term.key]
@@ -28,7 +28,7 @@ class Replies(
     suspend fun read(term: HomeTerm) {
         if (term.sessionId == null || term.macId == null || term.kind != TermKind.Claude) return
         val result = command("replies", argsOf(term) + listOfNotNull(of(term)?.lastId?.let { "after" to it })) as? CommandResult.Done ?: return
-        val said = runCatching { json.decodeFromString(Said.serializer(), result.message) }.getOrNull() ?: return
+        val said = runCatching { ProtocolJson.decodeFromString(RepliesDto.serializer(), result.message) }.getOrNull() ?: return
         held.getOrPut(term.key) { Reply() }.take(said.messages.map { SaidMessage(id = it.id, text = it.text) })
     }
 
@@ -72,11 +72,4 @@ class Replies(
     }
 
     private fun argsOf(term: HomeTerm): Map<String, String> = mapOf("macId" to term.macId.orEmpty(), "sessionId" to term.sessionId.orEmpty())
-
-    /** `replies`' output. */
-    @Serializable
-    private data class Said(val messages: List<Message> = emptyList()) {
-        @Serializable
-        data class Message(val id: String, val text: String)
-    }
 }

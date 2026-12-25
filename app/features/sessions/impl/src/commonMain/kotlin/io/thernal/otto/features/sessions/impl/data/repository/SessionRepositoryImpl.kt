@@ -8,7 +8,9 @@ import io.thernal.otto.core.protocol.ArchiveSearchDto
 import io.thernal.otto.core.protocol.FoldersListDto
 import io.thernal.otto.core.protocol.HubsListDto
 import io.thernal.otto.core.protocol.ProtocolJson
+import io.thernal.otto.core.protocol.RepliesDto
 import io.thernal.otto.core.protocol.ScreenPastDto
+import io.thernal.otto.core.protocol.reply.replyLines
 import io.thernal.otto.features.commands.api.domain.model.CommandName
 import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
 import io.thernal.otto.features.commands.api.domain.repository.CommandSharedRepository
@@ -43,10 +45,13 @@ import io.thernal.otto.features.sessions.impl.domain.model.AgentFolders
 import io.thernal.otto.features.sessions.impl.domain.model.AgentStart
 import io.thernal.otto.features.sessions.impl.domain.model.Agreement
 import io.thernal.otto.features.sessions.impl.domain.model.HistoryPage
+import io.thernal.otto.features.sessions.impl.domain.model.SaidMessage
 import io.thernal.otto.features.sessions.impl.domain.model.ScreenPast
 import io.thernal.otto.features.sessions.impl.domain.model.StartedAgent
 import io.thernal.otto.features.sessions.impl.domain.repository.SessionRepository
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -54,6 +59,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 
 @Suppress("TooManyFunctions") // The repository's own functions, each one of its interface.
@@ -61,6 +67,7 @@ class SessionRepositoryImpl(
     private val sessionRemoteDataSource: SessionRemoteDataSource,
     private val commandSharedRepository: CommandSharedRepository,
     private val historyLocalDataSource: HistoryLocalDataSource,
+    private val reader: CoroutineDispatcher = Dispatchers.Default,
 ) : SessionRepository {
     /** One page kept at a time: each is laid over what the one before it left. */
     private val keeping = Mutex()
@@ -228,6 +235,29 @@ class SessionRepositoryImpl(
             ScreenPast(text = past.text, cols = past.cols)
         } catch (unreadable: SerializationException) {
             throw Failure(message = "The computer's screen is unreadable", cause = unreadable)
+        }
+    }
+
+    override suspend fun said(
+        macId: String,
+        sessionId: String,
+        after: String?,
+    ): List<SaidMessage> {
+        val output = commandSharedRepository.run(
+            macId = macId,
+            name = CommandName.Replies,
+            args = mapOf(SESSION_ID to sessionId) + listOfNotNull(after?.let { AFTER to it }),
+        )
+            .toOutput()
+        // A long session has thousands of lines.
+        return withContext(reader) {
+            try {
+                ProtocolJson.decodeFromString(deserializer = RepliesDto.serializer(), string = output)
+                    .messages
+                    .map { message -> SaidMessage(id = message.id, lines = replyLines(message.text)) }
+            } catch (unreadable: SerializationException) {
+                throw Failure(message = "What it said is unreadable", cause = unreadable)
+            }
         }
     }
 
