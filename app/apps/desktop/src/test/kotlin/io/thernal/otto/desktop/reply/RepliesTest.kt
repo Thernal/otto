@@ -2,7 +2,6 @@ package io.thernal.otto.desktop.reply
 
 import io.thernal.otto.core.daemon.CommandResult
 import io.thernal.otto.core.designsystem.components.ot.OtStateKind
-import io.thernal.otto.desktop.home.HomePage
 import io.thernal.otto.desktop.home.HomeState
 import io.thernal.otto.desktop.home.HomeTerm
 import io.thernal.otto.desktop.home.TermKind
@@ -12,9 +11,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /** The comments on a reply: kept until the agent has them, sent alone or all together. */
 class RepliesTest {
@@ -37,101 +36,81 @@ class RepliesTest {
     fun forget() = prefs.removeNode()
 
     @Test
-    fun `a comment sent alone leaves the others, and the last one sent goes back to the terminal`() {
-        open()
-        comment(1, "one")
-        comment(3, "three")
-        assertEquals(listOf(1, 3), reply.drafts)
-        replies.sendOne(term, 3)
+    fun `a comment sent alone leaves the others`() {
+        read()
+        comment(0, "one")
+        comment(2, "three")
+        assertEquals(listOf(0, 2), reply.drafts)
+        replies.sendOne(term, 2)
         assertEquals("On your last reply:\n\n> Third.\nthree", sent.single()["text"])
         assertEquals(mapOf("macId" to "m", "sessionId" to "a"), sent.single() - "text")
-        assertEquals(listOf(1), reply.drafts)
-        assertEquals(term.key, state.shownReply)
-        replies.sendOne(term, 1)
-        assertNull(state.shownReply)
-        assertEquals(HomePage.Group(GROUP), state.page)
+        assertEquals(listOf(0), reply.drafts)
+        reply.write(2)
+        assertNull(reply.writing, "one the agent has is not written again")
     }
 
     @Test
     fun `all go in one message with the owner's words, the one being written too`() {
-        open()
-        comment(1, "one")
-        reply.write(2)
-        reply.type(2, "two")
+        read()
+        comment(0, "one")
+        reply.write(1)
+        reply.type(1, "two")
         reply.words = "Good plan."
         replies.sendAll(term)
         assertEquals("Good plan.\n\nOn your last reply:\n\n> First.\none\n\n> Second.\ntwo", sent.single()["text"])
         assertEquals("", reply.words)
-        assertNull(state.shownReply)
         replies.sendAll(term)
         assertEquals(1, sent.size)
     }
 
     @Test
     fun `what the agent did not take stays`() {
-        open()
-        comment(1, "one")
+        read()
+        comment(0, "one")
         reply.words = "Good plan."
         isRefused = true
         replies.sendAll(term)
-        assertEquals(listOf(1), reply.drafts)
+        assertEquals(listOf(0), reply.drafts)
         assertEquals("Good plan.", reply.words)
         assertEquals("Not sent: no such session", state.toast?.text)
         // Its question's menu would take the message for an answer.
         isRefused = false
         replies.sendAll(term.copy(state = OtStateKind.Ask))
         assertEquals(0, sent.size)
-        assertEquals(listOf(1), reply.drafts)
+        assertEquals(listOf(0), reply.drafts)
     }
 
     @Test
-    fun `a newer reply waits until the comments on this one are gone`() {
-        open()
-        comment(2, "two")
+    fun `a new reply comes after the one with comments, and takes its place once they are sent`() {
+        read()
+        comment(1, "two")
         said = """{"messages":[{"id":"a2","text":"Another."}]}"""
-        open()
-        assertEquals("a1", reply.id)
-        reply.remove(2)
-        open()
-        assertEquals("a2", reply.id)
+        read()
+        assertEquals(listOf("First.", "Second.", "Third.", "Another."), reply.lines.map { it.raw })
+        assertEquals("two", reply.comments[1])
+        replies.sendAll(term)
+        // The same turn goes on: what was sent is still marked.
+        said = """{"messages":[{"id":"a2","text":"Another."},{"id":"a3","text":"And more."}]}"""
+        read()
+        assertEquals(5, reply.lines.size)
+        assertEquals(setOf(1), reply.sent)
+        said = """{"messages":[{"id":"a4","text":"The next turn."}]}"""
+        read()
+        assertEquals(listOf("The next turn."), reply.lines.map { it.raw })
+        assertEquals(emptySet(), reply.sent)
     }
 
     @Test
-    fun `a line of the terminal opens its comment, and Esc leaves it, then the page`() {
-        state.showTerm(GROUP, term.key)
-        replies.openAt(GROUP, term, "  Second.")
-        assertEquals(term.key, state.shownReply)
-        assertEquals(2, reply.writing)
-        reply.type(2, "two")
-        replies.escape(term)
-        assertEquals(listOf(2), reply.drafts)
-        assertTrue(state.isPageLeft)
-        replies.escape(term)
-        assertNull(state.shownReply)
-        assertEquals(term.key, state.tabOf[GROUP])
-        replies.openAt(GROUP, term, "not a line of it")
-        assertNull(state.shownReply)
+    fun `a shell has no reply`() = runBlocking {
+        replies.read(term.copy(key = "shell:1", kind = TermKind.Shell, sessionId = null))
+        assertNull(replies.of(term.copy(key = "shell:1")))
     }
 
-    @Test
-    fun `the way back leads from a reply to its terminal, and forward to the reply`() {
-        state.showTerm(GROUP, term.key)
-        open()
-        state.back()
-        assertNull(state.shownReply)
-        state.forward()
-        assertEquals(term.key, state.shownReply)
-    }
-
-    private fun open() = replies.open(GROUP, term)
+    private fun read() = runBlocking { replies.read(term) }
 
     private fun comment(line: Int, text: String) {
         reply.write(line)
         reply.type(line, text)
         reply.leave()
-    }
-
-    private companion object {
-        const val GROUP = "m/Atlas"
     }
 }

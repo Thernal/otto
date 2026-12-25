@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.graphics.Color
 import java.awt.BorderLayout
+import java.awt.Rectangle
 import javax.swing.JComponent
 import javax.swing.JPanel
 
@@ -19,9 +20,10 @@ import javax.swing.JPanel
 fun CoveredSwing(
     factory: () -> JComponent,
     modifier: Modifier = Modifier,
+    openings: SwingOpenings? = null,
 ) {
     val cover = LocalSwingCover.current
-    val holder = remember(cover) { SwingHolder(cover) }
+    val holder = remember(cover, openings) { SwingHolder(cover, openings) }
     SwingPanel(
         factory = {
             holder.add(factory())
@@ -32,7 +34,28 @@ fun CoveredSwing(
     )
 }
 
-private class SwingHolder(private val cover: SwingCover) : JPanel(BorderLayout()) {
+/** Where something small lies over a Swing view that is otherwise used as ever, in the view's own points: the mouse is Compose's there. */
+class SwingOpenings {
+    private val places = mutableMapOf<Any, Rectangle>()
+
+    fun open(key: Any, place: Rectangle) {
+        places[key] = place
+    }
+
+    fun close(key: Any) {
+        places.remove(key)
+    }
+
+    fun isAt(
+        x: Int,
+        y: Int,
+    ): Boolean = places.values.any { it.contains(x, y) }
+}
+
+private class SwingHolder(
+    private val cover: SwingCover,
+    private val openings: SwingOpenings?,
+) : JPanel(BorderLayout()) {
     init {
         isOpaque = false
     }
@@ -41,6 +64,6 @@ private class SwingHolder(private val cover: SwingCover) : JPanel(BorderLayout()
         x: Int,
         y: Int,
     ): Boolean {
-        return !cover.isCovered && super.contains(x, y)
+        return !cover.isCovered && openings?.isAt(x, y) != true && super.contains(x, y)
     }
 }

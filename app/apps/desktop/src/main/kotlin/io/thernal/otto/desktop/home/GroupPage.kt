@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Bot
 import com.composables.icons.lucide.Columns2
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.MessageSquareText
 import com.composables.icons.lucide.PanelRight
 import com.composables.icons.lucide.Plus
 import io.thernal.otto.core.designsystem.components.ot.OtBar
@@ -50,8 +48,7 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.core.designsystem.foundation.ot.OtType
 import io.thernal.otto.desktop.reply.Replies
-import io.thernal.otto.desktop.reply.ReplyActions
-import io.thernal.otto.desktop.reply.ReplyPage
+import io.thernal.otto.desktop.reply.ReplyOverlay
 
 /** The stats key at a bar's end: the computers and accounts at the right, shown or not. */
 @Composable
@@ -104,10 +101,6 @@ fun GroupPage(
         if (current != null) state.tabOf[group.key] = current.key
     }
     ReadWhileShown(listOfNotNull(current, second), state)
-    val isReplyShown = current != null && state.shownReply == current.key
-    val waiting = current?.let(replies::of)?.unsent.orEmpty().size
-    // A newer answer takes the page's place, unless the one there has comments that wait.
-    LaunchedEffect(current?.key, current?.finishedAt, isReplyShown) { if (current != null && isReplyShown) replies.read(current) }
     Column(modifier.fillMaxSize()) {
         OtBar {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -139,30 +132,11 @@ fun GroupPage(
                     modifier = Modifier.otKeyHint(HomeChords.Later.label()),
                 )
             }
-            if (current != null && waiting > 0 && !isReplyShown) {
-                OtButton(
-                    if (waiting == 1) "Send" else "Send all $waiting",
-                    onClick = { replies.sendAll(current) },
-                    emphasis = OtEmphasis.Primary,
-                    tooltip = HomeChords.SendComments.after("Your comments on its reply, as one message"),
-                    modifier = Modifier.otKeyHint(HomeChords.SendComments.label()),
-                )
-            }
-            if (current != null && replies.isFor(current)) {
-                OtIconButton(
-                    Lucide.MessageSquareText,
-                    "Comment on the reply",
-                    onClick = { replies.toggle(group.key, current) },
-                    isOn = isReplyShown,
-                    tooltip = HomeChords.Reply.after(if (isReplyShown) "Back to the terminal" else "Comment on the reply"),
-                    modifier = Modifier.otKeyHint(HomeChords.Reply.label()),
-                )
-            }
-            if (look != null && look.canBeDone && !isReplyShown) {
+            if (look != null && look.canBeDone) {
                 OtButton(
                     "Done",
                     onClick = { doneLook(look, data, state) },
-                    emphasis = if (waiting > 0) OtEmphasis.Secondary else OtEmphasis.Primary,
+                    emphasis = OtEmphasis.Primary,
                     tooltip = HomeChords.Done.after("Takes it out of Waiting, opens the next"),
                     modifier = Modifier.otKeyHint(HomeChords.Done.label()),
                 )
@@ -223,25 +197,15 @@ fun GroupPage(
                             OtText(term.title, style = OtTheme.type.small.copy(color = OtTheme.colors.content05))
                         }
                     }
-                    if (index == 0 && isReplyShown) {
-                        ReplyPage(
-                            reply = replies.of(term),
-                            problem = replies.problemOf(term),
-                            growth = state.textSize / HomeState.TEXT_SIZE,
-                            actions = ReplyActions(onSendOne = { replies.sendOne(term, it) }, onSendAll = { replies.sendAll(term) }),
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                        )
-                    } else {
-                        TermPane(
-                            term,
-                            group,
-                            terminals,
-                            Modifier.weight(1f).fillMaxWidth(),
-                            isFocused = index == 0 && state.editing == null,
-                            isHere = group.isHere,
-                            onLine = if (replies.isFor(term)) { row -> replies.openAt(group.key, term, row) } else null,
-                        )
-                    }
+                    TermPane(
+                        term,
+                        group,
+                        terminals,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        isFocused = index == 0 && state.editing == null,
+                        isHere = group.isHere,
+                        replies = replies,
+                    )
                 }
             }
         }
@@ -249,8 +213,8 @@ fun GroupPage(
 }
 
 /**
- * One terminal: attached here when it runs on this computer ([isHere]), else what is known of it. A line of it pressed
- * with the command key is [onLine]'s.
+ * One terminal: attached here when it runs on this computer ([isHere]), else what is known of it. What its agent said is
+ * commented on over it ([replies]).
  */
 @Composable
 fun TermPane(
@@ -260,14 +224,15 @@ fun TermPane(
     modifier: Modifier = Modifier,
     isFocused: Boolean = true,
     isHere: Boolean = true,
-    onLine: ((String) -> Unit)? = null,
+    replies: Replies? = null,
 ) {
     val search = rememberTermSearch(term.key, term.sessionId, term.cwd) { specOf(term, group) }
     val session = search.spec?.let { terminals.session(term.key, it) }
     if (session != null) {
-        SideEffect { session.onLine = onLine }
-        Box(modifier.background(OtTheme.colors.background02).padding(start = OtSpace.s8, top = OtSpace.s6)) {
-            TerminalView(session, Modifier.fillMaxSize(), isFocused)
+        Box(modifier.background(OtTheme.colors.background02)) {
+            val isTyping = replies?.of(term)?.isTyping == true
+            TerminalView(session, Modifier.fillMaxSize().padding(start = OtSpace.s8, top = OtSpace.s6), isFocused && !isTyping)
+            if (replies != null && term.sessionId != null) ReplyOverlay(session, term, replies, left = OtSpace.s8, top = OtSpace.s6)
         }
     } else {
         Column(

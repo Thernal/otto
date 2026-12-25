@@ -6,10 +6,17 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** An agent's last reply with the owner's comments on its lines, by the line's number from 1. [id] tells it from the next one. */
+/** A message of an agent. */
+data class SaidMessage(val id: String, val text: String)
+
+/** What an agent said last, by line, with the owner's comments on the lines, by the line's index. */
 @Stable
-class Reply(val id: String, val lines: List<ReplyLine>) {
+class Reply {
     private val texts = mutableStateMapOf<Int, String>()
+    private var ids: Set<String> = emptySet()
+
+    var lines by mutableStateOf<List<ReplyLine>>(emptyList())
+        private set
 
     /** The lines whose comment the agent has. */
     var sent by mutableStateOf<Set<Int>>(emptySet())
@@ -19,27 +26,43 @@ class Reply(val id: String, val lines: List<ReplyLine>) {
     var writing by mutableStateOf<Int?>(null)
         private set
 
-    /** The line the keyboard is on: at first the last message's own first, which is where the answer begins. */
-    var at by mutableStateOf(lines.indexOfLast { it.isFirst } + 1)
-        private set
-
     /** What is sent ahead of all the comments. */
     var words by mutableStateOf("")
+    var isPromptFocused by mutableStateOf(false)
     var isSending by mutableStateOf(false)
 
+    /** The keyboard is the comments', not the terminal's. */
+    val isTyping: Boolean get() = writing != null || isPromptFocused
+
     val comments: Map<Int, String> get() = texts
+
+    /** All that is written and not sent, down the lines. */
+    val unsent: List<Int> get() = texts.filterValues { it.isNotBlank() }.keys.filter { it !in sent }.sorted()
 
     /** The comments kept and not sent, the one being written not among them. */
     val drafts: List<Int> get() = unsent.filter { it != writing }
 
-    /** All that is written and not sent. */
-    val unsent: List<Int> get() = texts.filterValues { it.isNotBlank() }.keys.filter { it !in sent }.sorted()
+    /**
+     * Takes what the agent said since. A new turn takes the place of the one before, unless comments on that one wait:
+     * then its lines come after them, and the comments stay where they are.
+     */
+    fun take(messages: List<SaidMessage>) {
+        val new = messages.filter { it.id !in ids }
+        if (new.isEmpty()) return
+        val isOver = new.size == messages.size && unsent.isEmpty() && writing == null
+        if (isOver) {
+            texts.clear()
+            sent = emptySet()
+            ids = emptySet()
+        }
+        ids = ids + new.map { it.id }
+        lines = (if (isOver) emptyList() else lines) + new.flatMap { replyLines(it.text) }
+    }
 
     /** Opens the comment of [line], keeping the one that was open; a sent one is not written again. */
     fun write(line: Int) {
         leave()
-        at = line.coerceIn(1, lines.size.coerceAtLeast(1))
-        if (line !in sent && line in 1..lines.size) writing = line
+        if (line !in sent && line in lines.indices) writing = line
     }
 
     fun type(line: Int, text: String) {
@@ -55,10 +78,6 @@ class Reply(val id: String, val lines: List<ReplyLine>) {
     fun remove(line: Int) {
         texts.remove(line)
         if (writing == line) writing = null
-    }
-
-    fun move(by: Int) {
-        if (lines.isNotEmpty()) at = (at + by).coerceIn(1, lines.size)
     }
 
     fun markSent(numbers: Collection<Int>) {

@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.jediterm.core.util.TermSize
-import com.jediterm.terminal.HyperlinkStyle
 import com.jediterm.terminal.ProcessTtyConnector
 import com.jediterm.terminal.TerminalColor
 import com.jediterm.terminal.TextStyle
@@ -141,16 +140,42 @@ private class PtyConnector(
     }
 }
 
+/** A terminal's screen: its [rows] from the top, each [cellWidth] by [cellHeight] a character, the first [inset] from the left. */
+data class TermLook(
+    val rows: List<String>,
+    val cellWidth: Int,
+    val cellHeight: Int,
+    val inset: Int,
+)
+
+/** What is told of a terminal: its screen may have changed ([onScreen], on any thread), the row the mouse is over, a press. */
+class TermHooks {
+    @Volatile
+    var onScreen: () -> Unit = {}
+    var onHover: (Int?) -> Unit = {}
+    var onPress: () -> Unit = {}
+
+    fun clear() {
+        onScreen = {}
+        onHover = {}
+        onPress = {}
+    }
+}
+
 /** A terminal that runs: its widget, its process; [onEnd] when the process ends. */
 class TermSession internal constructor(val spec: TermSpec, val widget: JediTermWidget, private val process: PtyProcess) {
     val isAlive: Boolean get() = process.isAlive
 
-    /** Takes the text of a line pressed with the command key; `null` leaves the press to the terminal. */
-    var onLine: ((String) -> Unit)?
-        get() = (widget as? OttoTermWidget)?.onLine
-        set(take) {
-            (widget as? OttoTermWidget)?.onLine = take
-        }
+    /** Where something lies over its panel ([CoveredSwing]). */
+    val openings = SwingOpenings()
+
+    private val panel get() = widget.terminalPanel as? OttoTermPanel
+
+    /** What its screen shows now, and the size it is drawn in. */
+    fun look(): TermLook? = panel?.look()
+
+    /** Who is told of its screen and the mouse over it; `null` on a widget that is not Otto's. */
+    val hooks: TermHooks? get() = panel?.hooks
 
     fun close() {
         runCatching { widget.close() }
@@ -244,8 +269,6 @@ class TermHost(private val colors: () -> OtColors, private val onEnd: (String) -
  * bar that drew a white strip at the terminal's right is gone.
  */
 private class OttoTermWidget(private val settings: OttoSettings) : JediTermWidget(TERM_COLUMNS, TERM_ROWS, settings) {
-    var onLine: ((String) -> Unit)? by (terminalPanel as OttoTermPanel)::onLine
-
     fun resizeText(size: Float) {
         settings.textSize = size
         (terminalPanel as OttoTermPanel).refont()
@@ -264,10 +287,35 @@ private class OttoTermWidget(private val settings: OttoSettings) : JediTermWidge
 private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuffer, style: StyleState) :
     TerminalPanel(settings, buffer, style) {
     private val trackpad = TrackpadLines()
-    var onLine: ((String) -> Unit)? = null
+    val hooks = TermHooks()
 
-    /** A press taken for [onLine]: its release and click are not the program's either. */
-    private var isPressTaken = false
+    init {
+        buffer.addModelListener { hooks.onScreen() }
+        verticalScrollModel.addChangeListener { hooks.onScreen() }
+    }
+
+    fun look(): TermLook {
+        val buffer = terminalTextBuffer
+        buffer.lock()
+        val rows = try {
+            (0 until buffer.height).map { row -> buffer.getLine(row + myClientScrollOrigin).text }
+        } finally {
+            buffer.unlock()
+        }
+        return TermLook(rows = rows, cellWidth = myCharSize.width, cellHeight = myCharSize.height, inset = insetX)
+    }
+
+    override fun processMouseMotionEvent(event: MouseEvent) {
+        val isOver = event.id == MouseEvent.MOUSE_MOVED && myCharSize.height > 0
+        hooks.onHover(if (isOver) event.y / myCharSize.height else null)
+        super.processMouseMotionEvent(event)
+    }
+
+    override fun processMouseEvent(event: MouseEvent) {
+        if (event.id == MouseEvent.MOUSE_EXITED) hooks.onHover(null)
+        if (event.id == MouseEvent.MOUSE_PRESSED) hooks.onPress()
+        super.processMouseEvent(event)
+    }
 
     /** Takes the settings' font again: the program gets the columns and rows that now fit. */
     fun refont() {
@@ -277,33 +325,6 @@ private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuff
 
     override fun getFontToDisplay(text: CharArray, start: Int, end: Int, style: TextStyle): Font =
         super.getFontToDisplay(text, start, end, style).orSystemsFor(text, start, end)
-
-    override fun processMouseEvent(event: MouseEvent) {
-        when (event.id) {
-            MouseEvent.MOUSE_PRESSED -> isPressTaken = takeLine(event)
-            MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED -> Unit
-            else -> return super.processMouseEvent(event)
-        }
-        if (isPressTaken) event.consume() else super.processMouseEvent(event)
-    }
-
-    private fun takeLine(event: MouseEvent): Boolean {
-        val take = onLine ?: return false
-        val isCommand = event.modifiersEx and Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx != 0
-        if (event.button != MouseEvent.BUTTON1 || !isCommand || myCharSize.height == 0) return false
-        val buffer = terminalTextBuffer
-        buffer.lock()
-        val text = try {
-            val line = buffer.getLine(event.y / myCharSize.height + myClientScrollOrigin)
-            // A link's own press opens it.
-            line.text.takeIf { line.getStyleAt(event.x / myCharSize.width.coerceAtLeast(1)) !is HyperlinkStyle }
-        } finally {
-            buffer.unlock()
-        }
-        if (text.isNullOrBlank()) return false
-        take(text)
-        return true
-    }
 
     override fun processMouseWheelEvent(event: MouseWheelEvent) {
         val lines = if (event.isShiftDown) null else trackpad.lines(event.preciseWheelRotation, event.wheelRotation, event.`when`, myCharSize.height)
@@ -330,7 +351,7 @@ private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuff
 @Composable
 fun TerminalView(session: TermSession, modifier: Modifier = Modifier, isFocused: Boolean = true) {
     key(session) {
-        CoveredSwing(factory = { session.widget }, modifier = modifier)
+        CoveredSwing(factory = { session.widget }, modifier = modifier, openings = session.openings)
     }
     LaunchedEffect(session, isFocused) {
         if (isFocused) {

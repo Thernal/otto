@@ -23,8 +23,7 @@ object HomeChords {
     val Later = letter(Key.L)
     val SideBySide = letter(Key.D)
 
-    /** The last reply in the terminal's place, to comment on its lines; and all the comments sent. */
-    val Reply = letter(Key.E)
+    /** Every comment on what the agent said. */
     val SendComments = letter(Key.Enter, isShift = true)
     val Stats = letter(Key.B)
     val Find = letter(Key.F, isShift = true)

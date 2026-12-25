@@ -16,7 +16,6 @@ import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.GitBranch
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MessageSquare
-import com.composables.icons.lucide.MessageSquareText
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.PanelRight
 import com.composables.icons.lucide.PanelTop
@@ -75,8 +74,7 @@ fun homeEntries(
     val group = (state.page as? HomePage.Group)?.key?.let(data::group)
     val shown = group?.let { shownTab(it, state) }
     return fileEntries(group = group, shown = shown, state = state, terminals = terminals) +
-        tabEntries(group = group, shown = shown, data = data, state = state) +
-        replyEntries(group = group, shown = shown, state = state, replies = replies) +
+        tabEntries(group = group, shown = shown, data = data, state = state, replies = replies) +
         goEntries(data = data, state = state) +
         viewEntries(group = group, state = state)
 }
@@ -156,7 +154,9 @@ private fun tabEntries(
     shown: HomeTerm?,
     data: HomeData,
     state: HomeState,
+    replies: Replies?,
 ): List<DeskEntry> {
+    val reply = shown?.let { replies?.of(it) }
     val look = shown?.let { term -> data.looks.firstOrNull { it.term?.key == term.key } }
     val terms = group?.terms.orEmpty()
     val step = { by: Int ->
@@ -185,8 +185,18 @@ private fun tabEntries(
             menu = DeskMenu.Actions,
             run = { look?.let { doneLook(look = it, data = data, state = state) } },
             chord = HomeChords.Done,
-            // On a reply's page its key sends the comment being written.
-            isEnabled = look?.canBeDone == true && state.shownReply == null,
+            // In a comment its key sends the comment.
+            isEnabled = look?.canBeDone == true && reply?.isTyping != true,
+        ),
+        DeskEntry(
+            id = "send-comments",
+            label = "Send the comments",
+            icon = Lucide.Send,
+            group = DeskGroup.Do,
+            menu = DeskMenu.Actions,
+            run = { shown?.let { replies?.sendAll(it) } },
+            chord = HomeChords.SendComments,
+            isEnabled = reply?.unsent?.isNotEmpty() == true,
         ),
         DeskEntry(
             id = "later",
@@ -239,44 +249,6 @@ private fun tabEntries(
             isEnabled = terms.size > 1,
         ),
     ) + tabs
-}
-
-/** The comments on the last reply of the terminal shown. */
-private fun replyEntries(
-    group: HomeGroup?,
-    shown: HomeTerm?,
-    state: HomeState,
-    replies: Replies?,
-): List<DeskEntry> {
-    val isFor = shown != null && replies?.isFor(shown) == true
-    val unsent = shown?.let { replies?.of(it) }?.unsent.orEmpty()
-    return listOf(
-        DeskEntry(
-            id = "reply",
-            label = if (state.shownReply == null) {
-                "Comment on the reply"
-            } else {
-                "Back to the terminal"
-            },
-            icon = Lucide.MessageSquareText,
-            group = DeskGroup.Do,
-            menu = DeskMenu.Actions,
-            run = { if (group != null && shown != null) replies?.toggle(group.key, shown) },
-            chord = HomeChords.Reply,
-            isEnabled = isFor,
-            isDividedAbove = true,
-        ),
-        DeskEntry(
-            id = "send-comments",
-            label = "Send the comments",
-            icon = Lucide.Send,
-            group = DeskGroup.Do,
-            menu = DeskMenu.Actions,
-            run = { shown?.let { replies?.sendAll(it) } },
-            chord = HomeChords.SendComments,
-            isEnabled = isFor && unsent.isNotEmpty(),
-        ),
-    )
 }
 
 private fun goEntries(

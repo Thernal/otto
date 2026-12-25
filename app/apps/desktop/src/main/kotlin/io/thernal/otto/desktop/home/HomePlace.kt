@@ -1,10 +1,9 @@
 package io.thernal.otto.desktop.home
 
-/** Where the owner was, for the way back and forward: a [page], and on a project's the terminal [term] shown there, or its last reply. */
+/** Where the owner was, for the way back and forward: a [page], and on a project's the terminal [term] shown there. */
 data class HomePlace(
     val page: HomePage,
     val term: String? = null,
-    val isReply: Boolean = false,
 )
 
 /** Whether [place] can still be shown: a closed terminal, or a look that is done, is there no more. */

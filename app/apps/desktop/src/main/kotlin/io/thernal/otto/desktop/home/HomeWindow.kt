@@ -118,10 +118,7 @@ fun HomeWindow(
     }
     val entries = homeEntries(data, state, terminals, replies) + windowEntries
     SideEffect { keys.update(entries) }
-    WindowKeys(state, keys, hold, onBack = {
-        val term = (state.page as? HomePage.Group)?.let { shown.group(it.key) }?.let { shownTab(it, state) }
-        if (state.shownReply != null && term != null) replies.escape(term) else state.back(shown::has)
-    })
+    WindowKeys(state, keys, hold, onBack = { state.back(shown::has) })
     KeyHintsOnHold(hold, isOff = state.isBusyWithKeys)
     // A closed tab is forgotten once no computer runs its agent; only while the daemon answers, so a gap forgets nothing.
     LaunchedEffect(data.groups.flatMap { g -> g.terms.map { it.key } + g.hiddenTerms.map { it.key } }.toSet(), boardState.isConnected) {
