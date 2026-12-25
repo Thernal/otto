@@ -2,6 +2,7 @@ package io.thernal.otto.desktop.home
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -90,18 +91,16 @@ data class HomeToast(val text: String, val undo: (() -> Unit)? = null, val id: L
 class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io/thernal/otto/home")) {
     private var shownPage by mutableStateOf<HomePage>(HomePage.Otto)
 
-    /** The pages shown before this one, the last at the end: the way [back]. */
-    private val past = ArrayDeque<HomePage>()
+    /** The places shown before this one, the last at the end: the way [back]; and those gone back from, the way [forward]. */
+    private val behind = mutableStateListOf<HomePlace>()
+    private val ahead = mutableStateListOf<HomePlace>()
 
     var page: HomePage
         get() = shownPage
-        set(next) {
-            if (next == shownPage) return
-            past.remove(next)
-            past.addLast(shownPage)
-            while (past.size > PAST_KEPT) past.removeFirst()
-            shownPage = next
-        }
+        set(next) = go(placeOf(next))
+
+    private val place: HomePlace
+        get() = placeOf(shownPage)
 
     /** Whether Esc leaves the page: a terminal's Esc is its program's. */
     val isPageLeft: Boolean
@@ -110,9 +109,56 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
             HomePage.Otto, is HomePage.Group -> false
         }
 
-    /** The page shown before this one, else Otto's. */
-    fun back() {
-        shownPage = past.removeLastOrNull() ?: HomePage.Otto
+    /** The place shown before this one that [isThere] still, else Otto's page. */
+    fun back(isThere: (HomePlace) -> Boolean = { true }) {
+        if (!step(from = behind, to = ahead, isThere = isThere)) shownPage = HomePage.Otto
+    }
+
+    /** The place last gone back from that [isThere] still. */
+    fun forward(isThere: (HomePlace) -> Boolean = { true }) {
+        step(from = ahead, to = behind, isThere = isThere)
+    }
+
+    fun canGoBack(isThere: (HomePlace) -> Boolean): Boolean = behind.any { it != place && isThere(it) }
+
+    fun canGoForward(isThere: (HomePlace) -> Boolean): Boolean = ahead.any { it != place && isThere(it) }
+
+    /** Shows the terminal [term] of [group]. */
+    fun showTerm(group: String, term: String) = go(HomePlace(HomePage.Group(group), term))
+
+    private fun placeOf(page: HomePage) = HomePlace(page, (page as? HomePage.Group)?.let { tabOf[it.key] })
+
+    private fun go(next: HomePlace) {
+        val from = place
+        if (next == from) return
+        behind.remove(next)
+        behind.add(from)
+        while (behind.size > PAST_KEPT) behind.removeAt(0)
+        ahead.clear()
+        show(next)
+    }
+
+    private fun show(next: HomePlace) {
+        if (next.page is HomePage.Group && next.term != null) tabOf[next.page.key] = next.term
+        shownPage = next.page
+    }
+
+    /** Shows the last of [from], letting go of those that are there no more; whether there was one. */
+    private fun step(
+        from: MutableList<HomePlace>,
+        to: MutableList<HomePlace>,
+        isThere: (HomePlace) -> Boolean,
+    ): Boolean {
+        val here = place
+        while (from.isNotEmpty()) {
+            val next = from.removeAt(from.lastIndex)
+            if (next == here || !isThere(next)) continue
+            to.remove(here)
+            to.add(here)
+            show(next)
+            return true
+        }
+        return false
     }
 
     val tabOf = mutableStateMapOf<String, String>()
@@ -256,6 +302,7 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     /** The work of the terminal [from] goes on in [to]: its tab stays in front, under the name the owner gave it. */
     fun follow(from: String, to: String) {
         tabOf.filterValues { it == from }.keys.forEach { tabOf[it] = to }
+        listOf(behind, ahead).forEach { places -> places.replaceAll { if (it.term == from) it.copy(term = to) else it } }
         names["t:$from"]?.let { name ->
             keepName("t:$to", name)
             keepName("t:$from", "")
@@ -390,8 +437,7 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
             cwd = group.terms.firstOrNull { it.key == tabOf[group.key] }?.folder ?: group.path,
         )
         shells[group.key] = shells[group.key].orEmpty() + term
-        tabOf[group.key] = term.key
-        page = HomePage.Group(group.key)
+        showTerm(group = group.key, term = term.key)
         reveal(group)
         return term
     }
@@ -408,8 +454,7 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
             cwd = folder,
         )
         shells[groupKey] = shells[groupKey].orEmpty() + term
-        tabOf[groupKey] = term.key
-        page = HomePage.Group(groupKey)
+        showTerm(group = groupKey, term = term.key)
         return term
     }
 

@@ -474,8 +474,7 @@ private fun Nil(text: String) {
 /** Opens [term] in its [group], its row in sight (brought back when the owner had closed it). */
 fun openTerm(state: HomeState, group: HomeGroup, term: HomeTerm) {
     state.unhide(listOf(term.key))
-    state.tabOf[group.key] = term.key
-    state.page = HomePage.Group(group.key)
+    state.showTerm(group = group.key, term = term.key)
     state.reveal(group)
 }
 

@@ -39,6 +39,8 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.desktop.board.BoardState
 import io.thernal.otto.desktop.desk.DeskEntry
+import io.thernal.otto.desktop.swipe.PageSwipe
+import io.thernal.otto.desktop.swipe.SwipeFrame
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent
@@ -47,8 +49,8 @@ import kotlinx.coroutines.delay
 /**
  * The window: the left column, the page in the middle, the computers and accounts at the right. [boardState] is what
  * the daemon says; [command] runs a session command through it. [keys] is what a key does here, for the menu bar and the
- * tray, with the application's own [windowEntries] after the window's. [tabs] is what agents ask of its terminals;
- * [settings] is drawn as the Settings page.
+ * tray, with the application's own [windowEntries] after the window's. [tabs] is what agents ask of its terminals,
+ * [swipe] the trackpad's way back and forward over the page; [settings] is drawn as the Settings page.
  */
 @Composable
 fun HomeWindow(
@@ -61,6 +63,7 @@ fun HomeWindow(
     windowEntries: List<DeskEntry> = emptyList(),
     hold: CommandHold = remember { CommandHold() },
     tabs: WindowTabs? = null,
+    swipe: PageSwipe = remember { PageSwipe() },
     settings: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -113,7 +116,7 @@ fun HomeWindow(
     }
     val entries = homeEntries(data, state, terminals) + windowEntries
     SideEffect { keys.update(entries) }
-    WindowKeys(state, keys, hold)
+    WindowKeys(state, keys, hold, onBack = { state.back(shown::has) })
     KeyHintsOnHold(hold, isOff = state.isBusyWithKeys)
     // A closed tab is forgotten once no computer runs its agent; only while the daemon answers, so a gap forgets nothing.
     LaunchedEffect(data.groups.flatMap { g -> g.terms.map { it.key } + g.hiddenTerms.map { it.key } }.toSet(), boardState.isConnected) {
@@ -149,7 +152,13 @@ fun HomeWindow(
                 line = Alignment.CenterStart,
                 onDone = state::saveSizes,
             )
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            SwipeFrame(
+                swipe = swipe,
+                canGoBack = !state.isBusyWithKeys && state.canGoBack(data::has),
+                canGoForward = !state.isBusyWithKeys && state.canGoForward(data::has),
+                onGo = { isBack -> if (isBack) state.back(shown::has) else state.forward(shown::has) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
                 when (val page = state.page) {
                     HomePage.Otto -> OttoPage(state, terminals)
                     HomePage.Trees -> TreesPage(controller, data, state)
@@ -204,7 +213,8 @@ fun HomeWindow(
  * Esc lets the picked rows go, else leaves a page that is no terminal for the one before it.
  */
 @Composable
-private fun WindowKeys(state: HomeState, keys: HomeKeys, hold: CommandHold) {
+private fun WindowKeys(state: HomeState, keys: HomeKeys, hold: CommandHold, onBack: () -> Unit) {
+    val back by rememberUpdatedState(onBack)
     DisposableEffect(state, keys, hold) {
         // What a taken press types (⌃1 types a 1) is not the terminal's either.
         var isTaken = false
@@ -220,7 +230,7 @@ private fun WindowKeys(state: HomeState, keys: HomeKeys, hold: CommandHold) {
             if (state.isBusyWithKeys) return@KeyEventDispatcher false
             if (event.keyCode == KeyEvent.VK_ESCAPE && event.modifiersEx == 0 && state.isPageLeft) {
                 isTaken = true
-                state.back()
+                back()
                 return@KeyEventDispatcher true
             }
             val entry = keys.pressed { chord -> chord.isPressedBy(event) } ?: return@KeyEventDispatcher false

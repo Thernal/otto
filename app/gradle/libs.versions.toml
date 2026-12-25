@@ -36,6 +36,8 @@ zxing = "3.5.3"
 # The desktop app's terminal: JetBrains' emulator (from its own repository, settings.gradle.kts) over a pty.
 jediterm = "3.76"
 pty4j = "0.13.10"
+# The one pty4j brings; the desktop calls AppKit through it.
+jna = "5.14.0"
 markdown-renderer = "0.45.0"
 camerax = "1.6.2"
 mlkit-barcode-scanning = "17.3.0"
@@ -91,6 +93,7 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 jediterm-core = { module = "org.jetbrains.jediterm:jediterm-core", version.ref = "jediterm" }
 jediterm-ui = { module = "org.jetbrains.jediterm:jediterm-ui", version.ref = "jediterm" }
 pty4j = { module = "org.jetbrains.pty4j:pty4j", version.ref = "pty4j" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "markdown-renderer" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

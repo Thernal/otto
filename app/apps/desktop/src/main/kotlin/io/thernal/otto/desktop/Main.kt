@@ -51,6 +51,8 @@ import io.thernal.otto.desktop.remote.RemoteStatus
 import io.thernal.otto.desktop.settings.DeskPreferences
 import io.thernal.otto.desktop.settings.PrefsSettingsStore
 import io.thernal.otto.desktop.settings.ThemeChoice
+import io.thernal.otto.desktop.swipe.MacTrackpad
+import io.thernal.otto.desktop.swipe.PageSwipe
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.SystemTray
@@ -201,7 +203,12 @@ private fun ApplicationScope.Otto() {
                 ownWindow = window
                 onDispose { ownWindow = null }
             }
+            val swipe = remember { if (isMac) PageSwipe(isMotionReduced = MacTrackpad::isMotionReduced, onTick = MacTrackpad::tick) else PageSwipe() }
             if (isMac) {
+                DisposableEffect(window, swipe) {
+                    val stop = MacTrackpad.listen(handle = window.windowHandle, onStep = swipe::hear)
+                    onDispose(stop)
+                }
                 DeskMenuBar(homeKeys.entries)
             }
             RememberFrame(windowState, layout)
@@ -223,6 +230,7 @@ private fun ApplicationScope.Otto() {
                                     if (desktop?.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND) == true) desktop.requestForeground(true)
                                 })
                             },
+                            swipe = swipe,
                             settings = {
                                 SettingsPage(
                                     state = home,

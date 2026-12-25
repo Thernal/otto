@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.jediterm.core)
     implementation(libs.jediterm.ui)
     implementation(libs.pty4j)
+    implementation(libs.jna)
     testImplementation(kotlin("test"))
 }
 

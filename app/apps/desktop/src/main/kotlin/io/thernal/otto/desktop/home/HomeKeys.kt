@@ -8,6 +8,8 @@ import com.composables.icons.lucide.Archive
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ArrowRight
 import com.composables.icons.lucide.Bot
+import com.composables.icons.lucide.ChevronLeft
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.Columns2
 import com.composables.icons.lucide.FolderOpen
@@ -155,7 +157,7 @@ private fun tabEntries(
     val step = { by: Int ->
         if (group != null && shown != null) {
             val next = (terms.indexOfFirst { it.key == shown.key } + by).mod(terms.size)
-            state.tabOf[group.key] = terms[next].key
+            state.showTerm(group = group.key, term = terms[next].key)
         }
     }
     val tabs = HomeChords.Tabs.zip(terms).mapIndexed { index, (chord, term) ->
@@ -165,7 +167,7 @@ private fun tabEntries(
             icon = Lucide.SquareTerminal,
             group = DeskGroup.GoTo,
             menu = null,
-            run = { group?.let { state.tabOf[it.key] = term.key } },
+            run = { group?.let { state.showTerm(group = it.key, term = term.key) } },
             chord = chord,
         )
     }
@@ -238,6 +240,27 @@ private fun goEntries(
     state: HomeState,
 ): List<DeskEntry> {
     val places = listOf(
+        DeskEntry(
+            id = "back",
+            label = "Back",
+            icon = Lucide.ChevronLeft,
+            group = DeskGroup.GoTo,
+            menu = DeskMenu.Go,
+            run = { state.back(data::has) },
+            chord = HomeChords.Back,
+            isEnabled = state.canGoBack(data::has),
+            isDividedAbove = true,
+        ),
+        DeskEntry(
+            id = "forward",
+            label = "Forward",
+            icon = Lucide.ChevronRight,
+            group = DeskGroup.GoTo,
+            menu = DeskMenu.Go,
+            run = { state.forward(data::has) },
+            chord = HomeChords.Forward,
+            isEnabled = state.canGoForward(data::has),
+        ),
         DeskEntry(
             id = "go-otto",
             label = "Otto",

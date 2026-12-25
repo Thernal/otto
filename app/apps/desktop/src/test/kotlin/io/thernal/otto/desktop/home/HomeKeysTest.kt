@@ -64,6 +64,35 @@ class HomeKeysTest {
     }
 
     @Test
+    fun `back and forward go over the terminals shown, not only the pages`() {
+        press("row-1")
+        press("next-tab")
+        press("row-4")
+        press("back")
+        assertEquals(HomePage.Group(app.key), state.page)
+        assertEquals(finished.key, state.tabOf[app.key])
+        press("back")
+        assertEquals(asking.key, state.tabOf[app.key])
+        press("forward")
+        press("forward")
+        assertEquals(HomePage.Group(mac.key), state.page)
+        assertFalse(entries().single { it.id == "forward" }.isEnabled)
+        press("back")
+        state.page = HomePage.Settings
+        assertFalse(entries().single { it.id == "forward" }.isEnabled)
+    }
+
+    @Test
+    fun `the way back passes over a terminal that is closed`() {
+        press("row-1")
+        press("next-tab")
+        press("row-4")
+        val left = data.copy(devices = data.devices.map { it.copy(groups = listOf(app.copy(terms = listOf(asking)), mac)) }, looks = emptyList())
+        state.back(left::has)
+        assertEquals(asking.key, state.tabOf[app.key])
+    }
+
+    @Test
     fun `the text grows by a point, within its bounds, and is kept`() {
         press("text-bigger")
         assertEquals(HomeState.TEXT_SIZE + 1, HomeState(prefs).textSize)
