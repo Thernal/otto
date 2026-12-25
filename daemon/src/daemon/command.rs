@@ -395,10 +395,10 @@ impl Daemon {
                 };
                 Ok(Some(history::chat(&transcript, anchor, page_limit(args)?)?))
             }
-            "lastReply" => {
+            "replies" => {
                 let known = self.known(text("sessionId")?).await?;
                 let transcript = self.transcript_of(text("sessionId")?, &known).await.context("the session has no transcript")?;
-                Ok(Some(history::last_reply(&transcript)?))
+                Ok(Some(history::replies(&transcript, text("after").ok())?))
             }
             "slashCommands" => {
                 let known = self.known(text("sessionId")?).await?;

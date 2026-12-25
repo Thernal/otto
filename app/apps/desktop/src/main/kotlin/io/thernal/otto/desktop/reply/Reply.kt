@@ -9,11 +9,15 @@ import androidx.compose.runtime.setValue
 /** A message of an agent. */
 data class SaidMessage(val id: String, val text: String)
 
-/** What an agent said last, by line, with the owner's comments on the lines, by the line's index. */
+/** All that an agent said in its session, by line, with the owner's comments on the lines, by the line's index. */
 @Stable
 class Reply {
     private val texts = mutableStateMapOf<Int, String>()
     private var ids: Set<String> = emptySet()
+
+    /** The last message taken: only what came after it is asked for again. */
+    var lastId: String? = null
+        private set
 
     var lines by mutableStateOf<List<ReplyLine>>(emptyList())
         private set
@@ -42,21 +46,13 @@ class Reply {
     /** The comments kept and not sent, the one being written not among them. */
     val drafts: List<Int> get() = unsent.filter { it != writing }
 
-    /**
-     * Takes what the agent said since. A new turn takes the place of the one before, unless comments on that one wait:
-     * then its lines come after them, and the comments stay where they are.
-     */
+    /** Takes what the agent said since: its lines come after the ones before, whose comments stay where they are. */
     fun take(messages: List<SaidMessage>) {
         val new = messages.filter { it.id !in ids }
         if (new.isEmpty()) return
-        val isOver = new.size == messages.size && unsent.isEmpty() && writing == null
-        if (isOver) {
-            texts.clear()
-            sent = emptySet()
-            ids = emptySet()
-        }
         ids = ids + new.map { it.id }
-        lines = (if (isOver) emptyList() else lines) + new.flatMap { replyLines(it.text) }
+        lastId = new.last().id
+        lines = lines + new.flatMap { replyLines(it.text) }
     }
 
     /** Opens the comment of [line], keeping the one that was open; a sent one is not written again. */

@@ -41,11 +41,13 @@ import io.thernal.otto.desktop.home.SwingOpenings
 import io.thernal.otto.desktop.home.TermLook
 import io.thernal.otto.desktop.home.TermSession
 import java.awt.Rectangle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
- * The comments on what the agent of [term] said, over its terminal: a + at the edge of the line the mouse is on, the
+ * The comments on what the agent of [term] said, any of it on the screen, over its terminal: a + at the edge of the line the mouse is on, the
  * comment being written under its line, a mark by the lines with one, and over the agent's own prompt the one that sends
  * them. Everywhere else the mouse and the keys stay the terminal's. The terminal stands [left] and [top] in this one's room.
  */
@@ -58,7 +60,7 @@ fun ReplyOverlay(
     top: Dp,
     modifier: Modifier = Modifier,
 ) {
-    var look by remember(session) { mutableStateOf<TermLook?>(null) }
+    var matched by remember(session) { mutableStateOf<Matched?>(null) }
     var over by remember(session) { mutableStateOf<Int?>(null) }
     val focus = LocalFocusManager.current
     val reply = replies.of(term)
@@ -74,11 +76,9 @@ fun ReplyOverlay(
         }
         onDispose { session.hooks?.clear() }
     }
-    ScreenLooks(session) { look = it }
-    val screen = look ?: return
+    ScreenLooks(session, reply?.lines.orEmpty()) { matched = it }
+    val (screen, shown) = matched ?: return
     if (screen.cellHeight == 0) return
-    val lines = reply?.lines.orEmpty()
-    val shown = remember(screen.rows, lines) { linesShown(screen.rows, lines) }
     RereadUnknown(over, screen, shown) { replies.read(term) }
     if (reply == null) return
     ReplyLayer(
@@ -167,15 +167,26 @@ internal fun ReplyLayer(
     }
 }
 
-/** Gives [onLook] the terminal's screen when it changed, a few times a second at most. */
+/** A terminal's [screen], and which of the lines each of its rows shows. */
+private data class Matched(val screen: TermLook, val shown: List<Int?>)
+
+/**
+ * Gives [onLook] the terminal's screen, matched with [lines], when it changed, a few times a second at most. A long
+ * session has thousands of lines: they are matched off the window's own thread.
+ */
 @Composable
-private fun ScreenLooks(session: TermSession, onLook: (TermLook?) -> Unit) {
-    LaunchedEffect(session) {
+private fun ScreenLooks(session: TermSession, lines: List<ReplyLine>, onLook: (Matched) -> Unit) {
+    LaunchedEffect(session, lines) {
         val changes = Channel<Unit>(Channel.CONFLATED)
         session.hooks?.onScreen = { changes.trySend(Unit) }
         changes.trySend(Unit)
+        var last: TermLook? = null
         for (change in changes) {
-            onLook(session.look())
+            val look = session.look()
+            if (look != null && look != last) {
+                last = look
+                onLook(Matched(look, withContext(Dispatchers.Default) { linesShown(look.rows, lines) }))
+            }
             delay(LOOK_EVERY_MS)
         }
     }

@@ -21,6 +21,8 @@ const TOOLS_MOST: usize = 400;
 /// A tool call's text on a chat page: the phone shows two lines of it.
 const TOOL_LENGTH: usize = 400;
 const TEXT_LENGTH: usize = 4000;
+/// All that `replies` answers with at most: more than the longest sessions say.
+const REPLIES_LENGTH: usize = 1_000_000;
 /// How many transcripts are kept parsed.
 const KEPT: usize = 24;
 /// How Claude Code writes a `Stop` hook's `reason` into the transcript, as a meta line.
@@ -129,17 +131,27 @@ pub fn text(transcript: &Path, id: &str) -> Result<Option<String>> {
     Ok(read(transcript)?.iter().find(|message| message.id == id).map(|message| message.text.clone()))
 }
 
-/// What the agent said last, whole (`lastReply`), as the command's JSON output: the page a reply is commented on needs
-/// every line of it.
-pub fn last_reply(transcript: &Path) -> Result<String> {
-    Ok(json!({ "messages": said_last(&read(transcript)?) }).to_string())
+/// What the agent said, whole (`replies`), as the command's JSON output: comments on its lines need every one of them.
+/// All of it up to `REPLIES_LENGTH`, the newest kept; only what came after the message `after` when that is still there.
+pub fn replies(transcript: &Path, after: Option<&str>) -> Result<String> {
+    Ok(json!({ "messages": said(&read(transcript)?, after, REPLIES_LENGTH) }).to_string())
 }
 
-/// The agent's messages of its last turn that said anything: a long answer is often followed by a command and a line on it.
-fn said_last(messages: &[Message]) -> Vec<&Message> {
-    let Some(end) = messages.iter().rposition(|message| message.role == "assistant") else { return Vec::new() };
-    let start = messages[..end].iter().rposition(|message| message.role == "user").map_or(0, |at| at + 1);
-    messages[start..=end].iter().filter(|message| message.role == "assistant").collect()
+fn said<'a>(messages: &'a [Message], after: Option<&str>, length: usize) -> Vec<&'a Message> {
+    let start = after.and_then(|after| messages.iter().position(|message| message.id == after)).map_or(0, |at| at + 1);
+    let mut left = length;
+    let mut said: Vec<&Message> = messages[start..]
+        .iter()
+        .rev()
+        .filter(|message| message.role == "assistant")
+        .take_while(|message| {
+            let fits = message.text.len() <= left;
+            left = left.saturating_sub(message.text.len());
+            fits
+        })
+        .collect();
+    said.reverse();
+    said
 }
 
 pub(super) fn all(transcript: &Path) -> Result<Vec<Message>> {
@@ -375,16 +387,17 @@ mod tests {
     }
 
     #[test]
-    fn the_last_reply_is_the_last_turn_s_words_whole() {
+    fn the_replies_are_all_the_agent_said_whole() {
         let mut messages: Vec<Message> = (1..=2).flat_map(|n| turn(n, 3)).collect();
         messages[7].text = "line\n".repeat(3000);
-        let said = said_last(&messages);
-        assert_eq!(said.iter().map(|message| message.id.as_str()).collect::<Vec<_>>(), ["a2", "z2"]);
-        assert_eq!(said[0].text.len(), 15_000, "a page of `history` would have cut it");
-        // Its answer to the owner's next words is not there yet: the last one it gave is still the last.
-        messages.push(message("u3", "user"));
-        assert_eq!(said_last(&messages).len(), 2);
-        assert!(said_last(&[message("u1", "user")]).is_empty());
+        let ids = |said: Vec<&Message>| said.iter().map(|message| message.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(said(&messages, None, 20_000)), ["a1", "z1", "a2", "z2"]);
+        assert_eq!(said(&messages, None, 20_000)[2].text.len(), 15_000, "a page of `history` would have cut it");
+        assert_eq!(ids(said(&messages, Some("a2"), 20_000)), ["z2"]);
+        assert!(said(&messages, Some("z2"), 20_000).is_empty());
+        // A message that is there no more: all of it again. Past the length the newest are kept, none of them cut.
+        assert_eq!(ids(said(&messages, Some("gone"), 20_000)).len(), 4);
+        assert_eq!(ids(said(&messages, None, 15_015)), ["a2", "z2"]);
     }
 
     #[test]

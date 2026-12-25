@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The agents' last replies, by their terminal's key: read from the daemon, commented on over the terminal, sent back through it. */
+/** What the agents said, by their terminal's key: read from the daemon, commented on over the terminal, sent back through it. */
 @Stable
 class Replies(
     private val scope: CoroutineScope,
@@ -21,18 +21,18 @@ class Replies(
     private val held = mutableStateMapOf<String, Reply>()
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The reply of [term], once it was read. */
+    /** What [term] said, once it was read. */
     fun of(term: HomeTerm): Reply? = held[term.key]
 
-    /** Reads what [term] said last; a shell says nothing, nor does an agent whose daemon is too old to tell. */
+    /** Reads what [term] said since it was last read; a shell says nothing, nor does an agent whose daemon is too old to tell. */
     suspend fun read(term: HomeTerm) {
         if (term.sessionId == null || term.macId == null || term.kind != TermKind.Claude) return
-        val result = command("lastReply", argsOf(term)) as? CommandResult.Done ?: return
+        val result = command("replies", argsOf(term) + listOfNotNull(of(term)?.lastId?.let { "after" to it })) as? CommandResult.Done ?: return
         val said = runCatching { json.decodeFromString(Said.serializer(), result.message) }.getOrNull() ?: return
         held.getOrPut(term.key) { Reply() }.take(said.messages.map { SaidMessage(id = it.id, text = it.text) })
     }
 
-    /** Sends every comment of [term]'s reply as one message, the owner's own words first. */
+    /** Sends every comment on what [term] said as one message, the owner's own words first. */
     fun sendAll(term: HomeTerm) {
         val reply = of(term) ?: return
         reply.leave()
@@ -73,7 +73,7 @@ class Replies(
 
     private fun argsOf(term: HomeTerm): Map<String, String> = mapOf("macId" to term.macId.orEmpty(), "sessionId" to term.sessionId.orEmpty())
 
-    /** `lastReply`'s output. */
+    /** `replies`' output. */
     @Serializable
     private data class Said(val messages: List<Message> = emptyList()) {
         @Serializable

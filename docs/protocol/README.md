@@ -515,7 +515,7 @@ level.
 | `listSessions` | — | checks every known session, rewrites `/live` | how many |
 | `peek` | `sessionId` | | the pane's last 40 lines |
 | `history` | `sessionId`, `before?` or `after?`, `limit?` | | JSON: `{ messages: [{ id, role, text, at }], before?, after? }` |
-| `lastReply` | `sessionId` | what the agent said last, whole: its words since the message before them, for comments on their lines | JSON: `{ messages: [{ id, role, text, at }] }`, the oldest first; empty when it said nothing yet |
+| `replies` | `sessionId`, `after?` | what the agent said, whole, for comments on its lines: all of it up to a million characters, the newest kept, or only what came after the message `after` | JSON: `{ messages: [{ id, role, text, at }] }`, the oldest first |
 | `slashCommands` | `sessionId` | | JSON: `{ commands: [{ name, description, args?, source, dialog? }] }` — what may follow `/` in the session's chat (below) |
 | `gitStatus` | `sessionId` | `git status` in its folder | `main · clean · 2 ahead` |
 | `runTests` | `sessionId` | asks the session to run the project's tests | |
@@ -699,7 +699,7 @@ and nothing of what it or its workers say leaves the computer:
   local Otto that starts removes them when its computer wrote them before.
 - Its tasks are kept in its daemon's store only — no `/tasks`, so no other computer routes to it. Its workers'
   sessions are not in `/live` or `/archive`, ask nothing of the phone (a status push, and their terminal decides), and
-  the phone's or another computer's `history`, `lastReply`, `tts`, `peek`, `screenWatch` and `gitStatus` of one are refused. A file
+  the phone's or another computer's `history`, `replies`, `tts`, `peek`, `screenWatch` and `gitStatus` of one are refused. A file
   it or its workers hand the owner stays on the computer: its card in the chat, no `/files`.
 - The phone's and other computers' `tell`, `ottoHistory`, `ottoStatus`, `ottoInterrupt` and `ottoRenew` for that
   computer are rejected; so are its own `agreement_set`, `relay_report`, and `worker_start`,

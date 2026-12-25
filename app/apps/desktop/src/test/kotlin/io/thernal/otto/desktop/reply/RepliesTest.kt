@@ -21,10 +21,11 @@ class RepliesTest {
     private val state = HomeState(prefs)
     private val sent = mutableListOf<Map<String, String>>()
     private var said = """{"messages":[{"id":"a1","text":"First.\nSecond.\nThird."}]}"""
+    private val asked = mutableListOf<String?>()
     private var isRefused = false
     private val replies = Replies(CoroutineScope(Dispatchers.Unconfined), state) { name, args ->
         when {
-            name == "lastReply" -> CommandResult.Done(said)
+            name == "replies" -> CommandResult.Done(said).also { asked += args["after"] }
             isRefused -> CommandResult.Failed("no such session")
             else -> CommandResult.Done("sent").also { sent += args }
         }
@@ -42,7 +43,7 @@ class RepliesTest {
         comment(2, "three")
         assertEquals(listOf(0, 2), reply.drafts)
         replies.sendOne(term, 2)
-        assertEquals("On your last reply:\n\n> Third.\nthree", sent.single()["text"])
+        assertEquals("On what you wrote:\n\n> Third.\nthree", sent.single()["text"])
         assertEquals(mapOf("macId" to "m", "sessionId" to "a"), sent.single() - "text")
         assertEquals(listOf(0), reply.drafts)
         reply.write(2)
@@ -57,7 +58,7 @@ class RepliesTest {
         reply.type(1, "two")
         reply.words = "Good plan."
         replies.sendAll(term)
-        assertEquals("Good plan.\n\nOn your last reply:\n\n> First.\none\n\n> Second.\ntwo", sent.single()["text"])
+        assertEquals("Good plan.\n\nOn what you wrote:\n\n> First.\none\n\n> Second.\ntwo", sent.single()["text"])
         assertEquals("", reply.words)
         replies.sendAll(term)
         assertEquals(1, sent.size)
@@ -81,23 +82,23 @@ class RepliesTest {
     }
 
     @Test
-    fun `a new reply comes after the one with comments, and takes its place once they are sent`() {
+    fun `older messages keep their lines and comments, sent or not, and only the new are asked for`() {
         read()
+        comment(0, "one")
         comment(1, "two")
+        replies.sendOne(term, 0)
         said = """{"messages":[{"id":"a2","text":"Another."}]}"""
         read()
+        assertEquals(listOf(null, "a1"), asked)
         assertEquals(listOf("First.", "Second.", "Third.", "Another."), reply.lines.map { it.raw })
-        assertEquals("two", reply.comments[1])
+        assertEquals(setOf(0), reply.sent)
+        comment(3, "four")
         replies.sendAll(term)
-        // The same turn goes on: what was sent is still marked.
-        said = """{"messages":[{"id":"a2","text":"Another."},{"id":"a3","text":"And more."}]}"""
+        assertEquals("On what you wrote:\n\n> Second.\ntwo\n\n> Another.\nfour", sent.last()["text"])
+        // The same again, from a daemon that lost the message asked after.
+        said = """{"messages":[{"id":"a1","text":"First.\\nSecond.\\nThird."},{"id":"a2","text":"Another."}]}"""
         read()
-        assertEquals(5, reply.lines.size)
-        assertEquals(setOf(1), reply.sent)
-        said = """{"messages":[{"id":"a4","text":"The next turn."}]}"""
-        read()
-        assertEquals(listOf("The next turn."), reply.lines.map { it.raw })
-        assertEquals(emptySet(), reply.sent)
+        assertEquals(4, reply.lines.size)
     }
 
     @Test
