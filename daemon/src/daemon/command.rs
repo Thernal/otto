@@ -395,6 +395,11 @@ impl Daemon {
                 };
                 Ok(Some(history::chat(&transcript, anchor, page_limit(args)?)?))
             }
+            "lastReply" => {
+                let known = self.known(text("sessionId")?).await?;
+                let transcript = self.transcript_of(text("sessionId")?, &known).await.context("the session has no transcript")?;
+                Ok(Some(history::last_reply(&transcript)?))
+            }
             "slashCommands" => {
                 let known = self.known(text("sessionId")?).await?;
                 let alias = known.live.alias.clone();

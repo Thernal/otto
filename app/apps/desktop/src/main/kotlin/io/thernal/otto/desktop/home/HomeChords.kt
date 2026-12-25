@@ -22,6 +22,10 @@ object HomeChords {
     val Done = letter(Key.Enter)
     val Later = letter(Key.L)
     val SideBySide = letter(Key.D)
+
+    /** The last reply in the terminal's place, to comment on its lines; and all the comments sent. */
+    val Reply = letter(Key.E)
+    val SendComments = letter(Key.Enter, isShift = true)
     val Stats = letter(Key.B)
     val Find = letter(Key.F, isShift = true)
     val Trees = letter(Key.G, isShift = true)

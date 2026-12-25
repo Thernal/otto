@@ -39,6 +39,7 @@ import io.thernal.otto.core.designsystem.foundation.ot.OtSpace
 import io.thernal.otto.core.designsystem.foundation.ot.OtTheme
 import io.thernal.otto.desktop.board.BoardState
 import io.thernal.otto.desktop.desk.DeskEntry
+import io.thernal.otto.desktop.reply.Replies
 import io.thernal.otto.desktop.swipe.PageSwipe
 import io.thernal.otto.desktop.swipe.SwipeFrame
 import java.awt.KeyEventDispatcher
@@ -70,6 +71,7 @@ fun HomeWindow(
     val density = LocalDensity.current
     val isMac = remember { System.getProperty("os.name").orEmpty().startsWith("Mac") }
     val controller = remember { HomeController(scope, state, command).also(HomeController::start) }
+    val replies = remember { Replies(scope, state, command) }
     val colors = OtTheme.colors
     val terminals = remember { TermHost(colors = { colors }, onEnd = { key -> state.dropShell(key) }, canStart = startsTerminals) }
     DisposableEffect(Unit) { onDispose { terminals.closeAll() } }
@@ -114,9 +116,12 @@ fun HomeWindow(
         state.awaited = null
         if (state.page == HomePage.NewAgent || state.page == HomePage.Group(group.key)) openTerm(state, group, term)
     }
-    val entries = homeEntries(data, state, terminals) + windowEntries
+    val entries = homeEntries(data, state, terminals, replies) + windowEntries
     SideEffect { keys.update(entries) }
-    WindowKeys(state, keys, hold, onBack = { state.back(shown::has) })
+    WindowKeys(state, keys, hold, onBack = {
+        val term = (state.page as? HomePage.Group)?.let { shown.group(it.key) }?.let { shownTab(it, state) }
+        if (state.shownReply != null && term != null) replies.escape(term) else state.back(shown::has)
+    })
     KeyHintsOnHold(hold, isOff = state.isBusyWithKeys)
     // A closed tab is forgotten once no computer runs its agent; only while the daemon answers, so a gap forgets nothing.
     LaunchedEffect(data.groups.flatMap { g -> g.terms.map { it.key } + g.hiddenTerms.map { it.key } }.toSet(), boardState.isConnected) {
@@ -165,7 +170,7 @@ fun HomeWindow(
                     HomePage.NewAgent -> NewAgentPage(data, state, controller)
                     HomePage.Settings -> settings()
                     is HomePage.Look -> data.looks.firstOrNull { it.key == page.key }?.let { LookPage(it, data, state) } ?: OttoPage(state, terminals)
-                    is HomePage.Group -> data.group(page.key)?.let { GroupPage(it, data, state, terminals) } ?: OttoPage(state, terminals)
+                    is HomePage.Group -> data.group(page.key)?.let { GroupPage(it, data, state, terminals, replies) } ?: OttoPage(state, terminals)
                 }
             }
             AnimatedVisibility(

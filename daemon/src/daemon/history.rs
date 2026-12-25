@@ -129,6 +129,19 @@ pub fn text(transcript: &Path, id: &str) -> Result<Option<String>> {
     Ok(read(transcript)?.iter().find(|message| message.id == id).map(|message| message.text.clone()))
 }
 
+/// What the agent said last, whole (`lastReply`), as the command's JSON output: the page a reply is commented on needs
+/// every line of it.
+pub fn last_reply(transcript: &Path) -> Result<String> {
+    Ok(json!({ "messages": said_last(&read(transcript)?) }).to_string())
+}
+
+/// The agent's messages of its last turn that said anything: a long answer is often followed by a command and a line on it.
+fn said_last(messages: &[Message]) -> Vec<&Message> {
+    let Some(end) = messages.iter().rposition(|message| message.role == "assistant") else { return Vec::new() };
+    let start = messages[..end].iter().rposition(|message| message.role == "user").map_or(0, |at| at + 1);
+    messages[start..=end].iter().filter(|message| message.role == "assistant").collect()
+}
+
 pub(super) fn all(transcript: &Path) -> Result<Vec<Message>> {
     Ok(read(transcript)?.as_ref().clone())
 }
@@ -359,6 +372,19 @@ mod tests {
         turn.extend((0..tools).map(|tool| message(&format!("a{n}:{tool}"), "tool")));
         turn.push(message(&format!("z{n}"), "assistant"));
         turn
+    }
+
+    #[test]
+    fn the_last_reply_is_the_last_turn_s_words_whole() {
+        let mut messages: Vec<Message> = (1..=2).flat_map(|n| turn(n, 3)).collect();
+        messages[7].text = "line\n".repeat(3000);
+        let said = said_last(&messages);
+        assert_eq!(said.iter().map(|message| message.id.as_str()).collect::<Vec<_>>(), ["a2", "z2"]);
+        assert_eq!(said[0].text.len(), 15_000, "a page of `history` would have cut it");
+        // Its answer to the owner's next words is not there yet: the last one it gave is still the last.
+        messages.push(message("u3", "user"));
+        assert_eq!(said_last(&messages).len(), 2);
+        assert!(said_last(&[message("u1", "user")]).is_empty());
     }
 
     #[test]

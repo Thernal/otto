@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.jediterm.core.util.TermSize
+import com.jediterm.terminal.HyperlinkStyle
 import com.jediterm.terminal.ProcessTtyConnector
 import com.jediterm.terminal.TerminalColor
 import com.jediterm.terminal.TextStyle
@@ -29,6 +30,7 @@ import java.awt.Dimension
 import java.awt.Font
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -143,6 +145,13 @@ private class PtyConnector(
 class TermSession internal constructor(val spec: TermSpec, val widget: JediTermWidget, private val process: PtyProcess) {
     val isAlive: Boolean get() = process.isAlive
 
+    /** Takes the text of a line pressed with the command key; `null` leaves the press to the terminal. */
+    var onLine: ((String) -> Unit)?
+        get() = (widget as? OttoTermWidget)?.onLine
+        set(take) {
+            (widget as? OttoTermWidget)?.onLine = take
+        }
+
     fun close() {
         runCatching { widget.close() }
         runCatching { process.destroy() }
@@ -235,6 +244,8 @@ class TermHost(private val colors: () -> OtColors, private val onEnd: (String) -
  * bar that drew a white strip at the terminal's right is gone.
  */
 private class OttoTermWidget(private val settings: OttoSettings) : JediTermWidget(TERM_COLUMNS, TERM_ROWS, settings) {
+    var onLine: ((String) -> Unit)? by (terminalPanel as OttoTermPanel)::onLine
+
     fun resizeText(size: Float) {
         settings.textSize = size
         (terminalPanel as OttoTermPanel).refont()
@@ -253,6 +264,10 @@ private class OttoTermWidget(private val settings: OttoSettings) : JediTermWidge
 private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuffer, style: StyleState) :
     TerminalPanel(settings, buffer, style) {
     private val trackpad = TrackpadLines()
+    var onLine: ((String) -> Unit)? = null
+
+    /** A press taken for [onLine]: its release and click are not the program's either. */
+    private var isPressTaken = false
 
     /** Takes the settings' font again: the program gets the columns and rows that now fit. */
     fun refont() {
@@ -262,6 +277,33 @@ private class OttoTermPanel(settings: SettingsProvider, buffer: TerminalTextBuff
 
     override fun getFontToDisplay(text: CharArray, start: Int, end: Int, style: TextStyle): Font =
         super.getFontToDisplay(text, start, end, style).orSystemsFor(text, start, end)
+
+    override fun processMouseEvent(event: MouseEvent) {
+        when (event.id) {
+            MouseEvent.MOUSE_PRESSED -> isPressTaken = takeLine(event)
+            MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED -> Unit
+            else -> return super.processMouseEvent(event)
+        }
+        if (isPressTaken) event.consume() else super.processMouseEvent(event)
+    }
+
+    private fun takeLine(event: MouseEvent): Boolean {
+        val take = onLine ?: return false
+        val isCommand = event.modifiersEx and Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx != 0
+        if (event.button != MouseEvent.BUTTON1 || !isCommand || myCharSize.height == 0) return false
+        val buffer = terminalTextBuffer
+        buffer.lock()
+        val text = try {
+            val line = buffer.getLine(event.y / myCharSize.height + myClientScrollOrigin)
+            // A link's own press opens it.
+            line.text.takeIf { line.getStyleAt(event.x / myCharSize.width.coerceAtLeast(1)) !is HyperlinkStyle }
+        } finally {
+            buffer.unlock()
+        }
+        if (text.isNullOrBlank()) return false
+        take(text)
+        return true
+    }
 
     override fun processMouseWheelEvent(event: MouseWheelEvent) {
         val lines = if (event.isShiftDown) null else trackpad.lines(event.preciseWheelRotation, event.wheelRotation, event.`when`, myCharSize.height)

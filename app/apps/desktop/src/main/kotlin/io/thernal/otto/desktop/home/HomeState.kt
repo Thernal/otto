@@ -100,13 +100,21 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
         set(next) = go(placeOf(next))
 
     private val place: HomePlace
-        get() = placeOf(shownPage)
+        get() = placeOf(shownPage).copy(isReply = shownReply != null)
+
+    /** The terminal whose last reply was opened in its place. */
+    private var replyOf by mutableStateOf<String?>(null)
+
+    /** The terminal whose last reply is shown now, instead of its screen. */
+    val shownReply: String?
+        get() = replyOf?.takeIf { key -> (shownPage as? HomePage.Group)?.let { tabOf[it.key] } == key }
 
     /** Whether Esc leaves the page: a terminal's Esc is its program's. */
     val isPageLeft: Boolean
         get() = when (shownPage) {
             HomePage.NewAgent, HomePage.Settings, HomePage.Trees, is HomePage.Look -> true
-            HomePage.Otto, is HomePage.Group -> false
+            HomePage.Otto -> false
+            is HomePage.Group -> shownReply != null
         }
 
     /** The place shown before this one that [isThere] still, else Otto's page. */
@@ -126,6 +134,21 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
     /** Shows the terminal [term] of [group]. */
     fun showTerm(group: String, term: String) = go(HomePlace(HomePage.Group(group), term))
 
+    /** Shows the last reply of the terminal [term] of [group] in its place. */
+    fun showReply(group: String, term: String) {
+        // The one at the right changes places with the one shown: a reply is read at the left.
+        if (splitOf[group] == term) tabOf[group]?.let { splitOf[group] = it }
+        go(HomePlace(HomePage.Group(group), term, isReply = true))
+    }
+
+    /** Shows the terminal again: the way back does not lead to the reply just left. */
+    fun closeReply() {
+        if (shownReply == null) return
+        val terminal = place.copy(isReply = false)
+        behind.remove(terminal)
+        show(terminal)
+    }
+
     private fun placeOf(page: HomePage) = HomePlace(page, (page as? HomePage.Group)?.let { tabOf[it.key] })
 
     private fun go(next: HomePlace) {
@@ -140,6 +163,7 @@ class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io
 
     private fun show(next: HomePlace) {
         if (next.page is HomePage.Group && next.term != null) tabOf[next.page.key] = next.term
+        replyOf = next.term.takeIf { next.isReply }
         shownPage = next.page
     }
 

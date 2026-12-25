@@ -60,6 +60,7 @@ class HomeShotTest {
                 state.draft = AgentDraft(task = "The card limits screen forgets what was typed when it turns.\n\nKeep it, and add a test.", macId = "w", project = "Atlas", path = "~/Atlas/server")
                 state.page = HomePage.NewAgent
             }
+            shoot(out, "reply-$tone", board, isDark) { it.showReply("w/Atlas", "w/c") }
             shoot(out, "settings-$tone", board, isDark) { it.page = HomePage.Settings }
             shoot(out, "new-agent-place-$tone", board, isDark) { state ->
                 state.page = HomePage.NewAgent
@@ -75,7 +76,7 @@ class HomeShotTest {
             OtThemeProvider(isDark = isDark, device = OtDevice.Desk) {
                 DeskOverlays {
                     CompositionLocalProvider(LocalOtTooltip provides { _, content -> content() }) {
-                        HomeWindow(boardState = board, command = { _, _ -> CommandResult.Failed("a picture") }, state = state, startsTerminals = false) {
+                        HomeWindow(boardState = board, command = { name, _ -> if (name == "lastReply") CommandResult.Done(REPLY) else CommandResult.Failed("a picture") }, state = state, startsTerminals = false) {
                             SettingsPage(state, ThemeChoice.Dark, board.toDeskDevices(Clock.System.now()), SettingsActions())
                         }
                     }
@@ -113,6 +114,7 @@ class HomeShotTest {
     )
 
     private companion object {
+        const val REPLY = """{"messages":[{"id":"1","text":"Three tokens decide a button:\n\n- its ground\n- its edge\n- its word\n\nThe edge goes first."}]}"""
         const val WIDTH = 1280
         const val HEIGHT = 800
         const val MENU_X = 560

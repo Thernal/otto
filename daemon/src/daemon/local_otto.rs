@@ -30,7 +30,7 @@ pub const LOCAL_COMMANDS: [&str; 5] = ["tell", "ottoHistory", "ottoStatus", "ott
 pub const OWN_SOURCES: [&str; 2] = ["terminal", "desktop"];
 
 /// The commands that read a session's words or screen, refused for a session a local Otto keeps here.
-pub const SESSION_READS: [&str; 5] = ["history", "tts", "peek", "screenWatch", "gitStatus"];
+pub const SESSION_READS: [&str; 6] = ["history", "lastReply", "tts", "peek", "screenWatch", "gitStatus"];
 
 /// Why a local Otto may not use `tool` with `args`; `None` when it may.
 pub fn refused_tool(tool: &str, args: &Value, here: impl Fn(&str) -> bool) -> Option<String> {
