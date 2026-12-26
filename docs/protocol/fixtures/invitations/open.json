@@ -1,0 +1,13 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "mac": "Home-Mac",
+  "personId": "person-7mWq2Zk9LxT4vB1n",
+  "createdAt": 1798300000000,
+  "expiresAt": 1798303600000,
+  "keys": {
+    "kid": "UHT9krFuwzMbIf4SSs3gnQ",
+    "seal": "BOhJEnzxqgnhuGkwzJhLue_fh_7cHvgRT3L0lKqh7Ftaqvtr2IdfY1LzTwtpm2J5uH-bPKHOOmejjHFbZZp8gHY",
+    "sign": "BF-BupuaxqVEM6KCH-c9o1ifhEafc8Aajzt6yfeWlqwKrgdoJp26RJIAUCcTaDRDN_B38woGsB-J6eXfxelxF_8"
+  },
+  "token": "EXAMPLE-SIGN-IN-TOKEN"
+}

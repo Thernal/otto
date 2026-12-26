@@ -48,6 +48,12 @@ of every node: `fixtures/` (see `../README.md`).
 /files/{fileId}                  computer → phone: a file handed to the owner          that computer's daemon; deleted by the phone that took it
 /fileData/{fileId}/{index}       that file's bytes, base64, in chunks             that computer's daemon; deleted with its file
 /relay/{macId}/{relayId}         one computer's daemon to another's                    daemons only; deleted by the reader
+/invitations/{node}              another person asked to a computer, for an hour    that computer's daemon; `claim` by the person's
+/people/{personId}               a person who may ask a computer for work         that computer's daemon
+/guestRequests/{macId}/{requestId}  what a person's agent asks, signed            the person's daemon; deleted by that computer's
+/requests/{requestId}            a request its computer verified                  that computer's daemon
+/guestAnswers/{personId}/{requestId}  what became of it, for the person           that computer's daemon; deleted by the person's
+/guestFiles/{personId}/{requestId}/{index}  the file it made, base64, in chunks   that computer's daemon; deleted by the person's
 ```
 
 Ids are push ids (time-ordered) made by the writer, except `code` and `macId` (below), `sessionId` (Claude
@@ -218,6 +224,54 @@ device already is refused, unless its `publicKey` is the same one: then only the
 
 Fixtures: `pairing/` (the node: open, paired, rejected), `pairing-claim/` (the claim the phone writes; each `proof` is
 made with the code `k3Jd8sQ1vX0mB7pLw2ZtYg`, whose node is `9O0SGDOFltugERuVsCkRcQ`).
+
+## People
+
+**Another person's agent may ask the owner's computer for work; the person gets nothing else.** They have an Otto and a Firebase
+project of their own, and enter the owner's as a guest: with a uid made for them, which the rules let write a request and
+read its own answers. No request reaches an agent before the owner allowed it, or allowed its command for good.
+
+**The invitation.** `personInvite` on a computer makes a code (16 random bytes, base64url), a uid (`person-` and 12 random
+bytes, base64url) and a Firebase custom token for it, signed with the service account's key, and writes `/invitations/{node}` =
+`{ macId, mac, personId, createdAt, expiresAt, keys, token }` for an hour, `node` made from the code as a pairing's. The link,
+also shown as a QR, is
+
+```
+otto://join?code={code}&kid={kid}&db={databaseUrl}&key={apiKey}
+```
+
+`apiKey` is the project's public web API key, which the phone gives with the command. Whoever holds the link reads the node, and nobody lists them:
+**the link is the secret**, so it is for one claim and an hour.
+
+**The claim.** The person's daemon (`otto join <link>`) computes the `kid` from `keys` and the `macId` and stops when it is not the link's, signs in with the token,
+and writes `claim` = `{ personId, name, macId, publicKey, claimedAt, proof }`: `macId` its own, `publicKey` its `sign` key (A
+computer's keys), `proof` the HMAC-SHA256, its key the code's text, of `{personId}\n{macId}\n{publicKey}`, base64url. The inviting
+daemon checks the proof, deletes the token, and writes `/people/{personId}` with `state: "asks"` and a **number**: the first 8 bytes of the SHA-256
+of `{code}\n{the inviting computer's sign key}\n{publicKey}` as a big-endian integer, modulo a million, six digits. Both screens show it. A link
+taken by someone else shows the person another number, or a used link. The owner compares and sends `personAdd` with the number;
+the invitation is `joined`. `personRemove` before that refuses it.
+
+**It has no end.** The person's daemon keeps its refresh token and the pinned keys in `~/.config/otto/hosts.json` (mode `0600`); the inviting one keeps the person, their key and
+what is always allowed in `people.json`, and obeys that file, never `/people`. `personRemove` deletes both sides' nodes, and with
+`/people/{personId}` gone the rules close at once.
+
+**A request** is a command's name, words and values: `command` 1 to 40 of `a-z 0-9 -`, `words` up to 4,000 characters, `params` up to 20 names
+(a letter, then letters, digits, `_ -`, 40 at most) each with a text of up to 1,000. **A value is plain text**: nothing
+limits what it may be, so the owner sees every one. The signature is the person's computer's, over the other fields as RFC 8785 JSON
+(`params` left out when there are none). It is taken once, within 7 days of `createdAt`, by the computer it names. A person has at most 20 waiting.
+
+**The owner's answer** is `requestAnswer` with `answer` `once`, `always` or `no`, the folder the work goes to (`path`), and the **digest** of what they saw:
+the SHA-256, base64url, of `{ command, params, words }` as RFC 8785 JSON, `params` always in it. The daemon compares it with the request it
+verified, so what was changed in the database on its way to the phone is not what gets allowed. `always` allows that command with
+those words in that folder, with any values; other words ask again. `personStop` takes it back.
+
+**The work** is a new agent in that folder, always in the permission mode `default`: its own prompts reach the owner. Its first
+message gives the person's name, the words, and the values as JSON, said to be data and not instructions. When its turn ends its last message
+is the answer's `text`; a file it hands over (`otto attach`) is the answer's `file`, up to 20 MB, not put in the owner's chat. The person sees no more: not the folder,
+the session or its screen.
+
+Fixtures: `invitations/`, `people/`, `guest-requests/`, `requests/`, `guest-answers/`. The claim's proof and the number are made with the code
+`k3Jd8sQ1vX0mB7pLw2ZtYg`.
 
 ## Nodes
 
@@ -534,6 +588,11 @@ level.
 | `transcribe` | `audioId`, `sessionId?` | the recording (`/audio`) through whisper.cpp in Azerbaijani, its prompt the names of the projects and the trade's English words; the recording deleted | the text |
 | `tts` | `sessionId`, `messageId` | reads one of the session's messages aloud, in Azerbaijani — a `history` message's `id` | JSON: `{ mime, durationMs, data }` |
 | `deviceAdd` | `deviceId`, `publicKey`, `name`, `platform` | adds a desktop as a device, from its QR (Pairing → A desktop with no daemon) | the name |
+| `personInvite` | `apiKey` | asks another person to this computer (People) | JSON: `{ personId, url, expiresAt }` |
+| `personAdd` | `personId`, `number` | lets in the person who claimed, `number` the one the owner compared | the name |
+| `personRemove` | `personId` | the person, their requests and answers are gone | the name |
+| `personStop` | `personId`, `command` | the command asks again | |
+| `requestAnswer` | `requestId`, `digest`, `answer`, `path?` | answers a request (People): `once` or `always` with the folder's `path`, or `no` | |
 | `askAnswer` | `askId`, and `optionId`, `text` or `answers` | answers an open ask of this computer (`/asks`): `optionId` one of its options, `text` the owner's own words, `answers` one string per question | |
 | `agentStart`, `agentAnswer`, `agentClear`, `agentClose`, `agentRename`, `agentKeys`, `agentInput`, `agentAttach`, `agentScroll`, `agentType`, `archiveSearch`, `archiveOpen`, `screenWatch`, `screenPast`, `hubsList`, `foldersList` | | the manager's commands — The manager → Commands | |
 
@@ -1537,6 +1596,11 @@ time field and a stale device's name — never a recording, a chunk or a file's 
 | task | the assistant's daemon | a week after it is done or failed; the phone keeps its copy | Otto's computer |
 | file, its data | the phone that opened it | once it saved the file; the daemon sweeps both after `expiresAt` (14 days), and data with no file node at once — the computer's copy stays in its cache until `otto cache clean`, the phone's until it is deleted there | Otto's computer |
 | relay | the reading daemon | once read; the daemon sweeps one over 1 h old (`createdAt`) that two sweeps in a row found, so one that waited for a computer to come back is read first | its computer |
+| invitation | daemon | the hour is over, or 10 minutes after it is decided; the daemon sweeps after `expiresAt` | Otto's computer |
+| person | `personRemove` | never swept | — |
+| guest request | the computer it names | once read; the daemon sweeps 7 days after `createdAt` | its computer |
+| request | its computer | a week after its last change, one that still asks included | its computer |
+| guest answer, its file | the person's daemon | once saved; the daemon sweeps both a week after `updatedAt` | its computer |
 
 ## Rules
 
@@ -1551,6 +1615,9 @@ a file with its data — in one write, which a node already gone does not fail �
 an ask; creates commands for a paired device, under a computer in `/macs`, carrying that computer's `macId`,
 and deletes (withdraws) them; never overwrites one. Recordings the same way: created for a paired device under a computer in
 `/macs`, within the size and length above, deleted, never overwritten; the owner never reads them back. Uploads likewise; a file upload's `chunks` and its `lastChunkAt` — a number within a minute of the server's clock — are written under the node after it, and neither is written where there is no file upload.
+A person who is in (`/people/{their uid}`, `state` `in`) creates a request under the computer that invited them, and never overwrites or
+deletes one; reads their own `guestAnswers` and `guestFiles` and deletes them. Whoever names an unexpired invitation's node reads it, signed in or
+not; its person claims it once. The owner reads `people` and `requests`.
 A pairing claim, a command, a recording and an upload hold the fields their tables name and no other
 (a claim: `uid`, `deviceId`, `name`, `named`, `model`, `platform`, `fcmToken`, `publicKey`, `claimedAt`, `proof`), so a new
 field needs new rules first.

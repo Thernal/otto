@@ -270,4 +270,62 @@ req "photo with a field of its own" 401 PUT /uploads/m1/s1 $OWN "$(PHO ',"extra"
 req "photo as the app writes it" 200 PUT /uploads/m1/s2 $OWN "$(PHO '')"
 req "file with chunks that are a string" 401 PUT /uploads/m1/s3 $OWN "{\"deviceId\":\"d1\",\"name\":\"a.zip\",\"mime\":\"application/zip\",\"size\":5,\"chunkCount\":1,\"sha256\":\"$SHA\",\"createdAt\":$FRESH,\"chunks\":\"x\"}"
 req "a field of its own added to a file" 401 PUT /uploads/m1/g1/extra $OWN '"x"'
+# People: who holds the link reads the invitation, and one person, once in, asks one computer and reads their own answers.
+GST=$(tok guest-uid); GS2=$(tok guest-two)
+INV() { echo "{\"macId\":\"m1\",\"mac\":\"Home-Mac\",\"personId\":\"$1\",\"createdAt\":$NOW,\"expiresAt\":$2,\"token\":\"t\"}"; }
+ICL() { echo "{\"personId\":\"$1\",\"name\":\"Mira\",\"macId\":\"g1\",\"publicKey\":\"k\",\"claimedAt\":$NOW,\"proof\":\"p\"$2}"; }
+NOW=$(python3 -c 'import time;print(int(time.time()*1000))')
+req "seed an invitation (admin)" 200 PUT /invitations/i1 $ADM "$(INV guest-uid $((NOW+3600000)))"
+req "seed an expired invitation (admin)" 200 PUT /invitations/i2 $ADM "$(INV guest-uid $((NOW-1000)))"
+req "the link's holder reads its invitation, not signed in" 200 GET /invitations/i1 ""
+req "an expired invitation is not read" 401 GET /invitations/i2 ""
+req "invitations are not listed" 401 GET /invitations ""
+req "the owner does not list them either" 401 GET /invitations $OWN
+req "an invitation is not written by its holder" 401 PUT /invitations/i1/state $GST '"joined"'
+req "a claim not signed in" 401 PUT /invitations/i1/claim "" "$(ICL guest-uid)"
+req "a claim by someone else" 401 PUT /invitations/i1/claim $GS2 "$(ICL guest-two)"
+req "a claim of an expired invitation" 401 PUT /invitations/i2/claim $GST "$(ICL guest-uid)"
+req "a claim with a field of its own" 401 PUT /invitations/i1/claim $GST "$(ICL guest-uid ',"x":1')"
+req "a claim" 200 PUT /invitations/i1/claim $GST "$(ICL guest-uid)"
+req "a second claim" 401 PUT /invitations/i1/claim $GST "$(ICL guest-uid)"
+GRQ() { echo "{\"id\":\"$1\",\"personId\":\"$2\",\"toMacId\":\"m1\",\"command\":\"build-shopfront\",\"words\":\"Build it.\",\"params\":{\"branch\":\"main\"},\"createdAt\":$NOW,\"signature\":\"sig\"}"; }
+req "a request from no one" 401 PUT /guestRequests/m1/r1 $GST "$(GRQ r1 guest-uid)"
+req "seed a person who asks to join (admin)" 200 PUT /people/guest-uid $ADM "{\"macId\":\"m1\",\"name\":\"Mira\",\"state\":\"asks\",\"askedAt\":$NOW}"
+req "a request before the owner agreed" 401 PUT /guestRequests/m1/r1 $GST "$(GRQ r1 guest-uid)"
+req "the person is in (admin)" 200 PUT /people/guest-uid/state $ADM '"in"'
+req "a request of a person who is in" 200 PUT /guestRequests/m1/r1 $GST "$(GRQ r1 guest-uid)"
+req "a request written over" 401 PUT /guestRequests/m1/r1 $GST "$(GRQ r1 guest-uid)"
+req "a request withdrawn by the person" 401 DELETE /guestRequests/m1/r1 $GST
+req "a request to another computer" 401 PUT /guestRequests/m2/r2 $GST "$(GRQ r2 guest-uid | sed 's/"m1"/"m2"/')"
+req "a request in another's name" 401 PUT /guestRequests/m1/r3 $GST "$(GRQ r3 guest-two)"
+req "a request under another id" 401 PUT /guestRequests/m1/r4 $GST "$(GRQ r5 guest-uid)"
+req "a request with an odd command" 401 PUT /guestRequests/m1/r6 $GST "$(GRQ r6 guest-uid | sed 's/build-shopfront/Build it; now/')"
+req "a request with an odd value's name" 401 PUT /guestRequests/m1/r7 $GST "$(GRQ r7 guest-uid | sed 's/"branch"/"a b"/')"
+req "a request with a nested value" 401 PUT /guestRequests/m1/r8 $GST "$(GRQ r8 guest-uid | sed 's/{"branch":"main"}/{"branch":{"a":"b"}}/')"
+req "a request with a field of its own" 401 PUT /guestRequests/m1/r9 $GST "$(GRQ r9 guest-uid | sed 's/}$/,"x":1}/')"
+req "requests are not read by the person" 401 GET /guestRequests/m1 $GST
+req "seed the owner's copy (admin)" 200 PUT /requests/r1 $ADM '{"state":"asks"}'
+req "the owner reads the requests" 200 GET /requests $OWN
+req "the owner does not write one" 401 PUT /requests/r1/state $OWN '"running"'
+req "the person does not read the owner's copy" 401 GET /requests/r1 $GST
+req "the owner reads the people" 200 GET /people $OWN
+req "the owner does not write a person" 401 PUT /people/guest-uid/state $OWN '"asks"'
+req "the person does not read the people" 401 GET /people $GST
+req "the person does not write themselves" 401 PUT /people/guest-uid/macId $GST '"m2"'
+req "seed the answers (admin)" 200 PUT /guestAnswers $ADM '{"guest-uid":{"r1":{"state":"done"}},"guest-two":{"r9":{"state":"done"}}}'
+req "seed the files (admin)" 200 PUT /guestFiles $ADM '{"guest-uid":{"r1":{"0":"AAAA"}},"guest-two":{"r9":{"0":"AAAA"}}}'
+req "the person reads their answers" 200 GET /guestAnswers/guest-uid $GST
+req "the person reads their file" 200 GET /guestFiles/guest-uid/r1 $GST
+req "the person does not read another's answers" 401 GET /guestAnswers/guest-two $GST
+req "the person does not read another's file" 401 GET /guestFiles/guest-two/r9 $GST
+req "the person does not write an answer" 401 PUT /guestAnswers/guest-uid/r2 $GST '{"state":"done"}'
+for node in owner macs devices live asks archive events limits load screens resources agreements assistant tasks files results inbox/d1 commands/m1 relay/m1; do
+  req "the person does not read /$node" 401 GET /$node $GST
+done
+req "the person sends no command" 401 PUT /commands/m1/g1 $GST "$(CM '{"a":"b"}')"
+req "the person hands no recording" 401 PUT /audio/m1/g1 $GST "{\"deviceId\":\"d1\",\"mime\":\"audio/mp4\",\"data\":\"AAAA\",\"durationMs\":1,\"createdAt\":$NOW}"
+req "the person takes their file away" 200 DELETE /guestFiles/guest-uid/r1 $GST
+req "the person is removed (admin)" 200 DELETE /people/guest-uid $ADM
+req "a person removed reads no answer" 401 GET /guestAnswers/guest-uid $GST
+req "a person removed asks nothing" 401 PUT /guestRequests/m1/r10 $GST "$(GRQ r10 guest-uid)"
 exit $fail

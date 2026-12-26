@@ -1,0 +1,14 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
+  "name": "requestAnswer",
+  "args": {
+    "requestId": "-OfK2mZq8xL1vB4nT7wY",
+    "digest": "alJHMLFbWouQWQVutUuL4PK9T0_QcZU812RSP3JUw6E",
+    "answer": "always",
+    "path": "~/Projects/Shopfront"
+  },
+  "issuedAt": 1793000400000,
+  "expiresAt": 1793000700000,
+  "signature": "MEUCIQDexample-signature"
+}

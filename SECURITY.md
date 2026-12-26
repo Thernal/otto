@@ -27,6 +27,7 @@ is cleaned up:
 | your phone, unlocked, or its paired app | whatever you can from it, at the computers it paired with | command a computer it never paired with |
 | the Google account that owns the project's data | read what the phone app reads | command a computer: a phone is paired with a code shown on the computer's screen |
 | a service account's key (each computer has its own), or access to the Firebase project | read everything unsealed; **change what the phone shows**, the words of a permission prompt among it; delete it all | give a computer an order, answer a prompt, add a phone or a computer: each computer obeys only the keys it trusted itself (`~/.config/otto/trusted.json`) |
+| a person you added (People) | ask one computer for work you see first; a command you always allow runs with any values they send | read your sessions, chats or files; answer a prompt; reach an agent you did not allow |
 | an account on the computer, yours | everything: the daemon runs as you | — |
 
 So a leaked key is not a way into a computer, but it is a way to lie to you: read a prompt that matters on the computer it
@@ -47,4 +48,6 @@ where every connection begins with a token from a file only you can read; elsewh
 - **A phone is lost**: `otto unpair <id>` at any computer, or the desktop's settings.
 - **A key leaked, or a computer is gone**: delete its key (Google Cloud console → IAM → Service accounts → Keys), then
   `otto macs --remove <id>`, and `otto trust` at the others to see who is still trusted.
+- **Always allow a person's command** only when you would let them run code here: a build runs the project's own code, so whoever can push to
+  a branch it builds runs theirs.
 - **You are not sure what a computer trusts**: `otto devices`, `otto trust`.

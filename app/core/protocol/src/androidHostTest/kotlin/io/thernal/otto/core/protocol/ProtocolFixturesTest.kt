@@ -44,6 +44,11 @@ class ProtocolFixturesTest {
         "events" to EventDto.serializer(),
         "screens" to ScreenDto.serializer(),
         "agreements" to AgreementDto.serializer(),
+        "invitations" to InvitationDto.serializer(),
+        "people" to PersonDto.serializer(),
+        "guest-requests" to GuestRequestDto.serializer(),
+        "requests" to RequestDto.serializer(),
+        "guest-answers" to GuestAnswerDto.serializer(),
     )
 
     @Test

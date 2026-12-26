@@ -1,0 +1,12 @@
+{
+  "state": "done",
+  "text": "The debug APK of `main` is built.",
+  "file": {
+    "name": "shopfront-debug.apk",
+    "mime": "application/vnd.android.package-archive",
+    "size": 1048576,
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "chunks": 2
+  },
+  "updatedAt": 1798300300000
+}

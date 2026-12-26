@@ -1,0 +1,14 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "name": "Mira",
+  "state": "in",
+  "askedAt": 1798300060000,
+  "joinedAt": 1798300090000,
+  "always": {
+    "build-shopfront": {
+      "words": "Build the app and send me the APK.",
+      "path": "~/Projects/Shopfront",
+      "at": 1798300200000
+    }
+  }
+}

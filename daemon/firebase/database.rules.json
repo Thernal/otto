@@ -172,6 +172,64 @@
       "$commandId": {
         ".write": "auth != null && root.child('owner').val() === auth.uid && data.exists() && !newData.exists()"
       }
+    },
+    "invitations": {
+      "$node": {
+        ".read": "data.child('expiresAt').val() > now",
+        "claim": {
+          ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('personId').val() === auth.uid && data.parent().child('expiresAt').val() > now",
+          ".validate": "newData.hasChildren(['personId', 'name', 'macId', 'publicKey', 'claimedAt', 'proof']) && newData.child('personId').val() === auth.uid",
+          "personId": { ".validate": "newData.isString()" },
+          "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "macId": { ".validate": "newData.isString() && newData.val().length <= 64" },
+          "publicKey": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "claimedAt": { ".validate": "newData.isNumber()" },
+          "proof": { ".validate": "newData.isString() && newData.val().length <= 64" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "people": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "requests": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "guestRequests": {
+      "$macId": {
+        "$requestId": {
+          ".write": "auth != null && root.child('people').child(auth.uid).child('state').val() === 'in' && root.child('people').child(auth.uid).child('macId').val() === $macId && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['id', 'personId', 'toMacId', 'command', 'words', 'createdAt', 'signature']) && newData.child('id').val() === $requestId && newData.child('personId').val() === auth.uid && newData.child('toMacId').val() === $macId && newData.child('createdAt').val() >= now - 60000 && newData.child('createdAt').val() <= now + 60000",
+          "id": { ".validate": "newData.isString() && newData.val().length <= 64" },
+          "personId": { ".validate": "newData.isString()" },
+          "toMacId": { ".validate": "newData.isString()" },
+          "command": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9][a-z0-9-]{0,39}$/)" },
+          "words": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+          "params": {
+            ".validate": "newData.hasChildren()",
+            "$k": { ".validate": "$k.matches(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/) && newData.isString() && newData.val().length <= 1000" }
+          },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "signature": { ".validate": "newData.isString() && newData.val().length <= 512" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "guestAnswers": {
+      "$personId": {
+        ".read": "auth != null && root.child('people').child(auth.uid).child('state').val() === 'in' && auth.uid === $personId",
+        "$requestId": {
+          ".write": "auth != null && root.child('people').child(auth.uid).child('state').val() === 'in' && auth.uid === $personId && data.exists() && !newData.exists()"
+        }
+      }
+    },
+    "guestFiles": {
+      "$personId": {
+        ".read": "auth != null && root.child('people').child(auth.uid).child('state').val() === 'in' && auth.uid === $personId",
+        "$requestId": {
+          ".write": "auth != null && root.child('people').child(auth.uid).child('state').val() === 'in' && auth.uid === $personId && data.exists() && !newData.exists()"
+        }
+      }
     }
   }
 }

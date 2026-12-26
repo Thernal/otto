@@ -144,6 +144,159 @@ pub struct PairingClaim {
     pub proof: Option<String>,
 }
 
+/// `/invitations/{node}`: another person asked to this computer. Read by whoever holds the link, whose code names the node.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Invitation {
+    pub mac_id: String,
+    pub mac: String,
+    /// The uid the person signs in as, made for them.
+    pub person_id: String,
+    pub created_at: Millis,
+    pub expires_at: Millis,
+    pub keys: MacKeys,
+    /// Signs them in once as `person_id`; gone once the invitation is claimed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claim: Option<InvitationClaim>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<InvitationState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InvitationState {
+    /// The claim is good; the owner compares the number.
+    Asks,
+    Joined,
+    Refused,
+}
+
+/// `/invitations/{node}/claim`, written by the invited person's computer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InvitationClaim {
+    pub person_id: String,
+    pub name: String,
+    pub mac_id: String,
+    /// Its `sign` key, as in `/macs/{macId}/keys`: every request is verified with it.
+    pub public_key: String,
+    pub claimed_at: Millis,
+    pub proof: String,
+}
+
+/// `/people/{personId}`: a person who may ask this computer for work.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    /// The computer that invited them, the only one they ask.
+    pub mac_id: String,
+    pub name: String,
+    pub state: PersonState,
+    /// Shown on both screens while `state` is `asks`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<String>,
+    pub asked_at: Millis,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_at: Option<Millis>,
+    /// The commands always allowed, by name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub always: BTreeMap<String, Allowed>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PersonState {
+    Asks,
+    In,
+}
+
+/// A command a person may always have run: with these words, in this folder, whatever its values.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Allowed {
+    pub words: String,
+    pub path: String,
+    pub at: Millis,
+}
+
+/// `/guestRequests/{macId}/{requestId}`: what a person's agent asks, written and signed by their computer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestRequest {
+    pub id: String,
+    pub person_id: String,
+    pub to_mac_id: String,
+    pub command: String,
+    pub words: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<String, String>,
+    pub created_at: Millis,
+    /// By the person's computer, over the rest.
+    pub signature: String,
+}
+
+/// `/requests/{requestId}`: a request this computer verified, as the owner sees it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskedWork {
+    pub mac_id: String,
+    pub mac: String,
+    pub person_id: String,
+    pub person: String,
+    pub command: String,
+    pub words: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<String, String>,
+    pub state: WorkState,
+    /// Run without asking the owner.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub always: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    /// Why it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    pub created_at: Millis,
+    pub updated_at: Millis,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WorkState {
+    Asks,
+    Running,
+    Done,
+    Failed,
+    Refused,
+}
+
+/// `/guestAnswers/{personId}/{requestId}`: what became of a request, for the person who asked.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestAnswer {
+    pub state: WorkState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Its bytes are in `/guestFiles/{personId}/{requestId}`, in chunks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<GuestFile>,
+    pub updated_at: Millis,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestFile {
+    pub name: String,
+    pub mime: String,
+    pub size: u64,
+    pub sha256: String,
+    pub chunks: usize,
+}
+
 /// `/devices/{deviceId}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1588,6 +1741,11 @@ mod tests {
                 "screens" => round_trip::<Screen>,
                 "archive" => round_trip::<ArchiveEntry>,
                 "agreements" => round_trip::<Agreement>,
+                "invitations" => round_trip::<Invitation>,
+                "people" => round_trip::<Person>,
+                "guest-requests" => round_trip::<GuestRequest>,
+                "requests" => round_trip::<AskedWork>,
+                "guest-answers" => round_trip::<GuestAnswer>,
                 _ => {
                     failures.push(format!("{node}/: no type for this node"));
                     continue;
