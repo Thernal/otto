@@ -44,5 +44,5 @@ data class GroupState(
 ) {
     /** The shown agent waits for an answer: what is typed there gives it. */
     val isAsking: Boolean
-        get() = askId != null || tabs.any { tab -> tab.sessionId == selected && tab.state.isOwners }
+        get() = askId != null || tabs.any { tab -> tab.sessionId == selected && tab.isAtMenu }
 }

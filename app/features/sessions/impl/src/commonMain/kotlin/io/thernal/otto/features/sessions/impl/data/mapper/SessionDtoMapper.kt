@@ -49,6 +49,7 @@ internal fun LiveSessionDto.toLiveSession(
         load = load?.toAgentLoad(),
         about = about,
         isInBackground = isInBackground == true && shownStatus() == AgentStatus.Pending,
+        isAtPrompt = state in setOf(LiveState.Working, LiveState.Idle, LiveState.Done),
         finishedAt = finishedAt,
     )
 }

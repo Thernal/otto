@@ -49,7 +49,7 @@ class Replies(
     private fun send(term: HomeTerm, reply: Reply, numbers: List<Int>, words: String = "", onSent: () -> Unit = {}) {
         if (numbers.isEmpty() || reply.isSending) return
         // Typed into a question's menu, the message would answer it.
-        if (term.state.isOwners) {
+        if (term.isAtMenu) {
             state.say("It asks you something first: the comments stay here")
             return
         }

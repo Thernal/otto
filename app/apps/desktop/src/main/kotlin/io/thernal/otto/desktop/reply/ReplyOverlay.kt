@@ -89,7 +89,7 @@ fun ReplyOverlay(
         screen = screen,
         shown = shown,
         over = over,
-        isAsking = term.state.isOwners,
+        isAsking = term.isAtMenu,
         actions = NoteActions(onSendOne = { replies.sendOne(term, it) }, onSendAll = { replies.sendAll(term) }),
         openings = session.openings,
         left = left,

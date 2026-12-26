@@ -29,6 +29,7 @@ internal fun LiveSession.toGroupTab(marks: WaitingMarks): GroupTab {
         sessionId = id,
         title = toTitle(),
         state = toStateKind(marks = marks),
+        isAtMenu = isAtMenu,
     )
 }
 

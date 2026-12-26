@@ -88,6 +88,15 @@ class ManagerDtoMapperTest {
     }
 
     @Test
+    fun `one that says it waits is at its prompt, one that asks is at a menu`() {
+        val says = live(""""state":"idle","status":"waiting"""")
+        assertEquals(SessionState.Asks, says.state)
+        assertEquals(false, says.isAtMenu)
+        assertEquals(true, live(""""state":"asks","status":"waiting"""").isAtMenu)
+        assertEquals(true, live(""""state":"permission"""").isAtMenu)
+    }
+
+    @Test
     fun `a tab's title goes before the session's own, and an older daemon's group is not read`() {
         val agent = live(
             """"state":"idle","name":"Taps","repo":$REPO,

@@ -29,11 +29,17 @@ data class LiveSession(
     val about: String? = null,
     /** It is [SessionState.Pending] and its turn is over. */
     val isInBackground: Boolean = false,
+    /** Its terminal is at its prompt, also while it says it waits on the owner: no menu takes what is typed. */
+    val isAtPrompt: Boolean = false,
     /** When its last turn ended by itself, while it rests since: finished until the owner has looked. */
     val finishedAt: Long? = null,
 ) {
     /** The folder it works in: its repo's checkout, else the one it opened in, for a worktree the checkout it is of. */
     val folder: String get() = repo?.path ?: cwd.substringBefore(delimiter = WORKTREES).trimEnd('/')
+
+    /** A question's menu or a dialog stands in its terminal: what is typed there would answer it. */
+    val isAtMenu: Boolean
+        get() = !isAtPrompt && state in setOf(SessionState.Asks, SessionState.Permission, SessionState.Stuck)
 
     /** Its project on its computer: the vault hub its repo is in, else the folder itself. */
     val projectId: String get() = repo?.hub ?: folder

@@ -94,6 +94,19 @@ class LaterTest {
     }
 
     @Test
+    fun `a menu stands in one that asks, none in one that only says it waits`() {
+        val home = home(
+            mapOf(
+                "asks" to session(LiveState.Asks),
+                "permission" to session(LiveState.Permission),
+                "says" to finished(at = 1L).copy(status = AgentStatus.Waiting),
+            ),
+        )
+        assertEquals(listOf(true, true, false), listOf("asks", "permission", "says").map { home.chat(it).isAtMenu })
+        assertEquals(OtStateKind.Ask, home.chat("says").state)
+    }
+
+    @Test
     fun `opening or putting off what is finished moves no project`() {
         val sessions = mapOf("a" to finished(at = 1L, hub = "A"), "b" to finished(at = 1L, hub = "B"), "c" to finished(at = 1L, hub = "C"))
         state.markRead(lookKey(home(sessions).chat("a")))

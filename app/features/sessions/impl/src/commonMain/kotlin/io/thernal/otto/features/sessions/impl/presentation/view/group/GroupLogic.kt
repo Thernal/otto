@@ -15,6 +15,7 @@ import io.thernal.otto.core.presentation.api.store.scope.observeWhileSubscribed
 import io.thernal.otto.core.presentation.api.store.scope.setState
 import io.thernal.otto.core.presentation.api.string.ui
 import io.thernal.otto.features.asks.api.domain.model.AskDecision
+import io.thernal.otto.features.asks.api.domain.model.AskKind
 import io.thernal.otto.features.asks.api.domain.repository.AskSharedRepository
 import io.thernal.otto.features.commands.api.domain.model.CommandName
 import io.thernal.otto.features.commands.api.domain.model.CommandOutcome
@@ -153,7 +154,10 @@ internal class GroupLogic(
             val agent = agents.firstOrNull { agent -> agent.id == pick }
                 ?: agents.minByOrNull { agent -> agent.state.toStateKind().ordinal }
             val shown = agent?.id ?: pick.takeIf { project == null }
-            val ask = asks.firstOrNull { open -> open.macId == place.macId && open.sessionId == shown }
+            // One that ended its turn stands at its prompt: its ask waits for words, which are typed there.
+            val ask = asks.firstOrNull { open ->
+                open.macId == place.macId && open.sessionId == shown && open.kind != AskKind.Text
+            }
             GroupState(
                 title = place.title.ifEmpty { agent?.projectName.orEmpty() },
                 folder = agent?.folder,

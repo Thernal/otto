@@ -217,6 +217,26 @@ class GroupLogicTest {
     }
 
     @Test
+    fun `comments go to one that says it waits for the owner at its prompt`() = runTest {
+        val says = agent(id = "says", state = SessionState.Asks).copy(isAtPrompt = true)
+        every { sessionRepository.sessions() } returns flowOf(listOf(says))
+        asks.value = listOf(permission(sessionId = "says").copy(kind = AskKind.Text))
+        everySuspend { sessionRepository.said(any(), any(), any()) } returns listOf(
+            SaidMessage(id = "m1", lines = replyLines("First.")),
+        )
+        storeTest(GroupState(), logic(first = "says")) {
+            skipAll()
+            send(GroupIntent.Note(GroupNotesIntent.Choose))
+            advance(100)
+            send(GroupIntent.Note(GroupNotesIntent.Write(line = 0)))
+            send(GroupIntent.Note(GroupNotesIntent.Type(text = "Why?")))
+            send(GroupIntent.Note(GroupNotesIntent.SendOne(line = 0)))
+            skipAll()
+            verifySuspend { commandSharedRepository.run(any(), CommandName.AgentType, any()) }
+        }
+    }
+
+    @Test
     fun `comments wait while the agent asks and stay with the agent they are for`() = runTest {
         everySuspend { sessionRepository.said(any(), any(), any()) } returns listOf(
             SaidMessage(id = "m1", lines = replyLines("First.\nSecond.")),

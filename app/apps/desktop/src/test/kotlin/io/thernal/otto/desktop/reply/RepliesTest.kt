@@ -76,9 +76,21 @@ class RepliesTest {
         assertEquals("Not sent: no such session", state.toast?.text)
         // Its question's menu would take the message for an answer.
         isRefused = false
-        replies.sendAll(term.copy(state = OtStateKind.Ask))
+        replies.sendAll(term.copy(state = OtStateKind.Ask, isAtMenu = true))
         assertEquals(0, sent.size)
         assertEquals(listOf(0), reply.drafts)
+    }
+
+    @Test
+    fun `one that says it waits for the owner, at its prompt, takes them`() {
+        read()
+        comment(0, "one")
+        comment(2, "three")
+        val waits = term.copy(state = OtStateKind.Ask)
+        replies.sendOne(waits, 0)
+        replies.sendAll(waits)
+        assertEquals(2, sent.size)
+        assertEquals(emptyList(), reply.drafts)
     }
 
     @Test

@@ -42,6 +42,8 @@ data class HomeTerm(
     val ask: Pair<String, AskDto>? = null,
     /** Its turn is not over, or it is to go on by itself, whatever the owner put off. */
     val isMidTurn: Boolean = false,
+    /** A question's menu or a dialog stands in it: what is typed there would answer it. One that only says it waits is at its prompt. */
+    val isAtMenu: Boolean = false,
     /** The title given to its tab, by the owner or an agent: every app shows it. */
     val tabName: String? = null,
     /** The repo of its project it works in, when the project has a name for it: "app". */
@@ -391,6 +393,7 @@ private fun LiveSessionDto.toTerm(macId: String, sessionId: String, ask: Pair<St
         point = point,
         ask = ask,
         isMidTurn = kind in setOf(OtStateKind.Work, OtStateKind.Pending, OtStateKind.Perm, OtStateKind.Ask),
+        isAtMenu = state in setOf(LiveState.Asks, LiveState.Permission, LiveState.Stuck, LiveState.Waiting),
         tabName = tab?.name,
         repo = repo?.let { repoPart(it.name, it.path) },
         folder = repo?.path ?: cwd.substringBefore(WORKTREES),
