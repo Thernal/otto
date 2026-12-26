@@ -519,5 +519,5 @@ OTTO_INSTANCE=2 otto install
 OTTO_INSTANCE=2 otto pair
 ```
 
-The phone app for it is the flavor `two` ("Otto 2", installed beside the first), built with that project's `google-services.json` in
+The phone app for it is the flavor `two` (an app of its own by its id, `io.thernal.otto.two`), built with that project's `google-services.json` in
 `app/apps/otto/android/src/two/`.

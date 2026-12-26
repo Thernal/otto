@@ -38,7 +38,7 @@ not by hand; local edits survive updates but conflict with upstream changes to t
 
 ## Build
 
-- `./gradlew :apps:otto:android:assembleDevDebug` — the development APK (`dev`; `prod` for daily use; `two`, "Otto 2", for a second Otto on the same computer).
+- `./gradlew :apps:otto:android:assembleDevDebug` — the development APK (`dev`; `prod` for daily use; `two` for a second Otto on the same computer).
 - `./gradlew build` — every module, Android host and iOS simulator tests, build-logic tests.
 - New capability: `./gradlew create features/<name> api impl wiring` (build-kit skill).
 - Firebase: no project in the code. Android takes it from `google-services.json` per flavor and builds without one
