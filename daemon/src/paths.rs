@@ -4,14 +4,49 @@
 use std::env;
 use std::path::PathBuf;
 
+/// Which of this user's Ottos this is: `None` for the first, else what `OTTO_INSTANCE` names (`2`) — another one beside it, with an
+/// owner, a phone, a Firebase project, accounts and terminals of its own. Its daemon's service sets it, and the terminals that
+/// daemon opens carry it on to the hooks and commands run there.
+pub fn instance() -> Option<String> {
+    let named = env::var("OTTO_INSTANCE").ok().filter(|name| !name.is_empty())?;
+    if !is_instance(&named) {
+        // Never taken for the first one: it would act on that one's files.
+        eprintln!("otto: OTTO_INSTANCE is 1 to 12 small letters and digits, not «{named}»");
+        std::process::exit(2);
+    }
+    Some(named)
+}
+
+fn is_instance(name: &str) -> bool {
+    (1..=12).contains(&name.len()) && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+}
+
+/// What this Otto's files, service and terminals are named after: `otto`, or `otto-2`.
+pub fn own_name() -> String {
+    named(instance().as_deref())
+}
+
+pub fn named(instance: Option<&str>) -> String {
+    instance.map_or_else(|| "otto".to_owned(), |name| format!("otto-{name}"))
+}
+
 pub fn config_dir() -> PathBuf {
+    config_dir_of(&own_name())
+}
+
+/// The first Otto's folder: what every Otto of this user shares, the voice models, is there once.
+fn shared_dir() -> PathBuf {
+    config_dir_of("otto")
+}
+
+fn config_dir_of(name: &str) -> PathBuf {
     // A test keeps what it writes in a folder of its own run, never in the computer's.
     let home = if cfg!(test) {
         env::temp_dir().join(format!("otto-test-{}", std::process::id()))
     } else {
         env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
     };
-    home.join(".config/otto")
+    home.join(".config").join(name)
 }
 
 /// Writes `bytes` to `path` so a crash leaves the old file or the new one, never half of one: a temporary file beside
@@ -49,14 +84,14 @@ pub fn set_aside(path: &std::path::Path) -> Option<PathBuf> {
 /// Where the daemon's log is kept: a Mac's `~/Library/Logs/otto`; elsewhere the XDG state directory, `$XDG_STATE_HOME/otto`
 /// or `~/.local/state/otto`.
 pub fn log_dir() -> PathBuf {
-    log_dir_in(&crate::accounts::home(), env::var_os("XDG_STATE_HOME").map(PathBuf::from), cfg!(target_os = "macos"))
+    log_dir_in(&crate::accounts::home(), env::var_os("XDG_STATE_HOME").map(PathBuf::from), cfg!(target_os = "macos"), &own_name())
 }
 
-fn log_dir_in(home: &std::path::Path, xdg_state: Option<PathBuf>, mac: bool) -> PathBuf {
+fn log_dir_in(home: &std::path::Path, xdg_state: Option<PathBuf>, mac: bool, name: &str) -> PathBuf {
     if mac {
-        return home.join("Library/Logs/otto");
+        return home.join("Library/Logs").join(name);
     }
-    xdg_state.filter(|dir| dir.is_absolute()).unwrap_or_else(|| home.join(".local/state")).join("otto")
+    xdg_state.filter(|dir| dir.is_absolute()).unwrap_or_else(|| home.join(".local/state")).join(name)
 }
 
 /// The daemon's log file.
@@ -81,6 +116,13 @@ pub fn android_sdk() -> PathBuf {
 /// The daemon's socket; `OTTO_SOCKET` overrides it.
 pub fn socket() -> PathBuf {
     env::var_os("OTTO_SOCKET").map(PathBuf::from).unwrap_or_else(|| config_dir().join("daemon.sock"))
+}
+
+/// The socket of the daemon that keeps the build slot: the first Otto's, while it runs, for every Otto of this user — the
+/// computer is one.
+pub fn slot_socket() -> PathBuf {
+    let first = shared_dir().join("daemon.sock");
+    if instance().is_some() && first.exists() { first } else { socket() }
 }
 
 /// The loopback link's port and token, `{ "port", "token" }` (0600): what the Windows desktop app reads, through
@@ -159,7 +201,7 @@ pub const WHISPER_MODEL: &str = "ggml-large-v3-turbo-q5_0.bin";
 pub fn whisper_model() -> PathBuf {
     env::var_os("OTTO_WHISPER_MODEL")
         .map(PathBuf::from)
-        .unwrap_or_else(|| config_dir().join("whisper").join(WHISPER_MODEL))
+        .unwrap_or_else(|| shared_dir().join("whisper").join(WHISPER_MODEL))
 }
 
 /// whisper.cpp's program (Homebrew's `whisper-cpp`); `OTTO_WHISPER` replaces it, for the tests.
@@ -184,7 +226,7 @@ pub fn azure_speech() -> PathBuf {
 
 /// MMS-TTS's script, written by the daemon and `otto install` and run by uv.
 pub fn mms_script() -> PathBuf {
-    config_dir().join("tts/mms.py")
+    shared_dir().join("tts/mms.py")
 }
 
 /// uv, which runs MMS-TTS's Python; `OTTO_UV` replaces it, for the tests.
@@ -208,13 +250,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn another_otto_has_a_name_of_its_own() {
+        assert_eq!((named(None), named(Some("2"))), ("otto".to_owned(), "otto-2".to_owned()));
+        let home = std::path::Path::new("/home/o");
+        assert_eq!(log_dir_in(home, None, true, "otto-2"), PathBuf::from("/home/o/Library/Logs/otto-2"));
+        assert!(is_instance("2") && is_instance("family"));
+        for name in ["", "../x", "A", "a b", "a/b", "thirteenchars"] {
+            assert!(!is_instance(name), "{name}");
+        }
+    }
+
+    #[test]
     fn the_log_is_where_the_platform_keeps_logs() {
         let home = std::path::Path::new("/home/o");
-        assert_eq!(log_dir_in(home, None, true), PathBuf::from("/home/o/Library/Logs/otto"));
-        assert_eq!(log_dir_in(home, Some("/x".into()), true), PathBuf::from("/home/o/Library/Logs/otto"));
-        assert_eq!(log_dir_in(home, None, false), PathBuf::from("/home/o/.local/state/otto"));
-        assert_eq!(log_dir_in(home, Some("/state".into()), false), PathBuf::from("/state/otto"));
-        assert_eq!(log_dir_in(home, Some("relative".into()), false), PathBuf::from("/home/o/.local/state/otto"));
+        assert_eq!(log_dir_in(home, None, true, "otto"), PathBuf::from("/home/o/Library/Logs/otto"));
+        assert_eq!(log_dir_in(home, Some("/x".into()), true, "otto"), PathBuf::from("/home/o/Library/Logs/otto"));
+        assert_eq!(log_dir_in(home, None, false, "otto"), PathBuf::from("/home/o/.local/state/otto"));
+        assert_eq!(log_dir_in(home, Some("/state".into()), false, "otto"), PathBuf::from("/state/otto"));
+        assert_eq!(log_dir_in(home, Some("relative".into()), false, "otto"), PathBuf::from("/home/o/.local/state/otto"));
     }
 
     #[test]

@@ -52,6 +52,7 @@ cargo build --release      # target/release/otto
 cargo test                 # the protocol types against ../docs/protocol/fixtures, and the rest
 firebase/test/test-rules.sh   # database rules in the emulator, Java 21+
 firebase/test/test-alone.sh   # the daemon with no Firebase and no network, as on a new computer
+firebase/test/test-second.sh  # two Ottos of one user side by side
 firebase/test/test-daemon.sh  # the daemon against the emulator: pairing, hooks, asks, failures, outages, live, limits, commands, workers, files, keys, signing (throwaway keychains)
 ```
 
@@ -496,3 +497,27 @@ on the phone); a push title ends in ` · <Mac>` once there is more than one. Com
 `.github/workflows/daemon.yml` runs `cargo test` on Linux (the daemon's seams beyond macOS: the Secret Service store with
 a fake `secret-tool`, the `systemd` unit, `/proc` parsing, the loopback link and its token) and on macOS, clippy on both,
 and the database rules in the emulator, on every push and pull request that touches the daemon or the protocol.
+
+## A second Otto on the same computer
+
+Another person can have an Otto of their own here: their phone, their Google account, their agents. It is the same `otto`, told apart
+by `OTTO_INSTANCE` (`2`, or a short name), which its service sets and its terminals carry on to the hooks.
+
+- Its own: `~/.config/otto-2/`, `~/Library/Logs/otto-2/`, the service `io.thernal.otto-2.daemon`, a tmux server `otto-2`, a Firebase project
+  with its database rules, and the Claude accounts named in its `daemon.json`. Neither Otto lists the other's agents.
+- Shared: the build slot, so one heavy build runs at a time, and the voice models. The phone on USB and the daily look for a newer Otto
+  stay the first one's.
+- Its owner counts as always away from the computer: what its agents ask goes to the phone at once.
+- **It is no wall.** Both run as the same user: whoever commands the second can read and change what the first's owner can. For a wall, give
+  the person a user account of their own on the computer, with an Otto there.
+
+```sh
+mkdir -p ~/.claude-two && echo '{}' > ~/.claude-two/settings.json      # then sign in: CLAUDE_CONFIG_DIR=~/.claude-two claude
+mkdir -p ~/.config/otto-2 && echo '{ "accounts": { "two": "~/.claude-two" } }' > ~/.config/otto-2/daemon.json
+# the key of its own Firebase project: ~/.config/otto-2/service-account.json (0600)
+OTTO_INSTANCE=2 otto install
+OTTO_INSTANCE=2 otto pair
+```
+
+The phone app for it is the flavor `two` ("Otto 2", installed beside the first), built with that project's `google-services.json` in
+`app/apps/otto/android/src/two/`.

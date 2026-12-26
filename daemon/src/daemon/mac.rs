@@ -118,6 +118,10 @@ fn computer_name() -> String {
 /// How long nobody has used the computer's keyboard or mouse; zero when it cannot be read, as if someone were there.
 /// `OTTO_IDLE_FILE` holds it in seconds instead, for the tests.
 pub async fn idle() -> Duration {
+    // Whoever is at the computer is the first Otto's owner: another's is always away, at the phone.
+    if crate::paths::instance().is_some() {
+        return AWAY;
+    }
     tokio::task::spawn_blocking(|| {
         if let Some(path) = std::env::var_os("OTTO_IDLE_FILE") {
             let seconds = std::fs::read_to_string(path).ok().and_then(|seconds| seconds.trim().parse().ok());

@@ -78,6 +78,13 @@ pub fn refused(path: &Path) -> Option<String> {
         ".ssh", ".gnupg", ".aws", ".docker", ".kube", ".config/otto", ".config/tokens", ".config/gcloud", ".config/gh",
         "Library/Keychains",
     ];
+    let is_otto = |home: &Path| {
+        let first = path.strip_prefix(home.join(".config")).ok().and_then(|rest| rest.iter().next());
+        first.is_some_and(|folder| folder.to_string_lossy().starts_with("otto-"))
+    };
+    if is_otto(&home) || is_otto(&real) {
+        return Some(format!("{name} is in another Otto's folder, where secrets are kept: nothing there leaves the Mac"));
+    }
     FOLDERS
         .iter()
         .find(|folder| path.starts_with(home.join(folder)) || path.starts_with(real.join(folder)))
@@ -382,6 +389,7 @@ mod tests {
             assert!(refused(&home.join("Desktop").join(name)).is_none(), "{name} is refused");
         }
         assert!(refused(&home.join(".ssh/config")).unwrap().contains("~/.ssh"));
+        assert!(refused(&home.join(".config/otto-2/notes.md")).is_some());
         assert!(refused(&home.join(".config/otto/notes.md")).unwrap().contains("~/.config/otto"));
         assert!(refused(&home.join(".config/tokens/jira.example.com")).is_some());
         assert!(refused(&home.join(".config/gh/hosts.yml")).is_some());

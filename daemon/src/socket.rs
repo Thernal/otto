@@ -521,7 +521,8 @@ pub struct Call {
 
 impl Call {
     pub async fn start(request: &Request) -> Result<Self> {
-        let path = crate::paths::socket();
+        let is_slot = matches!(request, Request::Lease { kind, id, .. } if kind == "build" || id.as_deref() == Some("build"));
+        let path = if is_slot { crate::paths::slot_socket() } else { crate::paths::socket() };
         let stream = UnixStream::connect(&path).await.with_context(|| {
             format!("the daemon is not running (no socket at {}); start it with `otto daemon`", path.display())
         })?;

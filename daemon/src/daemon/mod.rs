@@ -412,11 +412,17 @@ pub async fn run() -> Result<()> {
     daemon.keep_running("finish", finish::watch);
     daemon.keep_running("stuck", stuck::watch);
     daemon.keep_running("token expiry", secret::watch_tokens);
-    daemon.keep_running("adb", adb::watch);
+    // What is the computer's own is the first Otto's to look after.
+    let is_first = crate::paths::instance().is_none();
+    if is_first {
+        daemon.keep_running("adb", adb::watch);
+    }
     link::start(&daemon).await;
     daemon.keep_running("task sweep", tasks::keep_swept);
     daemon.keep_running("health", health::keep);
-    daemon.keep_running("updates", updates::keep);
+    if is_first {
+        daemon.keep_running("updates", updates::keep);
+    }
 
     let mut terminate = signal(SignalKind::terminate())?;
     loop {

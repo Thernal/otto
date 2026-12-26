@@ -11,9 +11,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const LABEL: &str = "io.thernal.otto.daemon";
+fn label() -> String {
+    label_of(&crate::paths::own_name())
+}
+
+fn label_of(name: &str) -> String {
+    format!("io.thernal.{name}.daemon")
+}
 /// The same daemon as a `systemd --user` unit.
-const UNIT: &str = "otto-daemon.service";
+fn unit_name() -> String {
+    format!("{}-daemon.service", crate::paths::own_name())
+}
 /// Where whisper.cpp's models are published.
 const WHISPER_MODELS: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main";
 /// otto's MCP server, as every alias registers it; its tools are `mcp__otto__*`.
@@ -41,7 +49,7 @@ fn home() -> PathBuf {
 }
 
 fn plist_path() -> PathBuf {
-    home().join("Library/LaunchAgents").join(format!("{LABEL}.plist"))
+    home().join("Library/LaunchAgents").join(format!("{}.plist", label()))
 }
 
 /// `$XDG_CONFIG_HOME/systemd/user/otto-daemon.service`, else under `~/.config`.
@@ -50,7 +58,7 @@ fn unit_path() -> PathBuf {
 }
 
 fn unit_path_in(home: &Path, xdg_config: Option<PathBuf>) -> PathBuf {
-    xdg_config.filter(|dir| dir.is_absolute()).unwrap_or_else(|| home.join(".config")).join("systemd/user").join(UNIT)
+    xdg_config.filter(|dir| dir.is_absolute()).unwrap_or_else(|| home.join(".config")).join("systemd/user").join(unit_name())
 }
 
 /// The daemon's log: where the platform keeps logs (`paths::log_dir`).
@@ -65,9 +73,10 @@ fn systemd_quote(path: &Path) -> String {
 }
 
 /// The `systemd --user` unit: the same daemon, restarted ten seconds after it stops, its output in `log`.
-fn unit(binary: &Path, log: &Path) -> String {
+fn unit(binary: &Path, log: &Path, instance: Option<&str>) -> String {
+    let environment = instance.map_or_else(String::new, |name| format!("Environment=OTTO_INSTANCE={name}\n"));
     format!(
-        "[Unit]\nDescription=Otto daemon\nAfter=network-online.target\n\n[Service]\nExecStart={} daemon\nRestart=always\n\
+        "[Unit]\nDescription=Otto daemon\nAfter=network-online.target\n\n[Service]\n{environment}ExecStart={} daemon\nRestart=always\n\
          RestartSec=10\nStandardOutput=append:{}\nStandardError=append:{}\n\n[Install]\nWantedBy=default.target\n",
         systemd_quote(binary),
         log.display().to_string().replace('%', "%%"),
@@ -94,13 +103,13 @@ fn systemctl_ok(arguments: &[&str]) -> Result<()> {
 pub fn restart_daemon() -> Result<()> {
     if cfg!(target_os = "macos") {
         let uid = Command::new("id").arg("-u").output()?;
-        let service = format!("gui/{}/{LABEL}", String::from_utf8_lossy(&uid.stdout).trim());
+        let service = format!("gui/{}/{}", String::from_utf8_lossy(&uid.stdout).trim(), label());
         if !Command::new("launchctl").args(["kickstart", "-k", &service]).status()?.success() {
             bail!("launchctl kickstart {service} failed; is the daemon installed (`otto install`)?");
         }
         Ok(())
     } else {
-        systemctl_ok(&["restart", UNIT]).context("is the daemon installed (`otto install`)?")
+        systemctl_ok(&["restart", &unit_name()]).context("is the daemon installed (`otto install`)?")
     }
 }
 
@@ -307,15 +316,19 @@ fn update_settings(path: &Path, binary: Option<&Path>, dry_run: bool) -> Result<
     Ok(true)
 }
 
-fn plist(binary: &Path, log: &Path) -> String {
+/// `instance`: another Otto's name, which its daemon is told in its environment.
+fn plist(binary: &Path, log: &Path, instance: Option<&str>) -> String {
     let escape = |path: &Path| path.display().to_string().replace('&', "&amp;").replace('<', "&lt;");
+    let (label, environment) = (label_of(&crate::paths::named(instance)), instance.map_or_else(String::new, |name| {
+        format!("\n    <key>EnvironmentVariables</key>\n    <dict>\n        <key>OTTO_INSTANCE</key>\n        <string>{name}</string>\n    </dict>")
+    }));
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>{LABEL}</string>
+    <string>{label}</string>{environment}
     <key>ProgramArguments</key>
     <array>
         <string>{}</string>
@@ -351,6 +364,13 @@ fn domain() -> Result<String> {
 
 pub fn install(dry_run: bool, no_start: bool) -> Result<()> {
     let binary = std::env::current_exe()?.canonicalize()?;
+    let instance = crate::paths::instance();
+    if instance.is_some() && crate::daemon::settings().accounts.is_empty() {
+        bail!(
+            "another Otto works only in the accounts named for it: write {{ \"accounts\": {{ \"<name>\": \"~/.claude-<name>\" }} }} in {}",
+            crate::paths::config_dir().join("daemon.json").display()
+        );
+    }
     if binary.components().any(|part| part.as_os_str() == "target") {
         eprintln!(
             "warning: {} is a build output; `cargo install --path .` and run that binary's install instead, \
@@ -374,7 +394,7 @@ pub fn install(dry_run: bool, no_start: bool) -> Result<()> {
     }
 
     let log = log_path();
-    let (path, content) = if cfg!(target_os = "macos") { (plist_path(), plist(&binary, &log)) } else { (unit_path(), unit(&binary, &log)) };
+    let (path, content) = if cfg!(target_os = "macos") { (plist_path(), plist(&binary, &log, instance.as_deref())) } else { (unit_path(), unit(&binary, &log, instance.as_deref())) };
     let current = std::fs::read_to_string(&path).unwrap_or_default();
     println!("{}: {}", path.display(), if current == content { "already current" } else { mode });
     if dry_run {
@@ -391,7 +411,7 @@ pub fn install(dry_run: bool, no_start: bool) -> Result<()> {
 
 fn start_launchd(plist_path: &Path, log: &Path) -> Result<()> {
     let domain = domain()?;
-    let service = format!("{domain}/{LABEL}");
+    let service = format!("{domain}/{}", label());
     let _ = launchctl(&["bootout", &service]);
     // bootout returns before launchd has let the old daemon go, and a bootstrap until then fails: up to 5 s.
     for _ in 0..50 {
@@ -403,15 +423,15 @@ fn start_launchd(plist_path: &Path, log: &Path) -> Result<()> {
     if !launchctl(&["bootstrap", &domain, &plist_path.display().to_string()])? {
         bail!("launchctl bootstrap {domain} {} failed", plist_path.display());
     }
-    println!("daemon started ({LABEL}); log: {}", log.display());
+    println!("daemon started ({}); log: {}", label(), log.display());
     Ok(())
 }
 
 fn start_systemd(log: &Path) -> Result<()> {
     systemctl_ok(&["daemon-reload"])?;
-    systemctl_ok(&["enable", UNIT])?;
-    systemctl_ok(&["restart", UNIT])?;
-    println!("daemon started ({UNIT}); log: {}", log.display());
+    systemctl_ok(&["enable", &unit_name()])?;
+    systemctl_ok(&["restart", &unit_name()])?;
+    println!("daemon started ({}); log: {}", unit_name(), log.display());
     println!("It runs while you are logged in; for it to run at boot too: `sudo loginctl enable-linger $USER`.");
     Ok(())
 }
@@ -458,7 +478,9 @@ fn mms(dry_run: bool) -> Result<()> {
 }
 
 pub fn uninstall(dry_run: bool) -> Result<()> {
-    for dir in alias_dirs()? {
+    // The hooks run the same `otto` for every Otto: an account both have still needs them for the first.
+    let dirs = if crate::paths::instance().is_some() { Vec::new() } else { alias_dirs()? };
+    for dir in dirs {
         update_alias(&dir, None, dry_run)?;
     }
     if cfg!(target_os = "macos") {
@@ -466,7 +488,7 @@ pub fn uninstall(dry_run: bool) -> Result<()> {
         if plist_path.exists() {
             println!("{}: {}", plist_path.display(), if dry_run { "would remove" } else { "removed" });
             if !dry_run {
-                let _ = launchctl(&["bootout", &format!("{}/{LABEL}", domain()?)]);
+                let _ = launchctl(&["bootout", &format!("{}/{}", domain()?, label())]);
                 std::fs::remove_file(&plist_path)?;
             }
         }
@@ -475,7 +497,7 @@ pub fn uninstall(dry_run: bool) -> Result<()> {
         if unit_path.exists() {
             println!("{}: {}", unit_path.display(), if dry_run { "would remove" } else { "removed" });
             if !dry_run {
-                let _ = systemctl(&["disable", "--now", UNIT]);
+                let _ = systemctl(&["disable", "--now", &unit_name()]);
                 std::fs::remove_file(&unit_path)?;
                 let _ = systemctl(&["daemon-reload"]);
             }
@@ -606,12 +628,12 @@ mod tests {
 
     #[test]
     fn the_unit_runs_the_daemon_and_logs_to_the_file() {
-        let text = unit(Path::new("/home/o/.cargo/bin/otto"), Path::new("/home/o/.local/state/otto/daemon.log"));
+        let text = unit(Path::new("/home/o/.cargo/bin/otto"), Path::new("/home/o/.local/state/otto/daemon.log"), None);
         assert!(text.contains("ExecStart=\"/home/o/.cargo/bin/otto\" daemon\n"), "{text}");
         assert!(text.contains("Restart=always\n") && text.contains("WantedBy=default.target\n"), "{text}");
         assert!(text.contains("StandardOutput=append:/home/o/.local/state/otto/daemon.log\n"), "{text}");
         // Spaces, quotes and `%` in a path survive systemd's own parsing.
-        let odd = unit(Path::new("/home/o k/100%/\"otto\""), Path::new("/l"));
+        let odd = unit(Path::new("/home/o k/100%/\"otto\""), Path::new("/l"), None);
         assert!(odd.contains("ExecStart=\"/home/o k/100%%/\\\"otto\\\"\" daemon"), "{odd}");
     }
 
@@ -625,7 +647,11 @@ mod tests {
 
     #[test]
     fn the_launch_agent_is_what_it_was() {
-        let text = plist(Path::new("/bin/otto"), Path::new("/log/daemon.log"));
+        let second = plist(Path::new("/bin/otto"), Path::new("/log/daemon.log"), Some("2"));
+        assert!(second.contains("<string>io.thernal.otto-2.daemon</string>"), "{second}");
+        assert!(second.contains("<key>OTTO_INSTANCE</key>\n        <string>2</string>"), "{second}");
+        let text = plist(Path::new("/bin/otto"), Path::new("/log/daemon.log"), None);
+        assert!(!text.contains("OTTO_INSTANCE"), "{text}");
         assert!(text.contains("<key>Label</key>\n    <string>io.thernal.otto.daemon</string>"), "{text}");
         assert!(text.contains("<string>/bin/otto</string>\n        <string>daemon</string>"), "{text}");
         assert!(text.contains("<key>KeepAlive</key>\n    <true/>"), "{text}");

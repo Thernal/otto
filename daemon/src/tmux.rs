@@ -925,7 +925,9 @@ pub fn default_socket() -> String {
     if let Ok(socket) = std::env::var("OTTO_TMUX_SOCKET") {
         return socket;
     }
-    format!("{}/tmux-{}/default", socket_directory(), uid())
+    // Another Otto's terminals run in a server of their own: neither lists the other's.
+    let server = crate::paths::instance().map_or_else(|| "default".to_owned(), |name| crate::paths::named(Some(&name)));
+    format!("{}/tmux-{}/{server}", socket_directory(), uid())
 }
 
 /// Whether a tmux server listens at `socket`.
