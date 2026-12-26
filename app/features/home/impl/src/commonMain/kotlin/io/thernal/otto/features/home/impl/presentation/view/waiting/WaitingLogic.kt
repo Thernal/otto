@@ -14,9 +14,11 @@ import io.thernal.otto.features.home.impl.presentation.mapper.toWaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingFiles
+import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingRequests
 import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
+import io.thernal.otto.features.people.api.domain.repository.PeopleSharedRepository
 import io.thernal.otto.features.sessions.api.domain.model.LiveSession
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
@@ -37,6 +39,7 @@ internal class WaitingLogic(
     private val sessionSharedRepository: SessionSharedRepository,
     private val waitingMarkRepository: WaitingMarkRepository,
     private val ottoSharedRepository: OttoSharedRepository,
+    private val peopleSharedRepository: PeopleSharedRepository,
     private val nameRepository: NameRepository,
     private val ticks: Flow<Instant> = ticks(clock = Clock.System),
 ) : Logic<WaitingState, WaitingIntent, Nothing> {
@@ -64,9 +67,12 @@ internal class WaitingLogic(
                 sending = busy,
             )
         }
-        observe(waiting) { next -> setState { next.copy(files = files) } }
+        observe(waiting) { next -> setState { next.copy(files = files, requests = requests) } }
         observe(combine(ottoSharedRepository.unopenedFiles(), ticks, ::Pair)) { (files, now) ->
             setState { copy(files = files.toWaitingFiles(now = now)) }
+        }
+        observe(combine(peopleSharedRepository.requests(), ticks, ::Pair)) { (requests, now) ->
+            setState { copy(requests = requests.toWaitingRequests(now = now)) }
         }
     }
 

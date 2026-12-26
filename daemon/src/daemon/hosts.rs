@@ -15,7 +15,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How often a computer not yet let in looks whether it is.
@@ -178,6 +178,24 @@ impl Daemon {
             joined = self.let_in(&node, &mac_id, host) => connection.reply(&say(joined?)).await,
             () = connection.closed() => Ok(()),
         }
+    }
+
+    /// `hostJoin`: the same from the person's own phone, which shows the number: JSON `{ name, number }`. Whether the
+    /// owner let this computer in is waited for here, after the answer.
+    pub(super) async fn join_from_phone(self: &Arc<Self>, link: &str, name: &str) -> Result<String> {
+        let (node, mac_id, host, number) = self.claim(link, name).await?;
+        let answer = serde_json::json!({ "name": host.name, "number": number }).to_string();
+        let daemon = self.clone();
+        tokio::spawn(async move {
+            let text = match daemon.let_in(&node, &mac_id, host).await {
+                Ok(text) => text,
+                Err(error) => format!("{error:#}"),
+            };
+            if let Err(error) = daemon.tell_owner(&text).await {
+                log!("hosts: the owner was not told: {error:#}");
+            }
+        });
+        Ok(answer)
     }
 
     /// Reads the invitation, checks whose it is, signs in and claims it.

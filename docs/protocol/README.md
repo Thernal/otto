@@ -243,7 +243,7 @@ otto://join?code={code}&kid={kid}&db={databaseUrl}&key={apiKey}
 `apiKey` is the project's public web API key, which the phone gives with the command. Whoever holds the link reads the node, and nobody lists them:
 **the link is the secret**, so it is for one claim and an hour.
 
-**The claim.** The person's daemon (`otto join <link>`) computes the `kid` from `keys` and the `macId` and stops when it is not the link's, signs in with the token,
+**The claim.** The person's daemon (`otto join <link>`, or `hostJoin` from their phone, which scanned the QR) computes the `kid` from `keys` and the `macId` and stops when it is not the link's, signs in with the token,
 and writes `claim` = `{ personId, name, macId, publicKey, claimedAt, proof }`: `macId` its own, `publicKey` its `sign` key (A
 computer's keys), `proof` the HMAC-SHA256, its key the code's text, of `{personId}\n{macId}\n{publicKey}`, base64url. The inviting
 daemon checks the proof, deletes the token, and writes `/people/{personId}` with `state: "asks"` and a **number**: the first 8 bytes of the SHA-256
@@ -589,7 +589,8 @@ level.
 | `transcribe` | `audioId`, `sessionId?` | the recording (`/audio`) through whisper.cpp in Azerbaijani, its prompt the names of the projects and the trade's English words; the recording deleted | the text |
 | `tts` | `sessionId`, `messageId` | reads one of the session's messages aloud, in Azerbaijani — a `history` message's `id` | JSON: `{ mime, durationMs, data }` |
 | `deviceAdd` | `deviceId`, `publicKey`, `name`, `platform` | adds a desktop as a device, from its QR (Pairing → A desktop with no daemon) | the name |
-| `personInvite` | `apiKey` | asks another person to this computer (People) | JSON: `{ personId, url, expiresAt }` |
+| `personInvite` | `apiKey` | asks another person to this computer (People) | JSON: `{ personId, url, qr, expiresAt }`: `qr` the link as a QR, a text of `0` and `1` (dark) for each row |
+| `hostJoin` | `link`, `name?` | takes another person's invitation for this computer, as `otto join` does; whether they let it in is told by a push | JSON: `{ name, number }`: their computer, and the number both compare |
 | `personAdd` | `personId`, `number` | lets in the person who claimed, `number` the one the owner compared | the name |
 | `personRemove` | `personId` | the person, their requests and answers are gone | the name |
 | `personStop` | `personId`, `command` | the command asks again | |

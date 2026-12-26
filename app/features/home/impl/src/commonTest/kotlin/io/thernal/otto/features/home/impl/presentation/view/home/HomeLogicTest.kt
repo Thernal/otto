@@ -3,6 +3,7 @@ package io.thernal.otto.features.home.impl.presentation.view.home
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.home.impl.FakeAskSharedRepository
 import io.thernal.otto.features.home.impl.FakeOttoSharedRepository
+import io.thernal.otto.features.home.impl.FakePeopleSharedRepository
 import io.thernal.otto.features.home.impl.FakeSessionSharedRepository
 import io.thernal.otto.features.home.impl.FakeWaitingMarkRepository
 import io.thernal.otto.features.home.impl.HomeFixtures.NOW
@@ -13,6 +14,7 @@ import io.thernal.otto.features.home.impl.presentation.navigation.HomeRoute
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeIntent
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeState
 import io.thernal.otto.features.home.impl.presentation.view.home.model.HomeTab
+import io.thernal.otto.features.people.api.domain.model.PersonRequestState
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
@@ -27,6 +29,7 @@ class HomeLogicTest {
     private val sessionSharedRepository = FakeSessionSharedRepository()
     private val waitingMarkRepository = FakeWaitingMarkRepository()
     private val ottoSharedRepository = FakeOttoSharedRepository()
+    private val peopleSharedRepository = FakePeopleSharedRepository()
 
     private fun logic(): HomeLogic {
         return HomeLogic(
@@ -34,8 +37,22 @@ class HomeLogicTest {
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             ottoSharedRepository = ottoSharedRepository,
+            peopleSharedRepository = peopleSharedRepository,
             ticks = flowOf(NOW),
         )
+    }
+
+    @Test
+    fun `a person who asks is counted among what waits on the owner`() = runTest {
+        peopleSharedRepository.ask(id = "r1", state = PersonRequestState.Asks, at = 0)
+        peopleSharedRepository.ask(id = "r2", state = PersonRequestState.Running, at = 0, isAlways = true)
+
+        storeTest(HomeState(), logic()) {
+            skipAll()
+
+            assertEquals(1, state.waiting)
+            assertEquals(1, state.asks)
+        }
     }
 
     @Test

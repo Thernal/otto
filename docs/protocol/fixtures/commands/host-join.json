@@ -1,0 +1,12 @@
+{
+  "macId": "q7ZpX2mN4vB8kT1w",
+  "deviceId": "-OfQz3Ld9rT2kWm8bX1a",
+  "name": "hostJoin",
+  "args": {
+    "link": "otto://join?code=k3Jd8sQ1vX0mB7pLw2ZtYg&kid=9O0SGDOFltugERuVsCkRcQ&db=https://example-default-rtdb.firebaseio.com&key=EXAMPLE-WEB-API-KEY",
+    "name": "Mira"
+  },
+  "issuedAt": 1793000400000,
+  "expiresAt": 1793000700000,
+  "signature": "MEUCIQDexample-signature"
+}

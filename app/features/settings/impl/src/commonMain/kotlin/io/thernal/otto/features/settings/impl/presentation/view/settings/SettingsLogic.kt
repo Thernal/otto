@@ -10,6 +10,8 @@ import io.thernal.otto.core.presentation.api.string.ui
 import io.thernal.otto.core.protocol.DeviceNames
 import io.thernal.otto.core.storage.api.data.ThemePreferences
 import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
+import io.thernal.otto.features.people.api.domain.model.Person
+import io.thernal.otto.features.people.api.domain.repository.PeopleSharedRepository
 import io.thernal.otto.features.settings.impl.domain.model.DesktopLink
 import io.thernal.otto.features.settings.impl.domain.model.DesktopLinkReading
 import io.thernal.otto.features.settings.impl.domain.model.Device
@@ -21,10 +23,12 @@ import io.thernal.otto.features.settings.impl.presentation.view.settings.contrac
 import io.thernal.otto.features.settings.impl.presentation.view.settings.contract.SettingsState
 import io.thernal.otto.features.settings.impl.presentation.view.settings.mapper.toDeviceItem
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.DeviceItem
+import io.thernal.otto.features.settings.impl.presentation.view.settings.model.PersonItem
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.RenameDraft
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +51,7 @@ internal class SettingsLogic(
     private val themePreferences: ThemePreferences,
     private val deviceRepository: DeviceRepository,
     private val authSharedRepository: AuthSharedRepository,
+    private val peopleSharedRepository: PeopleSharedRepository,
     private val clock: Clock = Clock.System,
     private val ticks: Flow<Instant> = ticks(clock = clock),
 ) : Logic<SettingsState, SettingsIntent, SettingsEffect> {
@@ -54,9 +59,17 @@ internal class SettingsLogic(
 
     override fun Scope.onStart() {
         observe(themePreferences.observe()) { theme -> setState { copy(theme = theme) } }
+        observe(peopleSharedRepository.people()) { people -> setState { copy(people = people.toPersonItems()) } }
         observe(combine(deviceRepository.devices(), ticks, ::Pair)) { (devices, now) ->
             setState { copy(devices = devices.map { device -> device.toDeviceItem(now = now) }.toImmutableList()) }
         }
+    }
+
+    private fun List<Person>.toPersonItems(): ImmutableList<PersonItem> {
+        return map { person ->
+            PersonItem(id = person.id, name = person.name, isIn = person.isIn, always = person.always.size)
+        }
+            .toImmutableList()
     }
 
     override fun Scope.onIntent(intent: SettingsIntent) {
@@ -97,6 +110,10 @@ internal class SettingsLogic(
     }
 
     private fun Scope.readAddLink(text: String) {
+        if (text.trim().startsWith(JOIN_LINK)) {
+            emit(SettingsEffect.OpenJoin(link = text.trim()))
+            return
+        }
         when (val reading = DesktopLinkParser.read(text = text, nowMillis = clock.now().toEpochMilliseconds())) {
             is DesktopLinkReading.Valid -> emit(SettingsEffect.ConfirmAddDesktop(link = reading.link))
 
@@ -172,6 +189,8 @@ internal class SettingsLogic(
         }
     }
 }
+
+private const val JOIN_LINK = "otto://join?"
 
 /** Whether a row offers Remove: a phone other than this one, and a computer only when it is not online. */
 internal fun Device.isRemovable(isOnline: Boolean): Boolean {

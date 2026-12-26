@@ -96,7 +96,7 @@ private fun Waiting(state: WaitingState) {
     WaitingContent(
         state = rememberUpdatedState(state),
         onIntent = {},
-        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onFile = {}),
+        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onFile = {}, onRequest = {}),
     )
 }
 

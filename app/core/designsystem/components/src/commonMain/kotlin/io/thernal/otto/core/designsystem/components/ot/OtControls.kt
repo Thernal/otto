@@ -61,7 +61,7 @@ enum class OtEmphasis {
     Plain,
 }
 
-/** `<ot-button>`: 28 high (44 on the phone), the word small and medium. */
+/** `<ot-button>`: 28 high (44 on the phone), the word small and medium; [isDanger] is what is not taken back. */
 @Composable
 fun OtButton(
     label: String,
@@ -70,6 +70,7 @@ fun OtButton(
     emphasis: OtEmphasis = OtEmphasis.Secondary,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    isDanger: Boolean = false,
     tooltip: String? = null,
 ) {
     val colors = OtTheme.colors
@@ -98,10 +99,11 @@ fun OtButton(
             Color.Transparent
         }
     }
-    val text = when (emphasis) {
-        OtEmphasis.Primary -> colors.contentOnAccent
-        OtEmphasis.Ghost -> colors.content02
-        OtEmphasis.Secondary, OtEmphasis.Plain -> colors.content01
+    val text = when {
+        emphasis == OtEmphasis.Primary -> colors.contentOnAccent
+        isDanger -> colors.dangerText
+        emphasis == OtEmphasis.Ghost -> colors.content02
+        else -> colors.content01
     }
     val style = if (OtTheme.isPhone) {
         OtTheme.type.body

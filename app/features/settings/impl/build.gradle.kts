@@ -12,6 +12,7 @@ kotlin {
                 implementation(projects.features.auth.api)
                 implementation(projects.features.commands.api)
                 implementation(projects.features.otto.api)
+                implementation(projects.features.people.api)
                 implementation(projects.core.domain)
                 implementation(projects.core.presentation.api)
                 implementation(projects.core.navigation.api)

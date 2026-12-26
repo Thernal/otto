@@ -29,6 +29,7 @@ import io.thernal.otto.features.home.impl.presentation.view.waiting.components.W
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingHeading
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingMenu
 import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingMenuState
+import io.thernal.otto.features.home.impl.presentation.view.waiting.components.WaitingRequestRow
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingCallbacks
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
@@ -42,7 +43,7 @@ import otto.features.home.impl.generated.resources.waiting_finished
 import otto.features.home.impl.generated.resources.waiting_later
 
 /**
- * The asks as cards, answered here, and the other agents that need the owner; then what finished, each until the owner
+ * What people ask; the asks as cards, answered here, and the other agents that need the owner; then what finished, each until the owner
  * says done, and what they put off. A long press on any opens its menu.
  */
 @Composable
@@ -79,6 +80,13 @@ internal fun WaitingContent(
             val screen = state.value
             if (screen.isLoaded && screen.isEmpty) {
                 item(key = "empty") { QuietLine(text = stringResource(Res.string.waiting_empty)) }
+            }
+            items(items = screen.requests, key = { request -> "p:" + request.id }) { request ->
+                WaitingRequestRow(
+                    request = request,
+                    onOpen = { callbacks.onRequest(request.id) },
+                    modifier = Modifier.animateItem(),
+                )
             }
             items(items = screen.asks, key = { ask -> "a:" + ask.id }) { ask ->
                 WaitingAskCard(
@@ -200,6 +208,6 @@ private fun Preview() {
     WaitingContent(
         state = rememberUpdatedState(WaitingState(isLoaded = true)),
         onIntent = {},
-        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onFile = {}),
+        callbacks = WaitingCallbacks(onAgent = { _, _ -> }, onFile = {}, onRequest = {}),
     )
 }

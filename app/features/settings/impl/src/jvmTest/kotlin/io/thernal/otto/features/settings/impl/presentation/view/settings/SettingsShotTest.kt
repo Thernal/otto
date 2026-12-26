@@ -8,6 +8,7 @@ import io.thernal.otto.features.settings.impl.domain.model.DevicePlatform
 import io.thernal.otto.features.settings.impl.presentation.view.settings.contract.SettingsState
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.DeviceItem
 import io.thernal.otto.features.settings.impl.presentation.view.settings.model.DeviceSeen
+import io.thernal.otto.features.settings.impl.presentation.view.settings.model.PersonItem
 import kotlin.test.Test
 import kotlinx.collections.immutable.persistentListOf
 
@@ -16,10 +17,17 @@ class SettingsShotTest {
     @Test
     fun `the settings`() {
         PhoneShots().shoot("settings") {
-            SettingsContent(state = rememberUpdatedState(SettingsState(devices = Devices)), onIntent = {})
+            SettingsContent(
+                state = rememberUpdatedState(SettingsState(devices = Devices, people = People)),
+                onIntent = {},
+                onPerson = {},
+                onAddPerson = {},
+            )
         }
     }
 }
+
+private val People = persistentListOf(PersonItem(id = "person-1", name = "Mira", isIn = true, always = 2))
 
 private val Heron = Device(
     id = "m1",

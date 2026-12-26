@@ -140,3 +140,19 @@ data class GuestFileDto(
     val sha256: String,
     val chunks: Int,
 )
+
+/** `personInvite`: the invitation's link, and the same as a QR's rows of `0` and `1` (dark). */
+@Serializable
+data class InviteOutputDto(
+    val personId: String,
+    val url: String,
+    val qr: List<String>,
+    val expiresAt: Long,
+)
+
+/** `hostJoin`: the inviting computer's [name], and the [number] both sides compare. */
+@Serializable
+data class HostJoinOutputDto(
+    val name: String,
+    val number: String,
+)

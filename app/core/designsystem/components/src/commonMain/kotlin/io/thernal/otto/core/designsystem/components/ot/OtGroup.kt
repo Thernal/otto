@@ -64,15 +64,17 @@ fun OtGroup(
 
 /**
  * A row of an [OtGroup]: its glyph on a tile, the title over a quiet [line], and at its end the [value] it has with a
- * chevron while a tap opens its choices ([isOpening]), or keys of its own ([end]). [isFirst] has no rule over it;
+ * chevron while a tap opens its choices ([isOpening]), or keys of its own ([end]). [mark] stands on the tile in the
+ * glyph's place, for what has none. [isFirst] has no rule over it;
  * [isDanger] is what is not taken back.
  */
 @Composable
 fun OtGroupRow(
     title: String,
-    icon: ImageVector,
+    icon: ImageVector?,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    mark: (@Composable () -> Unit)? = null,
     line: String? = null,
     value: String? = null,
     isFirst: Boolean = false,
@@ -137,14 +139,17 @@ fun OtGroupRow(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            OtIcon(
-                icon = icon,
-                tint = when {
-                    isDanger -> colors.dangerText
-                    isStale -> colors.content05
-                    else -> colors.content02
-                },
-            )
+            mark?.invoke()
+            if (icon != null) {
+                OtIcon(
+                    icon = icon,
+                    tint = when {
+                        isDanger -> colors.dangerText
+                        isStale -> colors.content05
+                        else -> colors.content02
+                    },
+                )
+            }
         }
         Column(modifier = Modifier.weight(1f)) {
             OtText(

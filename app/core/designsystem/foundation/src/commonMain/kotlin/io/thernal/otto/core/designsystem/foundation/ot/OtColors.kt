@@ -87,6 +87,7 @@ data class OtColors(
     val overlay06: Color get() = overlay(6)
     val overlay07: Color get() = overlay(7)
     val overlay08: Color get() = overlay(8)
+    val overlay10: Color get() = overlay(10)
     val overlay25: Color get() = overlay(25)
 
     /** White (dark) or black (light) at [percent]: `--overlay-NN`. */

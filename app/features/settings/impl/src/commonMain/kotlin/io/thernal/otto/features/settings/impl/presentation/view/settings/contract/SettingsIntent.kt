@@ -22,7 +22,7 @@ sealed interface SettingsIntent {
 
     data object AddDevice : SettingsIntent
 
-    /** The pairing screen's camera read this text, a desktop's `otto://add?…` link. */
+    /** The pairing screen's camera read this text, a desktop's `otto://add?…` link or a person's `otto://join?…`. */
     data class ReadAddLink(val text: String) : SettingsIntent
 
     /** The owner confirmed adding the desktop [link] stands for. */

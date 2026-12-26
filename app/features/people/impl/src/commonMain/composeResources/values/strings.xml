@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_add">Add a person</string>
+    <string name="people_which_computer">Which computer?</string>
+    <string name="people_not_sent">The computer did not take it. Try again.</string>
+    <string name="people_retry">Try again</string>
+    <string name="people_no">No</string>
+
+    <string name="people_asks">%1$s asks</string>
+    <string name="people_goes_to">Goes to a new agent of yours</string>
+    <string name="people_project">Project</string>
+    <string name="people_project_choose">Choose</string>
+    <string name="people_projects_none">No projects read from this computer yet.</string>
+    <string name="people_computer">Computer</string>
+    <string name="people_allow_once">Allow once</string>
+    <string name="people_always">Always…</string>
+    <string name="people_always_title">Always allow %1$s?</string>
+    <string name="people_always_text">%1$s can run it with any values, without asking you. A build runs the project’s own code.</string>
+    <string name="people_always_allow">Always allow</string>
+    <string name="people_allow_check">Allow %1$s</string>
+    <string name="people_request_gone">This request is not here any more.</string>
+
+    <string name="people_state_asks">Waits for you</string>
+    <string name="people_state_running">Working</string>
+    <string name="people_state_done">Done</string>
+    <string name="people_state_failed">Failed</string>
+    <string name="people_state_refused">You said no</string>
+
+    <string name="people_always_allowed">Always allowed</string>
+    <string name="people_stop">Stop</string>
+    <string name="people_asked">Asked</string>
+    <string name="people_asked_none">Nothing asked yet.</string>
+    <string name="people_person_gone">This person is not here any more.</string>
+    <string name="people_remove">Remove %1$s</string>
+    <string name="people_remove_title">Remove %1$s?</string>
+    <string name="people_remove_text">They can ask for nothing more. A new invitation brings them back.</string>
+
+    <string name="people_invite_title">They scan it with their own Otto.</string>
+    <string name="people_invite_text">For one person, within an hour. Once they are in, they stay until you remove them.</string>
+    <string name="people_invite_share">Send as a link</string>
+    <string name="people_invite_qr">The invitation, as a QR code</string>
+    <string name="people_invite_opening">Opening an invitation…</string>
+    <string name="people_invite_failed">No computer of yours opened an invitation.</string>
+
+    <string name="people_match_title">%1$s wants to join. Is this code on their screen too?</string>
+    <string name="people_match_text">They can ask your computer for work. They cannot see your agents, chats or files.</string>
+    <string name="people_match_same">Same code</string>
+    <string name="people_add_check">Let %1$s in</string>
+
+    <string name="people_join">Join a computer</string>
+    <string name="people_join_title">You are invited to ask another person’s computer for work.</string>
+    <string name="people_join_text">Your agents can send it requests. Its owner allows each one.</string>
+    <string name="people_join_name">Your name, as they will see it</string>
+    <string name="people_join_name_invalid">Write your name first.</string>
+    <string name="people_join_ask">Join</string>
+    <string name="people_join_joining">Joining…</string>
+    <string name="people_join_offline">None of your computers is online.</string>
+    <string name="people_join_failed">The invitation was not taken. Ask for a new one.</string>
+    <string name="people_join_match">Is this code on the screen of %1$s’s owner too?</string>
+    <string name="people_join_wait">They let you in when it is the same. You will be told.</string>
+    <string name="people_join_done">Close</string>
+</resources>

@@ -16,6 +16,7 @@ import io.thernal.otto.features.home.impl.presentation.view.numbers.NumbersViewM
 import io.thernal.otto.features.home.impl.presentation.view.projects.ProjectsViewModel
 import io.thernal.otto.features.home.impl.presentation.view.waiting.WaitingViewModel
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
+import io.thernal.otto.features.people.api.domain.repository.PeopleSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 
@@ -32,6 +33,7 @@ interface HomeViewModelsModule {
             sessionSharedRepository: SessionSharedRepository,
             waitingMarkRepository: WaitingMarkRepository,
             ottoSharedRepository: OttoSharedRepository,
+            peopleSharedRepository: PeopleSharedRepository,
         ): ViewModel {
             return HomeViewModel(
                 storeFactory = storeFactory,
@@ -39,6 +41,7 @@ interface HomeViewModelsModule {
                 sessionSharedRepository = sessionSharedRepository,
                 waitingMarkRepository = waitingMarkRepository,
                 ottoSharedRepository = ottoSharedRepository,
+                peopleSharedRepository = peopleSharedRepository,
             )
         }
 
@@ -70,6 +73,7 @@ interface HomeViewModelsModule {
             sessionSharedRepository: SessionSharedRepository,
             waitingMarkRepository: WaitingMarkRepository,
             ottoSharedRepository: OttoSharedRepository,
+            peopleSharedRepository: PeopleSharedRepository,
             nameRepository: NameRepository,
         ): ViewModel {
             return WaitingViewModel(
@@ -78,6 +82,7 @@ interface HomeViewModelsModule {
                 sessionSharedRepository = sessionSharedRepository,
                 waitingMarkRepository = waitingMarkRepository,
                 ottoSharedRepository = ottoSharedRepository,
+                peopleSharedRepository = peopleSharedRepository,
                 nameRepository = nameRepository,
             )
         }

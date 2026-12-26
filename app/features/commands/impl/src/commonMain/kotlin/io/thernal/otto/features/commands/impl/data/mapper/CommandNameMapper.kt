@@ -50,5 +50,11 @@ internal fun CommandName.toWireName(): String {
         CommandName.ArchiveOpen -> "archiveOpen"
         CommandName.AgreementSet -> "agreementSet"
         CommandName.SlashCommands -> "slashCommands"
+        CommandName.PersonInvite -> "personInvite"
+        CommandName.PersonAdd -> "personAdd"
+        CommandName.PersonRemove -> "personRemove"
+        CommandName.PersonStop -> "personStop"
+        CommandName.RequestAnswer -> "requestAnswer"
+        CommandName.HostJoin -> "hostJoin"
     }
 }

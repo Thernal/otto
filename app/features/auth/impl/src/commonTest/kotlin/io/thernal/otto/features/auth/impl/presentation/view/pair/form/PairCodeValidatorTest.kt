@@ -6,6 +6,12 @@ import kotlin.test.assertNull
 
 class PairCodeValidatorTest {
     @Test
+    fun `a person's invitation is a link to add, and pairs nothing`() {
+        assertEquals(true, PairCodeValidator.isAddLink(" otto://join?code=$CODE&kid=$KID"))
+        assertNull(PairCodeValidator.codeOf("otto://join?code=$CODE&kid=$KID"))
+    }
+
+    @Test
     fun `a bare code is the code`() {
         assertEquals(CODE, PairCodeValidator.codeOf(" $CODE "))
     }

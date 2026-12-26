@@ -10,8 +10,10 @@ import io.thernal.otto.features.home.impl.presentation.mapper.toWaitingAgents
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeIntent
 import io.thernal.otto.features.home.impl.presentation.view.home.contract.HomeState
 import io.thernal.otto.features.home.impl.presentation.view.home.mapper.toHomeStack
+import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.asking
 import io.thernal.otto.features.home.impl.presentation.view.waiting.mapper.toWaitingFiles
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
+import io.thernal.otto.features.people.api.domain.repository.PeopleSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 import kotlin.time.Clock
@@ -19,6 +21,7 @@ import kotlin.time.Instant
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /** The places and Waiting's count. */
 internal class HomeLogic(
@@ -26,6 +29,7 @@ internal class HomeLogic(
     private val sessionSharedRepository: SessionSharedRepository,
     private val waitingMarkRepository: WaitingMarkRepository,
     private val ottoSharedRepository: OttoSharedRepository,
+    private val peopleSharedRepository: PeopleSharedRepository,
     private val ticks: Flow<Instant> = ticks(clock = Clock.System),
 ) : Logic<HomeState, HomeIntent, Nothing> {
     private typealias Scope = StoreScope<HomeState, Nothing>
@@ -40,8 +44,9 @@ internal class HomeLogic(
             ottoSharedRepository.unopenedFiles(),
             ticks,
         ) { files, now -> files.toWaitingFiles(now).size }
-        observe(combine(waiting, files, ::Pair)) { (agents, files) ->
-            val asks = agents.asks.size + agents.needs.size
+        val requests = peopleSharedRepository.requests().map { requests -> requests.asking().size }
+        observe(combine(waiting, files, requests, ::Triple)) { (agents, files, requests) ->
+            val asks = agents.asks.size + agents.needs.size + requests
             setState { copy(waiting = asks + agents.finished.size + files, asks = asks) }
         }
     }

@@ -45,6 +45,13 @@ class PushChatMapperTest {
     }
 
     @Test
+    fun `a person's request is a notification of its own, not Otto's chat`() {
+        val request = push(kind = PushKind.Inbox, id = "-m1", inboxKind = InboxKind.Otto, route = "otto://request/r1")
+
+        assertEquals("otto://request/r1", request.chatKey())
+    }
+
+    @Test
     fun `a push that names no chat is its own`() {
         assertEquals("-r1", push(kind = PushKind.Inbox, id = "-r1").chatKey())
     }

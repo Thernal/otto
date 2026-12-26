@@ -156,6 +156,13 @@ pub(super) fn number_of(code: &str, host_key: &str, guest_key: &str) -> String {
     format!("{:06}", first % 1_000_000)
 }
 
+/// `text` as a QR, a text of `0` and `1` (dark) for each row: neither app has an encoder of its own.
+fn qr_rows(text: &str) -> Result<Vec<String>> {
+    let qr = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L)?;
+    let cell = |color: &qrcode::Color| if *color == qrcode::Color::Dark { '1' } else { '0' };
+    Ok(qr.to_colors().chunks(qr.width()).map(|row| row.iter().map(cell).collect()).collect())
+}
+
 /// What the owner allows: the command, its words and its values, as they saw them.
 fn digest_of(work: &AskedWork) -> String {
     let seen = json!({ "command": work.command, "params": work.params, "words": work.words });
@@ -291,7 +298,7 @@ fn ids(path: &str, data: &Value) -> Vec<String> {
 }
 
 impl Daemon {
-    /// `personInvite`: JSON `{ personId, url, expiresAt }`. `api_key` is the project's public one, which signs a
+    /// `personInvite`: JSON `{ personId, url, qr, expiresAt }`. `api_key` is the project's public one, which signs a
     /// person in.
     pub(super) async fn invite_person(&self, api_key: &str) -> Result<String> {
         let keys = self.seal.status().map_err(|why| anyhow::anyhow!("this computer has no keys, which an invitation shows: {why}"))?;
@@ -324,7 +331,7 @@ impl Daemon {
         })?;
         self.firebase.put(&format!("invitations/{node}"), &invitation).await?;
         log!("people: an invitation is open");
-        Ok(json!({ "personId": person_id, "url": url.as_str(), "expiresAt": expires_at }).to_string())
+        Ok(json!({ "personId": person_id, "url": url.as_str(), "qr": qr_rows(url.as_str())?, "expiresAt": expires_at }).to_string())
     }
 
     /// Takes the claim of an invitation of this computer's, if there is one nobody decided.

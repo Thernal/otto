@@ -11,6 +11,7 @@ kotlin {
                 implementation(projects.features.asks.api)
                 implementation(projects.features.commands.api)
                 implementation(projects.features.otto.api)
+                implementation(projects.features.people.api)
                 implementation(projects.features.sessions.api)
                 implementation(projects.features.settings.api)
                 implementation(projects.core.domain)

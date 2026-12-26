@@ -7,6 +7,7 @@ import io.thernal.otto.features.asks.api.domain.model.AskOption
 import io.thernal.otto.features.home.impl.FakeAskSharedRepository
 import io.thernal.otto.features.home.impl.FakeNameRepository
 import io.thernal.otto.features.home.impl.FakeOttoSharedRepository
+import io.thernal.otto.features.home.impl.FakePeopleSharedRepository
 import io.thernal.otto.features.home.impl.FakeSessionSharedRepository
 import io.thernal.otto.features.home.impl.FakeWaitingMarkRepository
 import io.thernal.otto.features.home.impl.HomeFixtures.NOW
@@ -16,6 +17,7 @@ import io.thernal.otto.features.home.impl.HomeFixtures.session
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.home.impl.presentation.view.waiting.model.WaitingReply
+import io.thernal.otto.features.people.api.domain.model.PersonRequestState
 import io.thernal.otto.features.sessions.api.domain.model.SessionState
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMark
 import io.thernal.otto.features.sessions.api.domain.model.WaitingMarks
@@ -29,6 +31,7 @@ class WaitingLogicTest {
     private val sessionSharedRepository = FakeSessionSharedRepository()
     private val waitingMarkRepository = FakeWaitingMarkRepository()
     private val ottoSharedRepository = FakeOttoSharedRepository()
+    private val peopleSharedRepository = FakePeopleSharedRepository()
     private val nameRepository = FakeNameRepository()
 
     private fun logic(): WaitingLogic {
@@ -37,9 +40,25 @@ class WaitingLogicTest {
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             ottoSharedRepository = ottoSharedRepository,
+            peopleSharedRepository = peopleSharedRepository,
             nameRepository = nameRepository,
             ticks = flowOf(NOW),
         )
+    }
+
+    @Test
+    fun `what people ask comes first, then what ran without asking for a day`() = runTest {
+        val always = PersonRequestState.Done
+        peopleSharedRepository.ask(id = "ran", state = always, at = ago(minutes = 60), isAlways = true)
+        peopleSharedRepository.ask(id = "old", state = always, at = ago(minutes = 25 * 60), isAlways = true)
+        peopleSharedRepository.ask(id = "allowed once", state = always, at = ago(minutes = 5))
+        peopleSharedRepository.ask(id = "asks", state = PersonRequestState.Asks, at = ago(minutes = 25 * 60))
+
+        storeTest(WaitingState(), logic()) {
+            skipAll()
+
+            assertEquals(listOf("asks", "ran"), state.requests.map { request -> request.id })
+        }
     }
 
     @Test

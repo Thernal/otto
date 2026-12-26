@@ -7,9 +7,11 @@ import io.thernal.otto.features.otto.api.presentation.navigation.OttoDeepLinks
 
 /**
  * The chat a push is about, the tag of its notification: a chat shows one notification, the newest. An agent's chat is
- * its session; Otto's are a task's thread or a profile's main chat. A push that names neither is its own.
+ * its session; Otto's are a task's thread or a profile's main chat. A person's are their request's or their own page's,
+ * by its route. A push that names none is its own.
  */
 internal fun PushDto.chatKey(): String {
+    route?.takeIf { landing -> PEOPLE_ROUTES.any(landing::startsWith) }?.let { landing -> return landing }
     if (isOtto()) {
         val main = OTTO_MAIN + (profile?.takeIf(String::isNotBlank) ?: PERSONAL)
         return OTTO_CHAT + (taskId?.takeIf(String::isNotBlank) ?: main)
@@ -42,3 +44,4 @@ private const val AGENT_CHAT = "agent:"
 private const val OTTO_CHAT = "otto:"
 private const val OTTO_MAIN = "main:"
 private const val PERSONAL = "personal"
+private val PEOPLE_ROUTES = listOf(OttoDeepLinks.SCHEME + "request/", OttoDeepLinks.SCHEME + "person/")

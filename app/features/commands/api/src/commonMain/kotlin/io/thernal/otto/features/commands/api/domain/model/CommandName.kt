@@ -66,4 +66,20 @@ enum class CommandName {
 
     /** What may follow `/` in a session's chat: `sessionId`; its output is the menu. */
     SlashCommands,
+
+    /** Asks another person to a computer: `apiKey`; its output is the invitation. */
+    PersonInvite,
+
+    /** Lets in the person whose number the owner compared: `personId`, `number`. */
+    PersonAdd,
+    PersonRemove,
+
+    /** A command always allowed asks again: `personId`, `command`. */
+    PersonStop,
+
+    /** Answers a person's request as it was shown: `requestId`, `digest`, `answer`, `path?`. */
+    RequestAnswer,
+
+    /** Takes another person's invitation for a computer: `link`, `name?`; its output is the number to compare. */
+    HostJoin,
 }

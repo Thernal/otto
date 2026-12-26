@@ -82,6 +82,11 @@ fn the_proof_the_number_and_the_digest_are_the_protocol_s() {
     assert_eq!(number_of(CODE, host_key, &claim.public_key), number);
     let work: AskedWork = serde_json::from_value(read("requests/asks.json")).unwrap();
     assert_eq!(digest_of(&work), read("commands/request-answer.json")["args"]["digest"].as_str().unwrap());
+    // The phone's own test holds the same digest of the same request: letters, quotes and slashes are written alike.
+    let mut odd = work;
+    odd.words = "Build the app".to_owned();
+    odd.params = [("notes", "ə \"quoted\" / 1"), ("branch", "main")].map(|(name, value)| (name.to_owned(), value.to_owned())).into();
+    assert_eq!(digest_of(&odd), "hfSswCBRRRkcNzLZjLmIsgh_LthHkkeyiyCaI-2z-NI");
 }
 
 #[tokio::test]
@@ -259,6 +264,8 @@ async fn a_link_lets_a_person_in_and_their_request_comes_back_answered() {
 
     let invited: Value = serde_json::from_str(&daemon.invite_person("the-key").await.unwrap()).unwrap();
     let link = invited["url"].as_str().unwrap().to_owned();
+    let rows = invited["qr"].as_array().unwrap();
+    assert!(rows.len() > 20 && rows.iter().all(|row| row.as_str().unwrap().len() == rows.len()), "a square");
     let id = invited["personId"].as_str().unwrap().to_owned();
     let node = daemon.people.held().invited.keys().next().unwrap().clone();
     assert!(!database.at(&format!("invitations/{node}/token")).is_null());

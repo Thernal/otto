@@ -15,6 +15,7 @@ import io.thernal.otto.core.storage.api.data.ThemePreferences
 import io.thernal.otto.core.storage.api.data.ThemeSettings
 import io.thernal.otto.core.testing.storeTest
 import io.thernal.otto.features.auth.api.domain.repository.AuthSharedRepository
+import io.thernal.otto.features.people.api.domain.repository.PeopleSharedRepository
 import io.thernal.otto.features.settings.impl.domain.model.DesktopLink
 import io.thernal.otto.features.settings.impl.domain.model.Device
 import io.thernal.otto.features.settings.impl.domain.model.DeviceKind
@@ -59,6 +60,7 @@ class SettingsLogicTest {
         everySuspend { remove(any()) } returns Unit
         everySuspend { addDesktop(any()) } returns Unit
     }
+    private val people = mock<PeopleSharedRepository> { every { people() } returns flowOf(emptyList()) }
     private val auth = mock<AuthSharedRepository> { everySuspend { signOut() } returns Unit }
 
     private fun device(
@@ -84,6 +86,7 @@ class SettingsLogicTest {
             themePreferences = theme,
             deviceRepository = devices,
             authSharedRepository = auth,
+            peopleSharedRepository = people,
             clock = object : Clock {
                 override fun now(): Instant = now
             },
@@ -97,6 +100,14 @@ class SettingsLogicTest {
                 .map { device -> device.toDeviceItem(now) }
                 .toImmutableList(),
         )
+    }
+
+    @Test
+    fun `a scanned invitation of another person opens its page`() = runTest {
+        storeTest(loaded(), logic(), start = false) {
+            send(SettingsIntent.ReadAddLink(" otto://join?code=c0de "))
+            expectEffect(SettingsEffect.OpenJoin(link = "otto://join?code=c0de"))
+        }
     }
 
     @Test

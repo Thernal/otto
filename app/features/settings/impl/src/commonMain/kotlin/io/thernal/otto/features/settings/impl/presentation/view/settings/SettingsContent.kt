@@ -23,6 +23,7 @@ import io.thernal.otto.features.settings.impl.presentation.view.settings.compone
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.Ask
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.AskDialog
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.DevicesSection
+import io.thernal.otto.features.settings.impl.presentation.view.settings.components.PeopleSection
 import io.thernal.otto.features.settings.impl.presentation.view.settings.components.RenameDialog
 import io.thernal.otto.features.settings.impl.presentation.view.settings.contract.SettingsIntent
 import io.thernal.otto.features.settings.impl.presentation.view.settings.contract.SettingsState
@@ -41,6 +42,8 @@ import otto.features.settings.impl.generated.resources.settings_title
 internal fun SettingsContent(
     state: State<SettingsState>,
     onIntent: (SettingsIntent) -> Unit,
+    onPerson: (personId: String) -> Unit,
+    onAddPerson: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val screen = state.value
@@ -62,6 +65,7 @@ internal fun SettingsContent(
                     onRemove = { id -> onIntent(SettingsIntent.AskRemove(id)) },
                     onAdd = { onIntent(SettingsIntent.AddDevice) },
                 )
+                PeopleSection(people = screen.people, onPerson = onPerson, onAdd = onAddPerson)
                 OtGroup {
                     OtGroupRow(
                         title = stringResource(Res.string.settings_sign_out),
@@ -110,5 +114,5 @@ internal fun SettingsContent(
 @DsPreview
 @Composable
 private fun Preview() {
-    SettingsContent(state = rememberUpdatedState(SettingsState()), onIntent = {})
+    SettingsContent(state = rememberUpdatedState(SettingsState()), onIntent = {}, onPerson = {}, onAddPerson = {})
 }

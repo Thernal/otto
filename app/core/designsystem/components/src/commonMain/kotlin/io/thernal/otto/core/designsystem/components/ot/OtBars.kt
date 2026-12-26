@@ -142,6 +142,7 @@ fun OtAppBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    isMono: Boolean = false,
     end: @Composable RowScope.() -> Unit = {},
 ) {
     val type = OtTheme.type
@@ -159,7 +160,9 @@ fun OtAppBar(
         OtText(
             text = title,
             style = (
-                if (onBack != null) {
+                if (isMono) {
+                    type.code
+                } else if (onBack != null) {
                     type.read
                 } else {
                     type.title
@@ -189,6 +192,7 @@ data class OtAction(
     val label: String,
     val emphasis: OtEmphasis,
     val onClick: () -> Unit,
+    val isDanger: Boolean = false,
 )
 
 /**
@@ -206,6 +210,7 @@ fun OtActions(
                 label = action.label,
                 onClick = action.onClick,
                 emphasis = action.emphasis,
+                isDanger = action.isDanger,
                 modifier = Modifier.weight(
                     if (action.emphasis == OtEmphasis.Primary) {
                         2f

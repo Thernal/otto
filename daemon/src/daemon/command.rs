@@ -538,6 +538,10 @@ impl Daemon {
             "archiveOpen" => {
                 Ok(Some(self.open_archive(text("sessionId")?, text("before").ok(), page_limit(args)?).await?))
             }
+            "hostJoin" => {
+                from.context("hostJoin comes from a paired phone")?;
+                Ok(Some(self.join_from_phone(text("link")?, text("name").unwrap_or_default()).await?))
+            }
             "personInvite" => Ok(Some(self.invite_person(text("apiKey")?).await?)),
             "personAdd" => Ok(Some(self.add_person(text("personId")?, text("number")?).await?)),
             "personRemove" => Ok(Some(self.remove_person(text("personId")?).await?)),

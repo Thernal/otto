@@ -52,4 +52,12 @@
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_title">Sign out?</string>
     <string name="settings_sign_out_text">This phone has to be paired again to come back.</string>
+
+    <string name="settings_people">People</string>
+    <string name="settings_add_person">Add a person</string>
+    <string name="settings_person_asks">Wants to join</string>
+    <plurals name="settings_person_always">
+        <item quantity="one">%1$d command always allowed</item>
+        <item quantity="other">%1$d commands always allowed</item>
+    </plurals>
 </resources>

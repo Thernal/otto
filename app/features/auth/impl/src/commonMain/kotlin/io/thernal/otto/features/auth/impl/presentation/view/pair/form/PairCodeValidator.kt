@@ -15,9 +15,10 @@ internal object PairCodeValidator {
         return code?.takeIf(CodePattern::matches)
     }
 
-    /** Whether [input] is a desktop's `otto://add?…` link, which pairs nothing. */
+    /** Whether [input] is a desktop's `otto://add?…` link or a person's `otto://join?…`, which pair nothing. */
     fun isAddLink(input: String): Boolean {
-        return input.trim().startsWith(ADD_LINK)
+        val text = input.trim()
+        return text.startsWith(ADD_LINK) || text.startsWith(JOIN_LINK)
     }
 
     fun kidOf(input: String): String? {
@@ -38,6 +39,7 @@ internal object PairCodeValidator {
 
 private const val LINK = "otto://pair?"
 private const val ADD_LINK = "otto://add?"
+private const val JOIN_LINK = "otto://join?"
 private const val QUERY_SEPARATOR = "&"
 private const val CODE_PARAMETER = "code="
 private const val KID_PARAMETER = "kid="

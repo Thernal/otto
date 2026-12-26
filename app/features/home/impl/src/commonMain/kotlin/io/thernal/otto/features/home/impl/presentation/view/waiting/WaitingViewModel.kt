@@ -9,6 +9,7 @@ import io.thernal.otto.features.home.impl.domain.repository.NameRepository
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingIntent
 import io.thernal.otto.features.home.impl.presentation.view.waiting.contract.WaitingState
 import io.thernal.otto.features.otto.api.domain.repository.OttoSharedRepository
+import io.thernal.otto.features.people.api.domain.repository.PeopleSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.SessionSharedRepository
 import io.thernal.otto.features.sessions.api.domain.repository.WaitingMarkRepository
 
@@ -18,6 +19,7 @@ class WaitingViewModel(
     sessionSharedRepository: SessionSharedRepository,
     waitingMarkRepository: WaitingMarkRepository,
     ottoSharedRepository: OttoSharedRepository,
+    peopleSharedRepository: PeopleSharedRepository,
     nameRepository: NameRepository,
 ) : ViewModel(),
     StoreOwner<WaitingState, WaitingIntent, Nothing> {
@@ -29,6 +31,7 @@ class WaitingViewModel(
             sessionSharedRepository = sessionSharedRepository,
             waitingMarkRepository = waitingMarkRepository,
             ottoSharedRepository = ottoSharedRepository,
+            peopleSharedRepository = peopleSharedRepository,
             nameRepository = nameRepository,
         ),
     )
