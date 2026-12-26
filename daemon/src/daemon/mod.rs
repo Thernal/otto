@@ -14,6 +14,7 @@ mod builds;
 mod closed;
 mod command;
 mod discover;
+mod ending;
 mod failure;
 mod finish;
 mod folders;

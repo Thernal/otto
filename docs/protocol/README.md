@@ -992,8 +992,12 @@ does not know as `idle`.
 
 The agent says it, with `otto status idle | in-progress | waiting | pending | done [--about "…"]` at each change. The
 hooks say it when the agent does not: `idle` at a start, `working` when a turn begins — the owner's message, or the first
-step of a turn a background task woke — and at its end `done`, or what its report says (`working` is `pending`;
-`question`, `blocked` and `failed` are `waiting`). What the agent said in a turn holds past its end, until the next turn
+step of a turn a background task woke — and at its end what its report says (`working` is `pending`;
+`question`, `blocked` and `failed` are `waiting`), else `waiting` when its last message ends with a question, `about` that question; else
+`pending` while a background job of its own runs or a wake-up is scheduled (the hook's `background_tasks` and `session_crons`), `about` the
+job's description; else `done`. A job that runs until it is stopped, by its command (a server, a watcher, a followed log), is not waited on. An
+agent whose turn started work elsewhere (a push, a CI run) and ends with none of these is asked once, by the hook, to say it; its
+message before that stays the turn's last. What the agent said in a turn holds past its end, until the next turn
 begins or it says another; only `idle` and `working` do not, for a turn that ended is neither. While its `state` is `asks`,
 `permission`, `stuck` or `failed` it is `waiting`, whatever was said. `otto queue` and the builds read from the processes
 set no status, and a `pending` agent's turn holds no points. An agent that is `pending` at the end of its turn sends no message to

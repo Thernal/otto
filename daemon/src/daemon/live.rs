@@ -5,6 +5,7 @@
 use std::sync::atomic::Ordering;
 use super::background::{Background, Use};
 use super::assistant::report::{self, Report, State};
+use super::ending;
 use super::load::{Doing, Held};
 use super::spend::Spend;
 use super::{Daemon, body, point};
@@ -66,6 +67,8 @@ pub struct Sessions {
     cleared: Mutex<HashMap<String, Cleared>>,
     /// The permission mode a pane's Claude Code was just started with, and when, until its session reports.
     starting: Mutex<HashMap<String, (PermissionMode, i64)>>,
+    /// What each session's turn said last before it was asked how it stands (`ending::ASK`), until that turn ends.
+    asked: Mutex<HashMap<String, String>>,
 }
 
 /// How long a start's permission mode waits for its session.
@@ -119,6 +122,9 @@ pub struct Known {
     /// to work in another repo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     moved: Option<(String, Option<String>)>,
+    /// Its turn started work elsewhere (`ending::starts_elsewhere`).
+    #[serde(skip)]
+    elsewhere: bool,
 }
 
 /// A session `/clear` ended, whose pane goes on with a new one: what that one takes over.
@@ -151,12 +157,26 @@ impl Known {
         }
     }
 
-    /// Its turn ended. What the agent said in it holds — `idle` and `in progress` aside, which an ended turn is not —
-    /// else what its `report` says, else it is done.
-    fn turn_ended(&mut self, report: Option<&Report>) {
-        if let Some(said) = self.said.as_mut().filter(|said| said.fresh && !matches!(said.status, AgentStatus::Idle | AgentStatus::Working)) {
-            said.fresh = false;
+    /// The agent said in this turn how it stands — `idle` and `in progress` aside, which an ended turn is not.
+    fn has_said(&self) -> bool {
+        self.said.as_ref().is_some_and(|said| said.fresh && !matches!(said.status, AgentStatus::Idle | AgentStatus::Working))
+    }
+
+    /// Its turn ended with the hook's `input`. What the agent said in it holds, else what its `report` says, else the
+    /// question it ended with, else what of its own it waits on, else it is done.
+    fn turn_ended(&mut self, report: Option<&Report>, input: &Value) {
+        self.elsewhere = false;
+        if self.has_said() {
+            self.said.iter_mut().for_each(|said| said.fresh = false);
             return;
+        }
+        if report.is_none() {
+            let asked =
+                ending::question(input["last_assistant_message"].as_str().unwrap_or_default()).map(|asked| (AgentStatus::Waiting, asked));
+            if let Some((status, about)) = asked.or_else(|| ending::waits_on(input).map(|job| (AgentStatus::Pending, job))) {
+                self.said = Some(Said { status, about: Some(line(&about)), fresh: false });
+                return;
+            }
         }
         let status = match report.map(|report| report.state) {
             None | Some(State::Done) => AgentStatus::Done,
@@ -194,6 +214,7 @@ impl Sessions {
             closed: Default::default(),
             cleared: Default::default(),
             starting: Default::default(),
+            asked: Default::default(),
         }
     }
 
@@ -584,6 +605,7 @@ impl Daemon {
                         let prompt = text("prompt");
                         live.state = LiveState::Working;
                         known.said = None;
+                        known.elsewhere = false;
                         known.held.turn_began();
                         live.title = live.title.take().or_else(|| Some(shortened(prompt.trim(), TITLE_LENGTH)));
                         live.last_line = Some(line(&prompt));
@@ -596,6 +618,7 @@ impl Daemon {
                         if input.get("agent_id").is_none() {
                             known.goes_on();
                         }
+                        known.elsewhere |= input["tool_input"]["command"].as_str().is_some_and(ending::starts_elsewhere);
                     }
                     "PermissionRequest" => {
                         let (point, said) = point::requested(&text("tool_name"), &input["tool_input"]);
@@ -624,7 +647,7 @@ impl Daemon {
                         live.state = state;
                         live.last_line = Some(said).filter(|line| !line.is_empty());
                         live.finished_at = Some(now_ms());
-                        known.turn_ended(report.as_ref());
+                        known.turn_ended(report.as_ref(), input);
                     }
                     "StopFailure" => {
                         known.held.turn_began();
@@ -767,6 +790,7 @@ impl Daemon {
             opened: Some(now_ms()),
             held: Held::default(),
             moved: None,
+            elsewhere: false,
         });
         let before = entry.live.clone();
         if folder.is_some_and(|folder| entry.cwd != folder) {
@@ -874,6 +898,28 @@ impl Daemon {
             Some(about) => format!("{} — {about}", status.words()),
             None => status.words().to_owned(),
         })
+    }
+
+    /// A turn is about to end with `input`, and nothing tells how the session stands: it is asked, once. The answer is the
+    /// hook's output, which has the agent go on.
+    pub(super) async fn ask_status(&self, session_id: &str, input: &Value) -> Option<Value> {
+        let message = input["last_assistant_message"].as_str().unwrap_or_default();
+        let known = self.sessions.get(session_id).await?;
+        let is_told = known.has_said()
+            || report::parse(message).is_some()
+            || ending::question(message).is_some()
+            || ending::waits_on(input).is_some();
+        if !known.elsewhere || is_told || input["stop_hook_active"] == true {
+            return None;
+        }
+        self.sessions.asked.lock().await.insert(session_id.to_owned(), message.to_owned());
+        log!("live: {session_id} is asked how it stands");
+        Some(serde_json::json!({ "decision": "block", "reason": ending::ASK }))
+    }
+
+    /// What the session's turn said before it was asked how it stands; none when it was not.
+    pub(super) async fn said_before_ask(&self, session_id: &str) -> Option<String> {
+        self.sessions.asked.lock().await.remove(session_id)
     }
 
     /// The session's open ask is `ask_id`: its point names it, so an answer to the point reaches it.
@@ -1070,6 +1116,7 @@ impl Known {
             opened: None,
             held: Default::default(),
             moved: None,
+            elsewhere: false,
         };
         found.live.status = Some(found.status().0);
         found
@@ -1604,6 +1651,71 @@ mod tests {
         assert_eq!(shown(&live), (AgentStatus::Waiting, Some("Which one?".to_owned())), "a report says it too");
         let live = after(&daemon, "StopFailure", json!({ "error": "overloaded" })).await;
         assert_eq!(shown(&live), plain(AgentStatus::Waiting));
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_ends_unsaid_waits_on_its_question_or_its_job() {
+        use serde_json::json;
+        let daemon = Daemon::for_test(Firebase::unreachable(), "m1");
+        let job = json!([{ "id": "b1", "type": "shell", "status": "running", "description": "Run the tests", "command": "cargo test" }]);
+        let shown = |live: &LiveSession| (live.status.unwrap(), live.about.clone());
+        let pending = (AgentStatus::Pending, Some("Run the tests".to_owned()));
+
+        after(&daemon, "UserPromptSubmit", json!({ "prompt": "test it" })).await;
+        let live = after(&daemon, "Stop", json!({ "last_assistant_message": "The tests run.", "background_tasks": job })).await;
+        assert_eq!((shown(&live), live.background, live.finished_at), (pending, Some(true), None));
+        after(&daemon, "PreToolUse", json!({ "tool_name": "Read", "tool_input": {} })).await;
+        let live = after(&daemon, "Stop", json!({ "last_assistant_message": "They passed.", "background_tasks": [] })).await;
+        assert_eq!(shown(&live), (AgentStatus::Done, None), "the job is over");
+
+        after(&daemon, "UserPromptSubmit", json!({ "prompt": "again" })).await;
+        let asks = json!({ "last_assistant_message": "They run.\n\nShall I push it?", "background_tasks": job });
+        let live = after(&daemon, "Stop", asks.clone()).await;
+        assert_eq!(shown(&live), (AgentStatus::Waiting, Some("Shall I push it?".to_owned())), "the owner before the job");
+
+        after(&daemon, "UserPromptSubmit", json!({ "prompt": "no" })).await;
+        daemon.say_status("s1", AgentStatus::Done, None).await.unwrap();
+        assert_eq!(shown(&after(&daemon, "Stop", asks).await), (AgentStatus::Done, None), "the agent's own word before both");
+        let report = json!({ "last_assistant_message": "REPORT\nstate: done\nverified: yes", "background_tasks": job });
+        assert_eq!(shown(&after(&daemon, "Stop", report).await), (AgentStatus::Done, None), "so is its report");
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_pushed_and_ends_unsaid_is_asked_once_and_keeps_its_message() {
+        use serde_json::json;
+        let daemon = Arc::new(Daemon::for_test(Firebase::unreachable(), "m1"));
+        let push = json!({ "tool_name": "Bash", "tool_input": { "command": "git push origin main" } });
+        let end = |message: &str| json!({ "last_assistant_message": message });
+        let stop = async |input: Value, attended: bool| {
+            daemon.hook("Stop", hooked(), input, attended, None, None, std::future::pending()).await.unwrap()
+        };
+        let live = async || daemon.sessions.get("s1").await.unwrap().live;
+
+        after(&daemon, "UserPromptSubmit", json!({ "prompt": "push it" })).await;
+        after(&daemon, "PreToolUse", push.clone()).await;
+        let asked = stop(end("Pushed."), true).await.expect("it is asked");
+        assert_eq!(asked["decision"], "block");
+        assert_eq!(live().await.state, LiveState::Working, "its turn goes on");
+        daemon.say_status("s1", AgentStatus::Pending, Some("the CI run")).await.unwrap();
+        assert_eq!(stop(json!({ "last_assistant_message": "Said.", "stop_hook_active": true }), false).await, None);
+        let ended = live().await;
+        assert_eq!((ended.status, ended.about.as_deref()), (Some(AgentStatus::Pending), Some("the CI run")));
+        assert_eq!(ended.last_line.as_deref(), Some("Pushed."));
+
+        // It said it by itself, ends with a question, or nobody comes back to it: not asked.
+        for (said, message, attended) in [(true, "Pushed.", false), (false, "Shall I release it?", false), (false, "Pushed.", false)] {
+            after(&daemon, "UserPromptSubmit", json!({ "prompt": "push it" })).await;
+            after(&daemon, "PreToolUse", push.clone()).await;
+            if said {
+                daemon.say_status("s1", AgentStatus::Done, None).await.unwrap();
+            }
+            assert_eq!(daemon.ask_status("s1", &end(message)).await.is_some(), !said && !message.ends_with('?'));
+            daemon.said_before_ask("s1").await;
+            assert_eq!(stop(end(message), attended).await, None);
+        }
+        // One that ignores it is not asked again.
+        after(&daemon, "PreToolUse", push).await;
+        assert!(daemon.ask_status("s1", &json!({ "last_assistant_message": "Pushed.", "stop_hook_active": true })).await.is_none());
     }
 
     #[tokio::test]

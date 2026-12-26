@@ -43,6 +43,30 @@ impl Daemon {
             },
             _ => (event, input),
         };
+        let (event, input) = match event {
+            // Asked how it stands, it ends once more: what it said before that is what the turn said.
+            "Stop" => match self.said_before_ask(&session.id).await {
+                Some(before) => {
+                    let mut input = input;
+                    let after = input["last_assistant_message"].as_str().unwrap_or_default();
+                    input["last_assistant_message"] = Value::String(super::ending::last_message(before, after));
+                    (event, input)
+                }
+                None => {
+                    // Not one nobody comes back to, a task's worker, or one that hands over to another.
+                    let is_owners = attended && task.as_ref().is_none_or(String::is_empty) && !self.moving.has(&session.id);
+                    if is_owners && let Some(ask) = self.ask_status(&session.id, &input).await {
+                        return Ok(Some(ask));
+                    }
+                    (event, input)
+                }
+            },
+            "UserPromptSubmit" | "StopFailure" | "SessionEnd" => {
+                self.said_before_ask(&session.id).await;
+                (event, input)
+            }
+            _ => (event, input),
+        };
         let text = |key: &str| input.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
         // What the session showed before its failure, which its failure's message replaces.
         let last_line = match event {
