@@ -144,7 +144,7 @@ impl Trust {
 }
 
 /// `sign`, a base64url SEC1 point, as the base64 SPKI key a signature is checked with.
-fn spki(sign: &str) -> Option<String> {
+pub(super) fn spki(sign: &str) -> Option<String> {
     let key = VerifyingKey::from_sec1_bytes(&URL_SAFE_NO_PAD.decode(sign).ok()?).ok()?;
     Some(STANDARD.encode(key.to_public_key_der().ok()?.as_bytes()))
 }

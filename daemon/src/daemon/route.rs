@@ -38,6 +38,15 @@ pub(super) fn otto(message_id: Option<&str>) -> String {
     }
 }
 
+/// A person's request, and a person: the phone's own pages.
+pub(super) fn request(request_id: &str) -> String {
+    format!("otto://request/{request_id}")
+}
+
+pub(super) fn person(person_id: &str) -> String {
+    format!("otto://person/{person_id}")
+}
+
 /// A push's `route` and `quiet`; the default is a push that opens as before, with a sound.
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Landed {

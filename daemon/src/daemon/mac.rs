@@ -373,7 +373,8 @@ impl Daemon {
                 mac_id.to_owned()
             }
         };
-        let own = self.assistant_fields_of(mac_id).await?;
+        let mut own = self.assistant_fields_of(mac_id).await?;
+        own.extend(self.people_nodes_of(mac_id).await?);
         let removal: serde_json::Map<String, serde_json::Value> = COMPUTER_NODES
             .iter()
             .map(|node| format!("{node}/{mac_id}"))
@@ -395,12 +396,14 @@ mod tests {
     use serde_json::json;
 
     #[tokio::test]
-    async fn forgetting_a_computer_removes_all_twelve_of_its_nodes_in_one_write() {
+    async fn forgetting_a_computer_removes_all_of_its_nodes_in_one_write() {
         let mut tree = serde_json::Map::new();
         for node in COMPUTER_NODES {
             tree.insert(node.to_owned(), json!({ "m1": { "x": 1 }, "gone": { "x": 1 } }));
         }
         tree["macs"]["gone"] = json!({ "name": "Old Mac", "startedAt": 1, "lastSeenAt": 1 });
+        tree.insert("people".to_owned(), json!({ "p1": { "macId": "gone" }, "p2": { "macId": "m1" } }));
+        tree.insert("requests".to_owned(), json!({ "r1": { "macId": "gone" }, "r2": { "macId": "m1" } }));
         // `/assistant`'s own fields, written last by the forgotten one.
         tree["assistant"]["macId"] = json!("gone");
         tree["assistant"]["state"] = json!("idle");
@@ -409,12 +412,13 @@ mod tests {
         daemon.publish_local("live", Some("gone"), "s1", Some(json!({})));
         daemon.publish_local("load", Some("gone"), "gone", Some(json!({})));
         assert_eq!(daemon.forget_computer("gone").await.unwrap(), "forgot Old Mac");
-        assert_eq!(COMPUTER_NODES.len(), 12);
         assert!(database.at("assistant/macId").is_null() && database.at("assistant/state").is_null());
         for node in COMPUTER_NODES {
             assert!(database.at(&format!("{node}/gone")).is_null(), "{node}");
             assert!(!database.at(&format!("{node}/m1")).is_null(), "{node} of this computer");
         }
+        assert!(database.at("people/p1").is_null() && database.at("requests/r1").is_null());
+        assert!(!database.at("people/p2").is_null() && !database.at("requests/r2").is_null());
         assert_eq!(database.writes(), 1);
         assert!(daemon.state.get("live", Some("gone"), "s1").is_none());
         assert!(daemon.state.get("load", Some("gone"), "gone").is_none());

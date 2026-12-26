@@ -32,6 +32,33 @@ const EMULATOR_NAMESPACE: &str = "demo-otto-default-rtdb";
 
 const FCM_URL: &str = "https://fcm.googleapis.com";
 
+/// Where a guest of another person's Firebase signs in, and gets each new token.
+#[derive(Clone, Copy)]
+pub struct Google {
+    pub sign_in: &'static str,
+    pub tokens: &'static str,
+}
+
+pub const GOOGLE: Google =
+    Google { sign_in: "https://identitytoolkit.googleapis.com", tokens: "https://securetoken.googleapis.com" };
+
+/// Signs in with an invitation's `token`, once: the refresh token, which has no end.
+pub async fn sign_in(google: Google, api_key: &str, token: &str) -> Result<String> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SignedIn {
+        refresh_token: String,
+    }
+    let url = format!("{}/v1/accounts:signInWithCustomToken", google.sign_in);
+    let body = serde_json::json!({ "token": token, "returnSecureToken": true });
+    let request = reqwest::Client::new().post(url).query(&[("key", api_key)]).json(&body);
+    let response = request.timeout(Timeouts::default().request).send().await.map_err(reqwest::Error::without_url)?;
+    if !response.status().is_success() {
+        anyhow::bail!("signing in: {} {}", response.status(), response.text().await.unwrap_or_default());
+    }
+    Ok(response.json::<SignedIn>().await.map_err(reqwest::Error::without_url)?.refresh_token)
+}
+
 /// How long each kind of call may take; tests use short ones.
 #[derive(Clone, Copy)]
 struct Timeouts {
@@ -81,6 +108,8 @@ struct Inner {
 enum Backend {
     Live { tokens: TokenSource, project_id: String },
     Emulator { base: String },
+    /// Another person's database, where this computer is a guest; with no tokens, one who only reads what is open.
+    Guest { tokens: Option<TokenSource> },
     /// No Firebase; with why, when a key is there and its database is not found.
     Memory { database: Memory, trouble: Option<String> },
 }
@@ -141,6 +170,29 @@ impl Firebase {
         })
     }
 
+    /// The database at `url` as the guest who holds `refresh_token`.
+    pub fn guest(google: Google, url: &str, api_key: &str, refresh_token: &str) -> Result<Self> {
+        let tokens = TokenSource::guest(google, api_key, refresh_token, Timeouts::default().request)?;
+        Self::new(Backend::Guest { tokens: Some(tokens) }, url.trim_end_matches('/').to_owned())
+    }
+
+    /// The database at `url` as nobody: an invitation is read this way.
+    pub fn stranger(url: &str) -> Result<Self> {
+        Self::new(Backend::Guest { tokens: None }, url.trim_end_matches('/').to_owned())
+    }
+
+    /// A token that signs its holder in to this Firebase as `uid`, within the hour.
+    pub fn custom_token(&self, uid: &str) -> Result<String> {
+        match &self.inner.backend {
+            Backend::Live { tokens, .. } => tokens.custom_token(uid),
+            _ => anyhow::bail!("an invitation needs a Firebase project, and this computer has none"),
+        }
+    }
+
+    pub fn database_url(&self) -> &str {
+        &self.inner.database_url
+    }
+
     pub fn in_memory(trouble: Option<String>) -> Self {
         Self::new(Backend::Memory { database: Memory::default(), trouble }, String::new()).expect("a client")
     }
@@ -152,7 +204,7 @@ impl Firebase {
             Backend::Live { tokens, project_id } => {
                 Ok(Some((tokens.token(&self.inner.http).await?, project_id.clone(), self.inner.http.clone())))
             }
-            Backend::Emulator { .. } | Backend::Memory { .. } => Ok(None),
+            _ => Ok(None),
         }
     }
 
@@ -174,7 +226,7 @@ impl Firebase {
         let tokens = match &self.inner.backend {
             Backend::Live { tokens, .. } => tokens,
             Backend::Memory { trouble: Some(trouble), .. } => anyhow::bail!("{trouble}"),
-            Backend::Emulator { .. } | Backend::Memory { .. } => return Ok(None),
+            _ => return Ok(None),
         };
         tokens.token(&self.inner.http).await?;
         let expires = tokens.expires_at().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());

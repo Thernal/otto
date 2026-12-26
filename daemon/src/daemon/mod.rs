@@ -20,6 +20,7 @@ mod folders;
 mod glance;
 mod handover;
 mod history;
+mod hosts;
 mod health;
 mod hook;
 mod limits;
@@ -38,6 +39,7 @@ mod link;
 mod outage;
 pub mod outgoing;
 mod pairing;
+mod people;
 mod point;
 mod relay;
 mod screen;
@@ -171,6 +173,9 @@ pub struct Daemon {
     seal: seal::Seal,
     /// The phones and the computers this one obeys: kept here, not read from the database.
     trust: trust::Trust,
+    /// The other people who may ask this computer for work, and the computers of others this one may ask.
+    people: people::People,
+    hosts: hosts::Hosts,
     /// The phone on USB that adb loses: what the last looks saw, the restarts.
     adb: tokio::sync::Mutex<adb::State>,
     /// What agents are opened and closed with on this computer.
@@ -237,6 +242,8 @@ impl Daemon {
                 // As an Otto that ran before: it trusts what the test's database holds, from when it first asks.
                 trust::Trust::at(crate::paths::config_dir().join(format!("trusted-{run}.json")), true)
             },
+            people: people::People::for_test(),
+            hosts: hosts::Hosts::for_test(),
             adb: Default::default(),
             host: Default::default(),
             opening: Default::default(),
@@ -338,6 +345,8 @@ pub async fn run() -> Result<()> {
         secrets: Default::default(),
         seal: seal::Seal::new(seal::keychain()),
         trust: Default::default(),
+        people: Default::default(),
+        hosts: Default::default(),
         adb: Default::default(),
         host: Default::default(),
         opening: Default::default(),
@@ -361,6 +370,8 @@ pub async fn run() -> Result<()> {
     let adopting = daemon.clone();
     supervise::supervise_until_done("trust", move || trust::adopt(adopting.clone()));
     daemon.keep_running("pairing", pairing::watch);
+    daemon.keep_running("invitations", people::watch_invitations);
+    daemon.keep_running("requests", people::watch_requests);
     daemon.keep_running("live", live::keep);
     daemon.keep_running("archive", closed::keep);
     // Panes a watch left narrow when the daemon last stopped, before a new watch can come.
@@ -517,6 +528,22 @@ impl Daemon {
                 };
                 connection.reply(&Reply::Done { message, queued: None }).await
             }
+            Request::Join { link, name } => self.join(&link, &name, connection).await,
+            Request::Hosts { forget } => {
+                let message = self.hosts_list(forget.as_deref())?;
+                connection.reply(&Reply::Done { message, queued: None }).await
+            }
+            Request::AskComputer { computer, command, words, params } => {
+                let (id, name) = self.ask_host(&computer, &command, &words, params).await?;
+                connection.reply(&Reply::Asked { id, computer: name }).await
+            }
+            Request::ComputerAnswer { id } => {
+                let message = tokio::select! {
+                    answer = self.host_answer(&id) => answer?,
+                    () = connection.closed() => return Ok(()),
+                };
+                connection.reply(&Reply::Done { message, queued: None }).await
+            }
             Request::Upload { name, data } => {
                 let date = chrono::Local::now().format("%Y-%m-%d").to_string();
                 let path = upload::store(&upload::root(), &date, &name, &data)?;
@@ -533,8 +560,8 @@ impl Daemon {
                 };
                 connection.reply(&Reply::Uploaded { path, attachment }).await
             }
-            Request::Attach { name, data, title, task_id, source, project, role } => {
-                let attach = outgoing::Attach { name, data, title, task_id, source, project, role };
+            Request::Attach { name, data, title, task_id, source, project, role, session_id } => {
+                let attach = outgoing::Attach { name, data, title, task_id, source, project, role, session_id };
                 let message = self.attach(attach).await?;
                 connection.reply(&Reply::Done { message, queued: None }).await
             }

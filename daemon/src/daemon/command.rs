@@ -538,6 +538,17 @@ impl Daemon {
             "archiveOpen" => {
                 Ok(Some(self.open_archive(text("sessionId")?, text("before").ok(), page_limit(args)?).await?))
             }
+            "personInvite" => Ok(Some(self.invite_person(text("apiKey")?).await?)),
+            "personAdd" => Ok(Some(self.add_person(text("personId")?, text("number")?).await?)),
+            "personRemove" => Ok(Some(self.remove_person(text("personId")?).await?)),
+            "personStop" => {
+                self.stop_always(text("personId")?, text("command")?).await?;
+                Ok(None)
+            }
+            "requestAnswer" => {
+                self.answer_request(text("requestId")?, text("digest")?, text("answer")?, text("path").ok()).await?;
+                Ok(None)
+            }
             "agreementSet" => {
                 let on = args.get("on").and_then(Value::as_str).unwrap_or_default();
                 Ok(Some(self.agree(text("topic")?, on).await?))

@@ -93,7 +93,7 @@ pub struct Known {
     written: Option<LiveSession>,
     /// Gone, and not yet out of `/live`: kept over a restart, so its archive entry is still written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    ended: bool,
+    pub(super) ended: bool,
     /// Ended, with its archive entry written: gone from this computer's window, and only `/live` still has it.
     #[serde(skip)]
     archived: bool,

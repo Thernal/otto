@@ -23,8 +23,10 @@ const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
 /// Everything the database holds of one computer, as `{node}/{macId}`: what forgetting it deletes.
-pub(super) const COMPUTER_NODES: [&str; 12] =
-    ["macs", "load", "archive", "events", "resources", "screens", "relay", "live", "commands", "audio", "uploads", "assistant"];
+pub(super) const COMPUTER_NODES: [&str; 13] = [
+    "macs", "load", "archive", "events", "resources", "screens", "relay", "live", "commands", "audio", "uploads", "assistant",
+    "guestRequests",
+];
 
 /// This computer's nodes of entries: (node, the time field, how long after it an entry goes).
 const OWN: [(&str, &str, i64); 3] =
@@ -86,6 +88,9 @@ impl Daemon {
         noted("screens", self.old_screens(now, &mut gone).await);
         noted("relay", self.old_relays(memory, now, &mut gone).await);
         noted("uploads", self.old_uploads(memory, now, &mut gone).await);
+        self.end_lost_works(now).await;
+        noted("requests", self.old_works(now, &mut gone));
+        noted("invitations", self.old_invitations(now, &mut gone).await);
         // The home Otto's daemon sweeps what all computers share; a local Otto's does not.
         let shared = self.assistant.is_here() && !self.assistant.is_local();
         if shared {
@@ -115,6 +120,18 @@ impl Daemon {
         for key in self.firebase.keys(path).await? {
             if self.time(&format!("{path}/{key}/{field}")).await?.is_some_and(|time| time + after < now) {
                 gone.insert(format!("{path}/{key}"), Value::Null);
+            }
+        }
+        Ok(())
+    }
+
+    /// The invitations of this computer that are over.
+    async fn old_invitations(&self, now: i64, gone: &mut Gone) -> Result<()> {
+        for node in self.firebase.keys("invitations").await? {
+            let path = format!("invitations/{node}");
+            let by: Option<String> = self.firebase.get(&format!("{path}/macId")).await?;
+            if by.as_deref() == Some(&self.mac.id) && self.time(&format!("{path}/expiresAt")).await?.is_some_and(|end| end < now) {
+                gone.insert(path, Value::Null);
             }
         }
         Ok(())

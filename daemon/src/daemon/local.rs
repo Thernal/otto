@@ -332,7 +332,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_daemon_with_two_other_computers_holds_fifteen_streams_and_none_of_screens() {
+    async fn a_daemon_with_two_other_computers_holds_seventeen_streams_and_none_of_screens() {
         let mac = |name: &str| json!({ "name": name, "startedAt": 1, "lastSeenAt": 1 });
         let (firebase, database) = Fake::start(json!({
             "macs": { "m1": mac("this"), "m2": mac("two"), "m3": mac("three") },
@@ -355,10 +355,10 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
-        assert_eq!(daemon.firebase.open_streams(), 15);
-        assert!(daemon.firebase.open_streams() <= 13 + 3);
+        assert_eq!(daemon.firebase.open_streams(), 17);
+        assert!(daemon.firebase.open_streams() <= 15 + 3);
         assert!(database.reads().iter().all(|(path, _)| !path.starts_with("screens")), "{:?}", database.reads());
-        assert_eq!(database.reads().len(), 15);
+        assert_eq!(database.reads().len(), 17);
         assert!(daemon.state.items("screens").is_empty());
         drop(client_end);
         watching.abort();

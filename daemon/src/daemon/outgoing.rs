@@ -60,6 +60,7 @@ pub fn request(path: &Path, title: Option<String>, task_id: Option<String>, cwd:
         source: Some(source.to_string_lossy().into_owned()),
         project: crate::project::name(cwd),
         role: environment("OTTO_ROLE"),
+        session_id: environment("CLAUDE_CODE_SESSION_ID").unwrap_or_default(),
     })
 }
 
@@ -188,7 +189,7 @@ fn tilde(path: &Path) -> String {
     }
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub(super) fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -211,6 +212,8 @@ pub struct Attach {
     pub source: Option<String>,
     pub project: String,
     pub role: Option<String>,
+    /// The session that hands it over.
+    pub session_id: String,
 }
 
 impl Daemon {
@@ -226,6 +229,10 @@ impl Daemon {
             bail!("{reason}");
         }
         check(&name, &bytes)?;
+        // An agent at another person's request: its file is part of their answer, not the owner's chat.
+        if let Some(request) = self.people.work_of(&attach.session_id) {
+            return self.hand_to_person(&request, &name, &bytes).await;
+        }
         let title = title_line(attach.title);
         let mut task_id = attach.task_id.filter(|id| !id.is_empty());
         let mut thread = None;

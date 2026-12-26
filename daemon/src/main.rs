@@ -249,6 +249,42 @@ enum Command {
         /// The new name; 1–40 characters.
         name: Vec<String>,
     },
+    /// Lets this computer ask another person's for work, with the link its owner sent: shows the number to compare, then
+    /// waits until they let you in.
+    Join {
+        link: String,
+        /// Your name, as their phone shows it; this computer's when left out.
+        #[arg(long, default_value = "")]
+        name: String,
+    },
+    /// The computers of other people that take requests from this one.
+    Hosts {
+        /// Forgets one, by its name.
+        #[arg(long, value_name = "COMPUTER")]
+        forget: Option<String>,
+    },
+    /// Asks another person's computer for work, and waits for its answer. Its owner sees the command, the words and the
+    /// values, and may allow the command for good; the values may differ each time.
+    Ask {
+        /// A short name for the work, the same each time: `build-shopfront`.
+        #[arg(required_unless_present = "wait")]
+        command: Option<String>,
+        /// What the agent there is to do. The same words each time: others ask the owner again.
+        #[arg(required_unless_present = "wait")]
+        words: Option<String>,
+        /// A value, `name=value`; may be given many times.
+        #[arg(long = "param", value_name = "NAME=VALUE")]
+        params: Vec<String>,
+        /// The computer, when more than one takes requests.
+        #[arg(long, default_value = "")]
+        on: String,
+        /// Prints the request's id and does not wait.
+        #[arg(long)]
+        no_wait: bool,
+        /// Waits for the answer of a request sent before.
+        #[arg(long, value_name = "ID", conflicts_with_all = ["command", "words", "params", "on", "no_wait"])]
+        wait: Option<String>,
+    },
     /// Lists the paired devices.
     Devices,
     /// Removes a paired device.
@@ -306,6 +342,12 @@ async fn main() -> ExitCode {
         Command::Daemon => daemon::run().await,
         Command::Pair { new_owner } => client::pair(new_owner).await,
         Command::Name { name } => client::name(name.join(" ")).await,
+        Command::Join { link, name } => client::join(link, name).await,
+        Command::Hosts { forget } => client::hosts(forget).await,
+        Command::Ask { wait: Some(id), .. } => client::wait_answer(id).await,
+        Command::Ask { command, words, params, on, no_wait, wait: None } => {
+            client::ask(command.unwrap_or_default(), words.unwrap_or_default(), params, on, no_wait).await
+        }
         Command::Devices => client::devices().await,
         Command::Unpair { device_id } => client::unpair(device_id).await,
         Command::Macs { remove } => client::macs(remove).await,

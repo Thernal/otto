@@ -1,5 +1,7 @@
-//! The service account's OAuth2 access token (JWT bearer grant), cached until a minute before it expires.
+//! The token a database request carries, cached until a minute before it expires: the service account's OAuth2 access
+//! token (JWT bearer grant), or in another person's Firebase the ID token of the guest this computer is there.
 
+use super::Google;
 use anyhow::{Context, Result, bail};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde::{Deserialize, Serialize};
@@ -30,15 +32,40 @@ struct Claims<'a> {
     exp: i64,
 }
 
+/// What signs a guest in once, as `uid`.
+#[derive(Serialize)]
+struct CustomClaims<'a> {
+    iss: &'a str,
+    sub: &'a str,
+    aud: &'a str,
+    uid: &'a str,
+    iat: i64,
+    exp: i64,
+}
+
+const CUSTOM_AUDIENCE: &str = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
+
 #[derive(Deserialize)]
 struct TokenResponse {
     access_token: String,
     expires_in: u64,
 }
 
+/// A guest's token; its life is a number in a text.
+#[derive(Deserialize)]
+struct GuestResponse {
+    id_token: String,
+    expires_in: String,
+}
+
+/// What a token is asked with.
+enum Grant {
+    Account { account: ServiceAccount, key: EncodingKey },
+    Guest { url: String, refresh_token: String },
+}
+
 pub struct TokenSource {
-    account: ServiceAccount,
-    key: EncodingKey,
+    grant: Grant,
     /// The token and its wall-clock expiry. `Instant` does not advance while a Mac sleeps, `SystemTime` does.
     /// Never held across an await.
     cached: StdMutex<Option<(String, SystemTime)>>,
@@ -56,11 +83,34 @@ impl TokenSource {
     pub(super) fn from_json(json: &[u8], timeout: Duration) -> Result<Self> {
         let account: ServiceAccount = serde_json::from_slice(json)?;
         let key = EncodingKey::from_rsa_pem(account.private_key.as_bytes()).context("the private key")?;
-        Ok(Self { account, key, cached: StdMutex::new(None), refresh: Mutex::new(()), timeout })
+        Ok(Self::of(Grant::Account { account, key }, timeout))
     }
 
+    /// A guest's, who signed in once and holds `refresh_token` since.
+    pub(super) fn guest(google: Google, api_key: &str, refresh_token: &str, timeout: Duration) -> Result<Self> {
+        let url = reqwest::Url::parse_with_params(&format!("{}/v1/token", google.tokens), [("key", api_key)])?;
+        Ok(Self::of(Grant::Guest { url: url.into(), refresh_token: refresh_token.to_owned() }, timeout))
+    }
+
+    fn of(grant: Grant, timeout: Duration) -> Self {
+        Self { grant, cached: StdMutex::new(None), refresh: Mutex::new(()), timeout }
+    }
+
+    /// The service account's project; a guest has none.
     pub fn project_id(&self) -> &str {
-        &self.account.project_id
+        match &self.grant {
+            Grant::Account { account, .. } => &account.project_id,
+            Grant::Guest { .. } => "",
+        }
+    }
+
+    /// A token that signs its holder in as `uid`, within the hour.
+    pub(super) fn custom_token(&self, uid: &str) -> Result<String> {
+        let Grant::Account { account, key } = &self.grant else { bail!("a guest invites nobody") };
+        let now = chrono::Utc::now().timestamp();
+        let claims =
+            CustomClaims { iss: &account.client_email, sub: &account.client_email, aud: CUSTOM_AUDIENCE, uid, iat: now, exp: now + 3600 };
+        Ok(jsonwebtoken::encode(&Header::new(Algorithm::RS256), &claims, key)?)
     }
 
     fn fresh(&self) -> Option<String> {
@@ -92,28 +142,42 @@ impl TokenSource {
         if let Some(token) = self.fresh() {
             return Ok(token); // another call minted it while this one waited
         }
-        let now = chrono::Utc::now().timestamp();
-        let claims = Claims {
-            iss: &self.account.client_email,
-            scope: SCOPES,
-            aud: &self.account.token_uri,
-            iat: now,
-            exp: now + 3600,
+        let request = match &self.grant {
+            Grant::Account { account, key } => {
+                let now = chrono::Utc::now().timestamp();
+                let claims = Claims {
+                    iss: &account.client_email,
+                    scope: SCOPES,
+                    aud: &account.token_uri,
+                    iat: now,
+                    exp: now + 3600,
+                };
+                let assertion = jsonwebtoken::encode(&Header::new(Algorithm::RS256), &claims, key)?;
+                let grant = [("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"), ("assertion", &assertion)];
+                http.post(&account.token_uri).form(&grant)
+            }
+            Grant::Guest { url, refresh_token } => {
+                http.post(url).form(&[("grant_type", "refresh_token"), ("refresh_token", refresh_token)])
+            }
         };
-        let assertion = jsonwebtoken::encode(&Header::new(Algorithm::RS256), &claims, &self.key)?;
-        let response = http
-            .post(&self.account.token_uri)
-            .timeout(self.timeout)
-            .form(&[("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"), ("assertion", &assertion)])
-            .send()
-            .await?;
+        // `without_url`: a guest's carries the project's key.
+        let response = request.timeout(self.timeout).send().await.map_err(reqwest::Error::without_url)?;
         if !response.status().is_success() {
             bail!("token request: {} {}", response.status(), response.text().await.unwrap_or_default());
         }
-        let body: TokenResponse = response.json().await?;
-        let expires = SystemTime::now() + Duration::from_secs(body.expires_in);
-        *self.cached.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((body.access_token.clone(), expires));
-        Ok(body.access_token)
+        let (token, life) = match &self.grant {
+            Grant::Account { .. } => {
+                let body: TokenResponse = response.json().await?;
+                (body.access_token, body.expires_in)
+            }
+            Grant::Guest { .. } => {
+                let body: GuestResponse = response.json().await.map_err(reqwest::Error::without_url)?;
+                (body.id_token, body.expires_in.parse().context("a token's life")?)
+            }
+        };
+        let expires = SystemTime::now() + Duration::from_secs(life);
+        *self.cached.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((token.clone(), expires));
+        Ok(token)
     }
 }
 

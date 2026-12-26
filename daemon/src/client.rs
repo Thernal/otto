@@ -62,6 +62,53 @@ pub async fn name(new: String) -> Result<()> {
     Ok(())
 }
 
+/// `otto join`: the number to compare, then whether the owner let this computer in.
+pub async fn join(link: String, name: String) -> Result<()> {
+    let (mut call, reply) = call(Request::Join { link, name }).await?;
+    let Reply::Done { message, .. } = reply else { return Err(unexpected(reply)) };
+    println!("{message}");
+    match call.next().await? {
+        Some(Reply::Done { message, .. }) => println!("{message}"),
+        Some(Reply::Error { message }) => bail!("{message}"),
+        Some(reply) => return Err(unexpected(reply)),
+        None => bail!("the daemon stopped; once their owner lets you in, `otto ask` works all the same"),
+    }
+    Ok(())
+}
+
+pub async fn hosts(forget: Option<String>) -> Result<()> {
+    say(Request::Hosts { forget }).await
+}
+
+/// `otto ask`: sends the request and waits for its answer.
+pub async fn ask(command: String, words: String, params: Vec<String>, computer: String, no_wait: bool) -> Result<()> {
+    let mut values = std::collections::BTreeMap::new();
+    for param in params {
+        let Some((name, value)) = param.split_once('=') else { bail!("a value is name=value, not {param}") };
+        values.insert(name.to_owned(), value.to_owned());
+    }
+    let (_, reply) = call(Request::AskComputer { computer, command, words, params: values }).await?;
+    let Reply::Asked { id, computer } = reply else { return Err(unexpected(reply)) };
+    if no_wait {
+        println!("{id}");
+        return Ok(());
+    }
+    eprintln!("Asked {computer}. Waiting; `otto ask --wait {id}` waits again.");
+    wait_answer(id).await
+}
+
+pub async fn wait_answer(id: String) -> Result<()> {
+    say(Request::ComputerAnswer { id }).await
+}
+
+/// Prints what the daemon says it did.
+async fn say(request: Request) -> Result<()> {
+    let (_, reply) = call(request).await?;
+    let Reply::Done { message, .. } = reply else { return Err(unexpected(reply)) };
+    println!("{message}");
+    Ok(())
+}
+
 pub async fn devices() -> Result<()> {
     let (_, reply) = call(Request::Devices).await?;
     let Reply::Devices { devices } = reply else { return Err(unexpected(reply)) };

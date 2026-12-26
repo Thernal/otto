@@ -271,7 +271,33 @@ pub enum Request {
         /// `OTTO_ROLE`: `assistant` when Otto hands it.
         #[serde(default)]
         role: Option<String>,
+        /// The session that hands it: one at another person's request hands it to them.
+        #[serde(default)]
+        session_id: String,
     },
+    /// `otto join`: another person's invitation, taken as `name` (this computer's when empty). Answered with `Done`
+    /// twice: the number to compare, then that this computer is in.
+    Join {
+        link: String,
+        #[serde(default)]
+        name: String,
+    },
+    /// The computers of others that take requests from this one, or forgets one; answered with `Done`.
+    Hosts {
+        #[serde(default)]
+        forget: Option<String>,
+    },
+    /// Asks another person's computer for work (the only one when `computer` is empty); answered with `Asked`.
+    AskComputer {
+        #[serde(default)]
+        computer: String,
+        command: String,
+        words: String,
+        #[serde(default)]
+        params: std::collections::BTreeMap<String, String>,
+    },
+    /// Waits for what became of an `AskComputer`, however long; answered with `Done`.
+    ComputerAnswer { id: String },
     /// A file dropped into the app, its bytes as base64: stored under `~/.cache/otto-work/attachments/<date>/`,
     /// answered with `Uploaded`. A `Tell` carries the attachment it answers.
     Upload { name: String, data: String },
@@ -394,6 +420,8 @@ pub enum Reply {
     Secrets { env: Vec<(String, String)> },
     /// To `Upload`: where the file is now, and the attachment a `Tell` carries for it.
     Uploaded { path: String, attachment: crate::protocol::Attachment },
+    /// To `AskComputer`: the request's id, which `ComputerAnswer` waits on, and the computer it went to.
+    Asked { id: String, computer: String },
 }
 
 /// A live session and the tmux pane it runs in.

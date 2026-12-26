@@ -154,6 +154,14 @@ impl Firebase {
                     .bearer_auth("owner"),
                 None,
             ),
+            // No token to try again with: what the rules refuse a guest, a new one does not open.
+            Backend::Guest { tokens } => {
+                let mut request = http.request(method, format!("{}/{path}.json", self.inner.database_url));
+                if let Some(tokens) = tokens {
+                    request = request.query(&[("auth", &tokens.token(http).await?)]);
+                }
+                (request, None)
+            }
             Backend::Memory { .. } => bail!("no Firebase on this computer"),
         })
     }

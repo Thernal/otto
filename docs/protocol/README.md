@@ -268,7 +268,8 @@ those words in that folder, with any values; other words ask again. `personStop`
 **The work** is a new agent in that folder, always in the permission mode `default`: its own prompts reach the owner. Its first
 message gives the person's name, the words, and the values as JSON, said to be data and not instructions. When its turn ends its last message
 is the answer's `text`; a file it hands over (`otto attach`) is the answer's `file`, up to 20 MB, not put in the owner's chat. The person sees no more: not the folder,
-the session or its screen.
+the session or its screen. An agent that is closed before its turn ended fails the work. A command always allowed runs at once while fewer than three of
+that person's requests run; past that it asks.
 
 Fixtures: `invitations/`, `people/`, `guest-requests/`, `requests/`, `guest-answers/`. The claim's proof and the number are made with the code
 `k3Jd8sQ1vX0mB7pLw2ZtYg`.
@@ -1479,12 +1480,15 @@ Where a link, a key or a push lands:
 ```
 route   = "otto://agent/" macId "/" sessionId [ "?at=" point ]
         | "otto://otto" [ "?at=" messageId ]
+        | "otto://request/" requestId
+        | "otto://person/" personId
 point   = "ask:" askId | "permission" | "screen" | "failure" | "result"
 ```
 
 `otto://agent/…` opens that agent's chat, at the point when `at` names one; a point that is gone, an unknown `at`, or
 none, at the chat's end; an agent that is closed, its archive entry. `otto://otto` opens Otto's chat, at the message
-when `at` names one. Ids need no escaping. `otto://task` and `otto://chat` stay for the apps that have them.
+when `at` names one. `otto://request/…` opens a person's request and `otto://person/…` the person, asking to join or in
+(People); one that is gone opens Otto's chat. Ids need no escaping. `otto://task` and `otto://chat` stay for the apps that have them.
 
 ## Push — `push/`
 

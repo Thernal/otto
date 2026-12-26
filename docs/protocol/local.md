@@ -96,9 +96,10 @@ An item is `(topic, macId, key)`.
 
 Spark allows 100 connections at once, for every computer and phone together. A daemon holds one event stream per mirrored
 topic — every topic below but `chat` (not in Firebase) and `screens` — and one each for its `/commands`, its `/relay` and
-`/pairing`: 15. The mirror skips events under its own `macId`. On top of those: one per open ask it waits on, and one per
+`/pairing`: 17. The mirror skips events under its own `macId`. On top of those: one per open ask it waits on, and one per
 screen of another computer that its desktop watches. `/screens` is never mirrored whole, and a daemon never listens to its
-own. The daemon logs the number of open streams every 10 minutes.
+own. One on `/invitations` while an invitation of its own is open, and one on its `/guestRequests` while a person is in
+(`README.md` → People). The daemon logs the number of open streams every 10 minutes.
 
 ### Topics and each topic's item key
 
@@ -117,6 +118,8 @@ own. The daemon logs the number of open streams every 10 minutes.
 | `events` | the `macId` | that computer | `/events/{macId}` |
 | `screens` | `sessionId` | the computer running it | the value of `/screens/{macId}/{sessionId}`, only while watched |
 | `agreements` | the topic (`phoneTests`, `heavyBuilds`) | `null` | `/agreements/{topic}` |
+| `people` | `personId` | the computer that invited them | `/people/{personId}` |
+| `requests` | `requestId` | the computer that was asked | `/requests/{requestId}` |
 
 `load`, `archive`, `events` and `screens`, and `live`'s registry fields and point, are the manager's (`README.md` → The manager):
 each is served once the daemon writes it. `tasks` is served only until the manager's own task state replaces it.

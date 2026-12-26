@@ -56,6 +56,8 @@ impl Daemon {
         };
         if !session.id.is_empty() {
             self.track(event, &session, &input, tmux.clone()).await;
+            let said = if event == "Stop" { text("last_assistant_message") } else { text("prompt") };
+            self.work_hook(&session.id, event, &said, self.is_pending(&session.id).await).await;
         }
         if event == "UserPromptSubmit" && !session.id.is_empty() && task.as_ref().is_none_or(|task| task.is_empty() || !first) {
             let (daemon, id, prompt) = (self.clone(), session.id.clone(), text("prompt"));
