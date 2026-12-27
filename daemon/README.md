@@ -505,7 +505,8 @@ by `OTTO_INSTANCE` (`2`, or a short name), which its service sets and its termin
 
 - Its own: `~/.config/otto-2/`, `~/Library/Logs/otto-2/`, the service `io.thernal.otto-2.daemon`, a tmux server `otto-2`, a Firebase project
   with its database rules, and the Claude accounts named in its `daemon.json`. Neither Otto lists the other's agents.
-- Shared: the build slot, so one heavy build runs at a time, and the voice models. The phone on USB and the daily look for a newer Otto
+- Shared: the build slot, so one heavy build runs at a time, the voice models, and the identity `otto` is signed with (`otto signing use`); after
+  the first install `OTTO_INSTANCE=2 otto signing keys` lets it have its own keys. The phone on USB and the daily look for a newer Otto
   stay the first one's.
 - Its owner counts as always away from the computer: what its agents ask goes to the phone at once.
 - **It is no wall.** Both run as the same user: whoever commands the second can read and change what the first's owner can. For a wall, give

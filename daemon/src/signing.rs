@@ -104,7 +104,8 @@ struct Chosen {
 }
 
 fn chosen_path() -> PathBuf {
-    crate::paths::config_dir().join("signing.json")
+    // One for every Otto of this user: they run the same program, and the last to sign it would take the keys from the others.
+    crate::paths::shared_dir().join("signing.json")
 }
 
 fn chosen() -> Option<Chosen> {

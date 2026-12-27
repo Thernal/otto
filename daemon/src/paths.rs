@@ -34,8 +34,8 @@ pub fn config_dir() -> PathBuf {
     config_dir_of(&own_name())
 }
 
-/// The first Otto's folder: what every Otto of this user shares, the voice models, is there once.
-fn shared_dir() -> PathBuf {
+/// The first Otto's folder: what every Otto of this user shares, the voice models and how the program is signed, is there once.
+pub fn shared_dir() -> PathBuf {
     config_dir_of("otto")
 }
 
