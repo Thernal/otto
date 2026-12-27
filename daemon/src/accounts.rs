@@ -110,12 +110,24 @@ fn is_key(alias: &str) -> bool {
     !alias.is_empty() && !alias.contains(['.', '$', '#', '[', ']', '/']) && !alias.contains(char::is_control)
 }
 
+/// Claude Code's `.claude.json` at `file`; `None` when there is none. Claude Code writes it anew all the time, and a file read halfway
+/// through is no account without a name: it is read again, for a moment.
+fn signed_in(file: &Path) -> Option<Value> {
+    const TRIES: usize = 10;
+    const REST: std::time::Duration = std::time::Duration::from_millis(20);
+    for _ in 0..TRIES {
+        if let Ok(config) = serde_json::from_slice(&std::fs::read(file).ok()?) {
+            return Some(config);
+        }
+        std::thread::sleep(REST);
+    }
+    None
+}
+
 /// The account signed in under `alias`, whose config directory is `dir`: its `accountUuid` from `.claude.json`,
 /// or `alias:<alias>` when it has none — an API key, or not signed in yet.
 pub fn account_id(alias: &str, dir: &Path) -> String {
-    std::fs::read(claude_json(dir))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    signed_in(&claude_json(dir))
         .and_then(|config| config.pointer("/oauthAccount/accountUuid")?.as_str().map(str::to_owned))
         .unwrap_or_else(|| format!("alias:{alias}"))
 }
@@ -146,6 +158,21 @@ mod tests {
         let config = r#"{"oauthAccount":{"accountUuid":"3f2a","emailAddress":"x"}}"#;
         std::fs::write(dir.join(".claude.json"), config).unwrap();
         assert_eq!(account_id("work", &dir), "3f2a");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_caught_half_written_is_read_again() {
+        let dir = std::env::temp_dir().join(format!("otto-half-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(".claude.json");
+        std::fs::write(&file, r#"{"oauthAccount":{"accou"#).unwrap();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            std::fs::write(&file, r#"{"oauthAccount":{"accountUuid":"3f2a"}}"#).unwrap();
+        });
+        assert_eq!(account_id("work", &dir), "3f2a");
+        writer.join().unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
