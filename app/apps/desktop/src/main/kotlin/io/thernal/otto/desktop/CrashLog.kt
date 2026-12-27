@@ -5,6 +5,7 @@ import androidx.compose.ui.window.DefaultWindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import io.thernal.otto.core.daemon.HostOs
+import io.thernal.otto.core.daemon.OttoInstance
 import java.io.File
 import kotlin.time.Clock
 
@@ -49,11 +50,12 @@ internal fun crashLogFile(
     os: HostOs = HostOs.current,
     home: String = System.getProperty("user.home"),
     env: (String) -> String? = System::getenv,
+    instance: OttoInstance = OttoInstance.current,
 ): File {
     val folder = when (os) {
-        HostOs.MacOs -> File(home, "Library/Logs/Otto")
-        HostOs.Windows -> File(env("LOCALAPPDATA")?.let(::File) ?: File(home, "AppData/Local"), "Otto/Logs")
-        HostOs.Linux -> File(env("XDG_STATE_HOME")?.let(::File)?.takeIf(File::isAbsolute) ?: File(home, ".local/state"), "otto")
+        HostOs.MacOs -> File(home, "Library/Logs/${instance.title}")
+        HostOs.Windows -> File(env("LOCALAPPDATA")?.let(::File) ?: File(home, "AppData/Local"), "${instance.title}/Logs")
+        HostOs.Linux -> File(env("XDG_STATE_HOME")?.let(::File)?.takeIf(File::isAbsolute) ?: File(home, ".local/state"), instance.ownName)
     }
     return File(folder, "desktop.log")
 }

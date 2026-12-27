@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import io.thernal.otto.core.daemon.OttoInstance
 import java.util.prefs.Preferences
 
 /** What the middle of the window shows. */
@@ -88,7 +89,7 @@ data class HomeToast(val text: String, val undo: (() -> Unit)? = null, val id: L
  * arranged (the projects opened, folds, the right column, what they said done) is kept between runs.
  */
 @Stable
-class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io/thernal/otto/home")) {
+class HomeState(private val prefs: Preferences = Preferences.userRoot().node("io/thernal/${OttoInstance.current.ownName}/home")) {
     private var shownPage by mutableStateOf<HomePage>(HomePage.Otto)
 
     /** The places shown before this one, the last at the end: the way [back]; and those gone back from, the way [forward]. */

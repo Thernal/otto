@@ -24,6 +24,7 @@ import com.jediterm.terminal.util.CharUtils
 import com.pty4j.PtyProcess
 import com.pty4j.PtyProcessBuilder
 import com.pty4j.WinSize
+import io.thernal.otto.core.daemon.OttoInstance
 import io.thernal.otto.core.designsystem.foundation.ot.OtColors
 import java.awt.Dimension
 import java.awt.Font
@@ -56,7 +57,7 @@ sealed interface TermSpec {
 
     /** Otto's own window: `otto chat`. */
     data object Otto : TermSpec {
-        override val title = "Otto"
+        override val title = OttoInstance.current.title
     }
 
     /** A login shell in [folder]; running [command] first when there is one, the shell staying after it. */
@@ -372,6 +373,7 @@ private fun terminalEnvironment(): Map<String, String> {
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
     env.putIfAbsent("LANG", "en_US.UTF-8")
+    OttoInstance.current.id?.let { env[OttoInstance.VARIABLE] = it }
     val home = System.getProperty("user.home")
     val extra = listOf("$home/.cargo/bin", "/opt/homebrew/bin", "/usr/local/bin")
     val path = env["PATH"].orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
@@ -421,7 +423,7 @@ fun String.expandHome(): String = if (startsWith("~")) System.getProperty("user.
  * again when the file changes. (The daemon's socket does not say it yet.)
  */
 object PaneBook {
-    private val file = File(System.getProperty("user.home"), ".config/otto/sessions.json")
+    private val file = File(System.getProperty("user.home"), "${OttoInstance.current.configFolder}/sessions.json")
     private var readAt = 0L
     private var panes: Map<String, Pair<String, String>> = emptyMap()
 

@@ -33,6 +33,7 @@ import com.composables.icons.lucide.Columns2
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.PanelRight
 import com.composables.icons.lucide.Plus
+import io.thernal.otto.core.daemon.OttoInstance
 import io.thernal.otto.core.designsystem.components.ot.OtBar
 import io.thernal.otto.core.designsystem.components.ot.OtBarMeta
 import io.thernal.otto.core.designsystem.components.ot.OtBarTitle
@@ -369,7 +370,7 @@ private fun ReadWhileShown(terms: List<HomeTerm>, state: HomeState) {
 fun OttoPage(state: HomeState, terminals: TermHost, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         OtBar {
-            OtBarTitle("Otto")
+            OtBarTitle(OttoInstance.current.title)
             Spacer(Modifier.weight(1f))
             StatsKey(state)
         }

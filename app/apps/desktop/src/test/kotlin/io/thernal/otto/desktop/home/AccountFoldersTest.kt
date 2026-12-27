@@ -1,5 +1,6 @@
 package io.thernal.otto.desktop.home
 
+import io.thernal.otto.core.daemon.OttoInstance
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -22,6 +23,15 @@ class AccountFoldersTest {
             .writeText("""{"accounts":{"job":"~/own/claude","personal":"~/.claude","gone":"~/gone"}}""")
         val folders = accountFolders(home)
         assertEquals(listOf(File(home, "own/claude"), File(home, ".claude"), File(home, ".claude-work")), folders)
+    }
+
+    @Test
+    fun `a second Otto has only the accounts its own list names`() {
+        listOf(".claude", ".claude-work", ".config/otto-2").forEach { File(home, it).mkdirs() }
+        val second = OttoInstance("2")
+        assertEquals(emptyList(), accountFolders(home, second))
+        File(home, ".config/otto-2/daemon.json").writeText("""{"accounts":{"work":"~/.claude-work"}}""")
+        assertEquals(listOf(File(home, ".claude-work")), accountFolders(home, second))
     }
 
     @Test

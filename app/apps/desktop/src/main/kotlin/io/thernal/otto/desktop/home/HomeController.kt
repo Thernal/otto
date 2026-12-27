@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.thernal.otto.core.daemon.CommandResult
+import io.thernal.otto.core.daemon.OttoInstance
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -329,7 +330,9 @@ class HomeController(
     }
 
     private fun run(dir: File, vararg command: String): String? = runCatching {
-        val process = ProcessBuilder(*command).directory(dir).redirectErrorStream(false).start()
+        val builder = ProcessBuilder(*command).directory(dir).redirectErrorStream(false)
+        OttoInstance.current.id?.let { builder.environment()[OttoInstance.VARIABLE] = it }
+        val process = builder.start()
         val out = process.inputStream.bufferedReader().readText()
         if (!process.waitFor(RUN_SECONDS, TimeUnit.SECONDS)) {
             process.destroy()

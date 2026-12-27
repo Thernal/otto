@@ -1,5 +1,6 @@
 package io.thernal.otto.desktop.settings
 
+import io.thernal.otto.core.daemon.OttoInstance
 import java.util.prefs.Preferences
 
 /** The choices in the user's preferences of this app, never under the daemon's `~/.config/otto`. */
@@ -26,7 +27,7 @@ class PrefsSettingsStore(
     }
 
     private companion object {
-        const val NODE = "io/thernal/otto/desktop/settings"
+        val NODE = "io/thernal/${OttoInstance.current.ownName}/desktop/settings"
         const val THEME = "theme"
         const val WELCOMED = "welcomed"
     }

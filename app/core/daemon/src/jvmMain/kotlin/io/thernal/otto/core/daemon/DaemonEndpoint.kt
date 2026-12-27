@@ -59,16 +59,21 @@ sealed interface DaemonEndpoint {
     companion object {
         /**
          * The endpoint of [os]: the link on Windows, else the socket `OTTO_SOCKET` names ([socketOverride], as the
-         * daemon reads it) or `~/.config/otto/daemon.sock`.
+         * daemon reads it) or the `daemon.sock` in the folder of this [instance].
          */
         fun of(
             os: HostOs = HostOs.current,
             files: DaemonFiles = DaemonFiles.current,
             socketOverride: String? = System.getenv("OTTO_SOCKET"),
+            instance: OttoInstance = OttoInstance.current,
         ): DaemonEndpoint = if (os == HostOs.Windows) {
-            Link { files.file("~/.config/otto/link.json") }
+            Link { files.file("~/${instance.configFolder}/link.json") }
         } else {
-            Unix(socketOverride?.takeIf(String::isNotBlank)?.let(::File) ?: files.file("~/.config/otto/daemon.sock"))
+            Unix(
+                socketOverride?.takeIf(
+                    String::isNotBlank,
+                )?.let(::File) ?: files.file("~/${instance.configFolder}/daemon.sock"),
+            )
         }
     }
 }

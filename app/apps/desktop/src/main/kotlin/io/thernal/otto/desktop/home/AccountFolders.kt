@@ -1,5 +1,6 @@
 package io.thernal.otto.desktop.home
 
+import io.thernal.otto.core.daemon.OttoInstance
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -10,14 +11,15 @@ private const val DEFAULT_FOLDER = ".claude"
 
 /**
  * The config folders of the owner's Claude accounts in [home]: those listed in `~/.config/otto/daemon.json`
- * (`accounts`), whatever they are called, then every folder there whose name starts with `.claude`.
+ * (`accounts`), whatever they are called, then every folder there whose name starts with `.claude`. An Otto beside the
+ * first ([instance]) has only those listed in its own `daemon.json`: the rest are the first one's.
  */
-internal fun accountFolders(home: File): List<File> {
+internal fun accountFolders(home: File, instance: OttoInstance = OttoInstance.current): List<File> {
     val listed = runCatching {
-        val settings = Json.parseToJsonElement(File(home, ".config/otto/daemon.json").readText()).jsonObject
+        val settings = Json.parseToJsonElement(File(home, "${instance.configFolder}/daemon.json").readText()).jsonObject
         settings["accounts"]?.jsonObject?.values?.mapNotNull { it.jsonPrimitive.contentOrNull }
     }.getOrNull().orEmpty().map { if (it.startsWith("~")) File(home, it.drop(1).trimStart('/')) else File(it) }
-    val named = home.listFiles { file -> file.name.startsWith(DEFAULT_FOLDER) }.orEmpty()
+    val named = if (instance.id == null) home.listFiles { file -> file.name.startsWith(DEFAULT_FOLDER) }.orEmpty() else emptyArray()
     return (listed + named).filter(File::isDirectory).distinct()
 }
 

@@ -1,5 +1,6 @@
 package io.thernal.otto.desktop.layout
 
+import io.thernal.otto.core.daemon.OttoInstance
 import java.util.prefs.Preferences
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -65,7 +66,7 @@ class DeskLayout(
     }
 
     private companion object {
-        const val NODE = "io/thernal/otto/desktop"
+        val NODE = "io/thernal/${OttoInstance.current.ownName}/desktop"
         const val ABSENT = -1
         const val FRAME_X = "frameX"
         const val FRAME_Y = "frameY"

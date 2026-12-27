@@ -519,5 +519,8 @@ OTTO_INSTANCE=2 otto install
 OTTO_INSTANCE=2 otto pair
 ```
 
+Its desktop app is "Otto 2", beside the first: `./gradlew -Potto.instance=2 :apps:desktop:createDistributable` in `app/`, then the made
+`Otto 2.app` into `/Applications`. It pairs the phone too, like `otto pair`.
+
 The phone app for it is the flavor `two` (an app of its own by its id, `io.thernal.otto.two`), built with that project's `google-services.json` in
 `app/apps/otto/android/src/two/`.

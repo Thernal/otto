@@ -35,6 +35,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Settings
+import io.thernal.otto.core.daemon.OttoInstance
 import io.thernal.otto.core.designsystem.components.ot.OtChevron
 import io.thernal.otto.core.designsystem.components.ot.OtField
 import io.thernal.otto.core.designsystem.components.ot.OtFieldSize
@@ -75,7 +76,7 @@ fun SideColumn(
             .padding(top = OtSpace.s8),
     ) {
         OtRow(
-            title = "Otto",
+            title = OttoInstance.current.title,
             onClick = { state.page = HomePage.Otto },
             lead = { OttoMark() },
             isMedium = true,

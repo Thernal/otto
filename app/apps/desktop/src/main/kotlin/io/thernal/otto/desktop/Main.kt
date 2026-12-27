@@ -27,6 +27,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.thernal.otto.core.daemon.HostOs
+import io.thernal.otto.core.daemon.OttoInstance
 import io.thernal.otto.core.designsystem.foundation.ot.OtDevice
 import io.thernal.otto.core.designsystem.foundation.ot.OtThemeProvider
 import io.thernal.otto.desktop.board.BoardModel
@@ -88,7 +89,8 @@ private fun ApplicationScope.Otto() {
     val preferences = remember { DeskPreferences(PrefsSettingsStore()) }
     val devices = remember { DeviceModel() }
     val home = remember { HomeState() }
-    val remote = remember { RemoteDesk.open(File(System.getProperty("user.home"), ".config/otto")) }
+    val remote = remember { RemoteDesk.open(File(System.getProperty("user.home"), OttoInstance.current.configFolder)) }
+    val title = OttoInstance.current.title
     val isMac = HostOs.current == HostOs.MacOs
     val hasTray = remember { isMac || SystemTray.isSupported() }
     val board = remember { BoardModel(scope, remote = remote).also(BoardModel::start) }
@@ -158,10 +160,10 @@ private fun ApplicationScope.Otto() {
     if (hasTray) {
         Tray(
             icon = trayIcon(needsCount),
-            tooltip = if (needsCount > 0) "Otto — $needsCount need you" else "Otto",
+            tooltip = if (needsCount > 0) "$title — $needsCount need you" else title,
             onAction = { isOpen = true },
             menu = {
-                Item("Open Otto", onClick = { isOpen = true })
+                Item("Open $title", onClick = { isOpen = true })
                 if (needsCount > 0) {
                     Item(
                         "$needsCount need you",
@@ -177,7 +179,7 @@ private fun ApplicationScope.Otto() {
                 if (!isMac) {
                     TrayEntries(homeKeys.entries)
                 }
-                Item("Quit Otto", onClick = quit)
+                Item("Quit $title", onClick = quit)
             },
         )
     }
@@ -195,7 +197,7 @@ private fun ApplicationScope.Otto() {
         )
         Window(
             onCloseRequest = close,
-            title = "Otto",
+            title = title,
             state = windowState,
         ) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)

@@ -9,7 +9,7 @@ commands, over Firebase with nothing exposed on the Mac. Compose Multiplatform; 
 
 - `apps/desktop/` — Otto on the Mac's desktop (Compose Desktop, JVM): the column of agents by repo beside Otto's chat, in a window behind a menu-bar icon,
   over the local Otto daemon's socket — the whole chat on Otto's Mac, messages relayed and reports shown on another.
-  Self-contained (the features are Android/iOS only); `./gradlew :apps:desktop:run`, `:apps:desktop:packageDmg`.
+  Self-contained (the features are Android/iOS only); `./gradlew :apps:desktop:run`, `:apps:desktop:packageDmg`. `-Potto.instance=2` makes a second Otto's (`OttoInstance`).
   With no daemon on its computer it reads the database itself (`remote/`): Google sign-in, added from a phone, signed
   commands. Off until `~/.config/otto/desktop-remote.json` names a Firebase project — its public `apiKey` and
   `databaseUrl`, and a Google "Desktop app" OAuth client of it (`oauthClientId`, `oauthClientSecret`).

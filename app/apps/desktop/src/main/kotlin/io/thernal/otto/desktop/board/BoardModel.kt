@@ -6,6 +6,7 @@ import io.thernal.otto.core.daemon.Daemon
 import io.thernal.otto.core.daemon.DaemonException
 import io.thernal.otto.core.daemon.DaemonFiles
 import io.thernal.otto.core.daemon.LinkEvent
+import io.thernal.otto.core.daemon.OttoInstance
 import io.thernal.otto.core.daemon.TabOrder
 import io.thernal.otto.desktop.Outcome
 import io.thernal.otto.desktop.remote.RemoteDesk
@@ -179,5 +180,5 @@ class BoardModel(
 
 /** The id the daemon made for this Mac once (`~/.config/otto/mac-id`), or `null` when there is none to read. */
 private fun readMacId(): String? = runCatching {
-    DaemonFiles.current.file("~/.config/otto/mac-id").readText().trim().takeIf { it.isNotEmpty() }
+    DaemonFiles.current.file("~/${OttoInstance.current.configFolder}/mac-id").readText().trim().takeIf { it.isNotEmpty() }
 }.getOrNull()
