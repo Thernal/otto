@@ -8,6 +8,18 @@ pub(super) const ASK: &str = "Otto: this turn started work outside this computer
      command, and write nothing else: `otto status pending --about \"…\"` while you wait on it, `otto status waiting --about \"…\"` when \
      you need the owner, `otto status done` when nothing is left.";
 
+/// What a turn that ends unsaid is asked when its last words may want something of the owner (`may_ask`).
+pub(super) const ASK_OWNER: &str = "Otto: this turn's last words may ask the owner for something, and it ends without a status. Say how it \
+     stands with one command, and write nothing else: `otto status waiting --about \"…\"` when you need the owner's answer, \
+     `otto status pending --about \"…\"` while you wait on something else, `otto status done` when nothing is left.";
+
+/// What asks the owner for an answer without a question mark, in the languages the owner's agents write.
+const REQUESTS: &[&str] = &[
+    "let me know", "tell me", "reply with", "please answer", "please confirm", "please choose", "please pick", "please review", "your call",
+    "your decision", "your answer", "your answers", "your approval", "cavab ver", "cavab verin", "cavabını gözləyirəm", "seç", "seçin",
+    "təsdiqlə", "təsdiqləyin", "təsdiqini gözləyirəm", "qərar ver", "qərar verin", "mənə de", "mənə yaz", "fikrini de", "fikrini yaz",
+];
+
 /// An answer to `ASK` up to this long is about the status: what the turn said before it stays its last message.
 const REMARK: usize = 200;
 
@@ -35,6 +47,22 @@ pub(super) fn question(message: &str) -> Option<String> {
     (!asked.trim_end_matches('?').is_empty()).then(|| asked.to_owned())
 }
 
+/// Whether the end of `message` may want something of the owner: a question in it that is not its last sentence, or a
+/// request in words. Only a hint, for `question` to be sure of: the agent is asked.
+pub(super) fn may_ask(message: &str) -> bool {
+    let blocks: Vec<&str> = message.trim().split("\n\n").map(str::trim).filter(|block| !block.is_empty()).collect();
+    // The choices a question lists come after it.
+    let is_list = |block: &str| block.starts_with(['-', '*', '•']) && !block.starts_with("**") || block.starts_with(|c: char| c.is_ascii_digit());
+    let from = blocks.iter().rposition(|block| !is_list(block)).unwrap_or(0);
+    let end = blocks[from.min(blocks.len())..].join("\n").to_lowercase();
+    let asks = end.split_whitespace().any(|word| {
+        let word = word.trim_end_matches(['*', '_', '`', ')', '"', '”']);
+        word.ends_with('?') && word.contains(char::is_alphabetic) && !word.contains("://")
+    });
+    let words = format!(" {} ", end.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" "));
+    asks || REQUESTS.iter().any(|request| words.contains(&format!(" {request} ")))
+}
+
 /// Whether `command` starts work that goes on elsewhere, which no list of this session's jobs has: a push, a CI run.
 pub(super) fn starts_elsewhere(command: &str) -> bool {
     command.contains("/dispatches")
@@ -50,6 +78,51 @@ pub(super) fn starts_elsewhere(command: &str) -> bool {
 /// The last message of a turn that was asked (`ASK`): `before` it, unless what came after says more than the status.
 pub(super) fn last_message(before: String, after: &str) -> String {
     if after.chars().count() > REMARK { after.to_owned() } else { before }
+}
+
+/// Whether the background `job` may be a server its command does not tell: `servers` looks at its processes.
+pub(super) fn may_serve(job: &Value) -> bool {
+    job["type"] == "shell" && job["command"].as_str().is_some_and(|command| !is_endless(command) && !finishes(command))
+}
+
+/// Whether `command` builds or tests, so it ends, whatever port it listens on meanwhile.
+pub(super) fn finishes(command: &str) -> bool {
+    let command = without_heredocs(command);
+    parts(&command).any(|words| {
+        let Some(program) = words.first() else { return false };
+        match base(program) {
+            "gradle" | "gradlew" | "xcodebuild" => true,
+            _ => words.iter().any(|word| {
+                base(word).split([':', '-', '_', '.']).any(|word| {
+                    matches!(
+                        word,
+                        "test" | "tests" | "build" | "check" | "e2e" | "lint" | "bench" | "pytest" | "vitest" | "jest" | "playwright" | "cypress"
+                    )
+                })
+            }),
+        }
+    }) || command.contains("otto queue")
+}
+
+/// `command` without the texts it writes to files or hands to a program (`<<'E'` … `E`).
+fn without_heredocs(command: &str) -> String {
+    let mut kept = Vec::new();
+    let mut until: Option<String> = None;
+    for line in command.lines() {
+        if let Some(end) = &until {
+            if line.trim() == end {
+                until = None;
+            }
+            continue;
+        }
+        kept.push(line);
+        until = line.split_once("<<").and_then(|(_, after)| {
+            let after = after.trim_start_matches('-').trim_start().trim_start_matches(['\'', '"', '\\']);
+            let word: String = after.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            (!word.is_empty()).then_some(word)
+        });
+    }
+    kept.join("\n")
 }
 
 /// Whether `command` runs until it is stopped: a server, a watcher, a followed log.
@@ -165,6 +238,42 @@ mod tests {
         assert_eq!(question("Why did it fail? The port was taken."), None);
         assert_eq!(question("?"), None);
         assert_eq!(question(""), None);
+    }
+
+    #[test]
+    fn the_end_of_a_message_may_ask_without_a_question_mark_at_it() {
+        for message in [
+            "All sixteen are ready.\n\nLövhədə hər birinə cavab ver: qalsın, dəyişsin, yoxsa çıxsın. Təklifim dəyişməyib: hamısı.",
+            "It is built.\n\nShall I install it? I would.",
+            "Which one do you want?\n\n- the small one\n- the big one",
+            "Done. Let me know which to keep.",
+        ] {
+            assert!(may_ask(message), "{message}");
+            assert_eq!(question(message), None, "{message}");
+        }
+        for message in [
+            "Shall I? you asked.\n\nI did: the port was free.",
+            "Fixed, and the tests pass.",
+            "Bunu seçdim: https://example.com/a?b=c",
+            "**Done**: `x ? y : z` is gone",
+            "",
+        ] {
+            assert!(!may_ask(message), "{message}");
+        }
+    }
+
+    #[test]
+    fn a_job_its_command_does_not_tell_may_serve() {
+        let may = |command: &str| may_serve(&shell("x", command));
+        assert!(may("cat > /tmp/share.mjs <<'E'\n// for a test build\nhttp.createServer(f).listen(8782);\nE\nexec node /tmp/share.mjs"));
+        assert!(may("ssh -N -L 8080:localhost:80 example.com"));
+        assert!(!may("node kit/serve.mjs"), "known as one already");
+        for command in
+            ["otto queue -- sh all.sh", "npm run test:e2e", "cargo test 2>&1 | tail -5", "./gradlew :app:check", "npx playwright test", "node run-tests.mjs"]
+        {
+            assert!(!may(command), "{command}");
+        }
+        assert!(!may_serve(&json!({ "type": "subagent", "description": "Look" })));
     }
 
     #[test]

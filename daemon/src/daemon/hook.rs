@@ -43,6 +43,7 @@ impl Daemon {
             },
             _ => (event, input),
         };
+        let input = if event == "Stop" { super::servers::leave_out(input).await } else { input };
         let (event, input) = match event {
             // Asked how it stands, it ends once more: what it said before that is what the turn said.
             "Stop" => match self.said_before_ask(&session.id).await {

@@ -995,8 +995,10 @@ hooks say it when the agent does not: `idle` at a start, `working` when a turn b
 step of a turn a background task woke — and at its end what its report says (`working` is `pending`;
 `question`, `blocked` and `failed` are `waiting`), else `waiting` when its last message ends with a question, `about` that question; else
 `pending` while a background job of its own runs or a wake-up is scheduled (the hook's `background_tasks` and `session_crons`), `about` the
-job's description; else `done`. A job that runs until it is stopped, by its command (a server, a watcher, a followed log), is not waited on. An
-agent whose turn started work elsewhere (a push, a CI run) and ends with none of these is asked once, by the hook, to say it; its
+job's description; else `done`. A job that runs until it is stopped is not waited on: by its command (a server, a watcher, a followed log),
+or because a process of it listens on a port and it is no build or test run. An
+agent whose turn started work elsewhere (a push, a CI run) and ends with none of these is asked once, by the hook, to say it, and so
+is one whose last words may ask the owner for something without ending with a question ("answer each on the board"), a job running or not; its
 message before that stays the turn's last. What the agent said in a turn holds past its end, until the next turn
 begins or it says another; only `idle` and `working` do not, for a turn that ended is neither. While its `state` is `asks`,
 `permission`, `stuck` or `failed` it is `waiting`, whatever was said. `otto queue` and the builds read from the processes

@@ -47,6 +47,7 @@ mod screen;
 pub(crate) mod seal;
 mod route;
 mod secret;
+mod servers;
 mod settings;
 mod spend;
 mod silence;

@@ -26,12 +26,12 @@ const DEPTH: usize = 64;
 
 /// A process as `ps` lists it.
 #[derive(Debug, Clone)]
-struct Process {
-    pid: u32,
-    parent: u32,
+pub(super) struct Process {
+    pub(super) pid: u32,
+    pub(super) parent: u32,
     /// How long it has run, in seconds.
-    ran: i64,
-    command: String,
+    pub(super) ran: i64,
+    pub(super) command: String,
 }
 
 /// A build: its outermost process, what it builds, and the session it runs under.
@@ -135,7 +135,7 @@ pub(super) fn outside_points(builds: &[LoadBuild], counted: bool) -> u32 {
 }
 
 /// Every process, with its parent and command line.
-async fn processes() -> anyhow::Result<Vec<Process>> {
+pub(super) async fn processes() -> anyhow::Result<Vec<Process>> {
     let listed = tokio::process::Command::new("ps").args(["-axww", "-o", "pid=,ppid=,etime=,command="]).kill_on_drop(true).output();
     let output = tokio::time::timeout(Duration::from_secs(5), listed).await??;
     if !output.status.success() {

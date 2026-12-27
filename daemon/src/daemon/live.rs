@@ -907,14 +907,20 @@ impl Daemon {
         let known = self.sessions.get(session_id).await?;
         let is_told = known.has_said()
             || report::parse(message).is_some()
-            || ending::question(message).is_some()
-            || ending::waits_on(input).is_some();
-        if !known.elsewhere || is_told || input["stop_hook_active"] == true {
+            || ending::question(message).is_some();
+        if is_told || input["stop_hook_active"] == true {
             return None;
         }
+        let ask = if ending::may_ask(message) {
+            ending::ASK_OWNER
+        } else if known.elsewhere && ending::waits_on(input).is_none() {
+            ending::ASK
+        } else {
+            return None;
+        };
         self.sessions.asked.lock().await.insert(session_id.to_owned(), message.to_owned());
         log!("live: {session_id} is asked how it stands");
-        Some(serde_json::json!({ "decision": "block", "reason": ending::ASK }))
+        Some(serde_json::json!({ "decision": "block", "reason": ask }))
     }
 
     /// What the session's turn said before it was asked how it stands; none when it was not.
@@ -1713,6 +1719,17 @@ mod tests {
             daemon.said_before_ask("s1").await;
             assert_eq!(stop(end(message), attended).await, None);
         }
+        // Its last words ask the owner without a question, beside a job that ends: asked, and what it says stands.
+        let tours = "Sixteen are ready.\n\nAnswer each on the board: keep, change or drop. Let me know which.";
+        let job = json!([{ "id": "b1", "type": "shell", "status": "running", "description": "Run the tests", "command": "cargo test" }]);
+        after(&daemon, "UserPromptSubmit", json!({ "prompt": "show them" })).await;
+        let asked = stop(json!({ "last_assistant_message": tours, "background_tasks": job }), true).await.expect("it is asked");
+        assert_eq!(asked["reason"], ending::ASK_OWNER);
+        daemon.say_status("s1", AgentStatus::Waiting, Some("which to keep")).await.unwrap();
+        stop(json!({ "last_assistant_message": "Said.", "background_tasks": job, "stop_hook_active": true }), false).await;
+        let ended = live().await;
+        assert_eq!((ended.status, ended.about.as_deref()), (Some(AgentStatus::Waiting), Some("which to keep")));
+        assert_eq!(ended.last_line.as_deref(), Some("Sixteen are ready."));
         // One that ignores it is not asked again.
         after(&daemon, "PreToolUse", push).await;
         assert!(daemon.ask_status("s1", &json!({ "last_assistant_message": "Pushed.", "stop_hook_active": true })).await.is_none());
